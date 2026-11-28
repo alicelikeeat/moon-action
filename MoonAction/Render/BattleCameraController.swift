@@ -1,9 +1,9 @@
 import SceneKit
 import simd
 
-/// Dynamic battle camera: spring-damped over-the-shoulder framing, dash wide-angle, vanish counter-angle cut,
+/// Dynamic battle camera: a fixed spring-damped over-the-shoulder rig (DBL style), dash FOV nudge,
 /// special / ultimate low-angle close-up, combo side view, shake and impact kick.
-/// Everything is smoothed with a critically damped spring; only the vanish cut is a hard cut.
+/// Everything is smoothed with a critically damped spring; there are no hard cuts.
 @MainActor
 final class BattleCameraController {
     struct Context {
