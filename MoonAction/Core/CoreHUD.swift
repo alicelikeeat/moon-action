@@ -173,53 +173,136 @@ struct HPBar: View {
     }
 }
 
-/// Top: pause / auto, timer, enemy portrait + HP + element, bench, zone, combo.
+/// DBL-style health color: green → yellow → red as HP drops.
+func hpColor(_ f: Double) -> Color {
+    f > 0.5 ? Color(red: 0.36, green: 0.93, blue: 0.36) : (f > 0.2 ? Color(red: 1, green: 0.84, blue: 0.25) : Color(red: 1, green: 0.32, blue: 0.28))
+}
+
+/// Parallelogram HP bar (slanted ends), the battle HUD's signature shape.
+struct SlantBar: View {
+    let fraction: Double
+    var height: CGFloat = 12
+    var skew: CGFloat = 8
+    var body: some View {
+        GeometryReader { g in
+            ZStack(alignment: .leading) {
+                Slant(skew: skew).fill(Color.black.opacity(0.55))
+                Slant(skew: skew).fill(hpColor(fraction))
+                    .frame(width: max(0, g.size.width * fraction))
+                    .shadow(color: hpColor(fraction).opacity(0.6), radius: 4)
+                Slant(skew: skew).stroke(Color.white.opacity(0.35), lineWidth: 0.8)
+            }
+        }
+        .frame(height: height)
+        .animation(.easeOut(duration: 0.25), value: fraction)
+    }
+
+    struct Slant: Shape {
+        let skew: CGFloat
+        func path(in r: CGRect) -> Path {
+            var p = Path()
+            p.move(to: CGPoint(x: r.minX + skew, y: r.minY))
+            p.addLine(to: CGPoint(x: r.maxX, y: r.minY))
+            p.addLine(to: CGPoint(x: r.maxX - skew, y: r.maxY))
+            p.addLine(to: CGPoint(x: r.minX, y: r.maxY))
+            p.closeSubpath()
+            return p
+        }
+    }
+}
+
+private struct OutlinedNumber: View {
+    let text: String
+    var size: CGFloat
+    var body: some View {
+        SwiftUI.Text(text)
+            .font(.system(size: size, weight: .black, design: .rounded)).italic()
+            .foregroundStyle(.white)
+            .shadow(color: .black, radius: 0, x: 1.2, y: 1.2)
+            .shadow(color: .black.opacity(0.8), radius: 2)
+    }
+}
+
+/// Round portrait with element ring and an optional mini HP bar underneath (reserves, bench, active).
+private struct RoundPortrait: View {
+    let image: UIImage?
+    let element: BattleCore.Element
+    var size: CGFloat = 42
+    var hp: Double? = nil
+    var ko = false
+    var body: some View {
+        VStack(spacing: 2) {
+            ZStack {
+                Circle().fill(Color.black.opacity(0.55))
+                if let image { Image(uiImage: image).resizable().scaledToFill().clipShape(Circle()).padding(2) }
+                Circle().stroke(Color(CoreVisuals.color(element)), lineWidth: 2)
+                if ko {
+                    Circle().fill(Color.black.opacity(0.65))
+                    Image(systemName: "xmark").font(.system(size: size * 0.32, weight: .bold)).foregroundStyle(.white.opacity(0.7))
+                }
+            }
+            .frame(width: size, height: size)
+            if let hp {
+                SlantBar(fraction: ko ? 0 : hp, height: 4, skew: 2).frame(width: size)
+            }
+        }
+    }
+}
+
+/// Top: timer (left), enemy HP bar across the top, enemy portrait + reserves down the right edge.
 struct CoreTopHUD: View {
     @ObservedObject var m: CoreHUDModel
 
     var body: some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 8) {
-                SwiftUI.Text("\(m.timer)")
-                    .font(.system(size: 18, weight: .semibold, design: .monospaced))
-                    .frame(width: 52, height: 52)
-                    .glassBox(18)
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 6) {
-                        SwiftUI.Text(m.enemy.name).font(.system(size: 13, weight: .semibold))
-                        ElementBadge(element: m.enemy.element)
-                        Spacer()
-                        SwiftUI.Text("\(m.enemy.hp)").font(.system(size: 11, weight: .medium, design: .monospaced)).foregroundStyle(.white.opacity(0.7))
+        HStack(alignment: .top, spacing: 8) {
+            VStack(alignment: .leading, spacing: 8) {
+                OutlinedNumber(text: "\(m.timer)", size: 30)
+                HStack(spacing: 6) {
+                    Button(action: m.onPause) {
+                        Image(systemName: "pause.fill").font(.system(size: 11, weight: .bold)).frame(width: 30, height: 30)
+                            .background(Circle().fill(Color.black.opacity(0.45)))
                     }
-                    HPBar(fraction: Double(m.enemy.hp) / Double(max(1, m.enemy.maxHP)), color: Color(red: 1, green: 0.48, blue: 0.44))
-                    HStack(spacing: 10) {
-                        ForEach(m.enemyBench) { b in EnemyBenchChip(vm: b) }
-                        Spacer(minLength: 0)
+                    Button(action: m.onAuto) {
+                        SwiftUI.Text(m.auto ? (L10n.isZH ? "自动中" : "AUTO") : (L10n.isZH ? "自动" : "AUTO"))
+                            .font(.system(size: 10, weight: .bold)).padding(.horizontal, 9).frame(height: 30)
+                            .background(Capsule().fill(m.auto ? Color(Theme.accent).opacity(0.85) : Color.black.opacity(0.45)))
+                            .foregroundStyle(m.auto ? Color.black : Color.white)
                     }
-                    .padding(.top, 2)
                 }
-                .padding(.horizontal, 12).padding(.vertical, 8)
-                .glassBox(18)
+                SwiftUI.Text(zoneName).font(.system(size: 10, weight: .bold))
+                    .padding(.horizontal, 8).frame(height: 20)
+                    .background(Capsule().fill(Color.black.opacity(0.45)))
             }
-            HStack(spacing: 8) {
-                Button(action: m.onPause) { Image(systemName: "pause.fill").font(.system(size: 12, weight: .bold)).frame(width: 32, height: 32) }
-                    .glassBox(16)
-                Button(action: m.onAuto) {
-                    SwiftUI.Text(m.auto ? (L10n.isZH ? "自动中" : "AUTO ON") : (L10n.isZH ? "自动" : "AUTO"))
-                        .font(.system(size: 11, weight: .semibold)).padding(.horizontal, 10).frame(height: 32)
+            .buttonStyle(.plain)
+            Spacer(minLength: 0)
+            VStack(alignment: .trailing, spacing: 3) {
+                SlantBar(fraction: Double(m.enemy.hp) / Double(max(1, m.enemy.maxHP)), height: 14, skew: 10)
+                    .frame(maxWidth: 270)
+                HStack(spacing: 6) {
+                    ElementBadge(element: m.enemy.element)
+                    SwiftUI.Text(m.enemy.name).font(.system(size: 11, weight: .bold)).lineLimit(1)
+                    OutlinedNumber(text: m.enemy.hp.formatted(), size: 14)
                 }
-                .glassBox(16)
-                Spacer()
-                SwiftUI.Text(zoneName).font(.system(size: 10, weight: .semibold)).padding(.horizontal, 10).frame(height: 24).glassBox(12)
-                Spacer()
-                SwiftUI.Text(m.combo >= 2 ? "\(m.combo) " + (L10n.isZH ? "连击" : "HITS") : " ")
-                    .font(.system(size: 18, weight: .heavy)).foregroundStyle(Color(Theme.accent))
-                    .frame(width: 96, alignment: .trailing)
-                    .animation(.spring(response: 0.25, dampingFraction: 0.7), value: m.combo)
+                HStack(alignment: .top, spacing: 8) {
+                    Spacer(minLength: 0)
+                    VStack(spacing: 6) {
+                        RoundPortrait(image: enemyImage, element: m.enemy.element, size: 50)
+                        ForEach(m.enemyBench) { b in
+                            RoundPortrait(image: b.image, element: b.element, size: 38, hp: b.hp, ko: b.ko)
+                        }
+                    }
+                }
             }
+            .frame(maxWidth: 280)
         }
         .foregroundStyle(.white)
-        .padding(.horizontal, 14)
+        .padding(.horizontal, 12)
+    }
+
+    private var enemyImage: UIImage? {
+        FighterRoster.byID(m.enemy.portraitID).flatMap {
+            Portraits.image(CoreVisuals.visual($0), .bust, size: CGSize(width: 64, height: 64))
+        }
     }
 
     private var zoneName: String {
@@ -231,86 +314,116 @@ struct CoreTopHUD: View {
     }
 }
 
-/// Bottom: player status (HP, vanish, Ki, orbs) and the 4 card slots.
+/// Bottom (DBL layout): teammates down the left edge, Rising Rush orbs down the right edge, round Ki gauge +
+/// vanish gauge, four slanted cards, then the player portrait and a long HP bar along the bottom.
 struct CoreBottomHUD: View {
     @ObservedObject var m: CoreHUDModel
 
     var body: some View {
-        VStack(spacing: 10) {
-            HStack(alignment: .bottom, spacing: 10) {
-                ForEach(m.bench) { b in
-                    BenchButton(vm: b, cooldown: m.switchCooldown, highlight: m.locked) { m.onSwitch(b.id) }
-                }
-                if m.locked {
-                    SwiftUI.Text(m.switchCooldown == 0 ? (L10n.isZH ? "受击中 · 点头像援护换人" : "COMBO'D · tap to cover")
-                                                       : (L10n.isZH ? "受击中" : "COMBO'D"))
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(Color(red: 1, green: 0.48, blue: 0.44))
+        VStack(spacing: 6) {
+            HStack(alignment: .bottom) {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(m.bench) { b in
+                        BenchButton(vm: b, cooldown: m.switchCooldown, highlight: m.locked) { m.onSwitch(b.id) }
+                    }
+                    if m.locked {
+                        SwiftUI.Text(m.switchCooldown == 0 ? (L10n.isZH ? "点头像援护" : "TAP TO COVER") : (L10n.isZH ? "受击中" : "COMBO'D"))
+                            .font(.system(size: 9, weight: .heavy))
+                            .foregroundStyle(Color(red: 1, green: 0.48, blue: 0.44))
+                    }
                 }
                 Spacer()
-                if m.abilityIn >= 0 {
-                    Button(action: m.onAbility) {
-                        VStack(spacing: 1) {
-                            Image(systemName: "star.circle.fill").font(.system(size: 20, weight: .bold))
-                            SwiftUI.Text(m.abilityReady ? (L10n.isZH ? "主能力" : "ABILITY") : "\(m.abilityIn)s")
-                                .font(.system(size: 10, weight: .heavy, design: .rounded))
+                VStack(alignment: .trailing, spacing: 6) {
+                    if m.abilityIn >= 0 {
+                        Button(action: m.onAbility) {
+                            ZStack {
+                                Circle().fill(m.abilityReady ? Color(Theme.accent) : Color.black.opacity(0.5))
+                                VStack(spacing: 0) {
+                                    Image(systemName: "star.fill").font(.system(size: 14, weight: .bold))
+                                    SwiftUI.Text(m.abilityReady ? (L10n.isZH ? "主能力" : "ABL") : "\(m.abilityIn)")
+                                        .font(.system(size: 8, weight: .heavy))
+                                }
+                                .foregroundStyle(m.abilityReady ? Color.black : Color.white.opacity(0.7))
+                            }
+                            .frame(width: 44, height: 44)
                         }
-                        .frame(width: 54, height: 50)
-                        .background(RoundedRectangle(cornerRadius: 12).fill(m.abilityReady ? Color(Theme.accent).opacity(0.9) : Color.black.opacity(0.45)))
-                        .foregroundStyle(m.abilityReady ? Color.black : Color.white.opacity(0.6))
+                        .buttonStyle(.plain)
+                        .disabled(!m.abilityReady)
                     }
-                    .buttonStyle(.plain)
-                    .disabled(!m.abilityReady)
+                    if m.canRush {
+                        Button(action: m.onRush) {
+                            SwiftUI.Text(L10n.isZH ? "升龙" : "RUSH").font(.system(size: 11, weight: .black)).italic()
+                                .padding(.horizontal, 10).frame(height: 30)
+                                .background(Capsule().fill(Color(Theme.accent)))
+                                .foregroundStyle(.black)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    // Rising Rush orbs, vertical like the reference.
+                    VStack(spacing: 4) {
+                        ForEach(0..<7, id: \.self) { i in
+                            Circle()
+                                .fill(6 - i < m.orbs ? RadialGradient(colors: [Color(red: 1, green: 0.85, blue: 0.4), .orange],
+                                                                      center: .topLeading, startRadius: 1, endRadius: 12)
+                                                     : RadialGradient(colors: [Color.white.opacity(0.12), Color.white.opacity(0.06)],
+                                                                      center: .center, startRadius: 1, endRadius: 12))
+                                .overlay(Circle().stroke(Color.white.opacity(0.25), lineWidth: 0.6))
+                                .frame(width: 15, height: 15)
+                        }
+                    }
                 }
             }
             if m.rushMode != .none {
                 SwiftUI.Text(rushPrompt).font(.system(size: 13, weight: .heavy)).foregroundStyle(Color(Theme.accent))
+                    .shadow(color: .black, radius: 2)
             }
-            HStack(spacing: 8) {
-                ForEach(0..<4, id: \.self) { i in
-                    CardSlot(card: m.cards[i]) { m.onPlay(i) }
-                }
-                if m.canRush {
-                    Button(action: m.onRush) {
-                        VStack(spacing: 2) {
-                            Image(systemName: "sparkles").font(.system(size: 18, weight: .bold))
-                            SwiftUI.Text(L10n.isZH ? "升龙" : "RUSH").font(.system(size: 10, weight: .heavy))
-                        }
-                        .frame(width: 52, height: 72)
-                        .background(RoundedRectangle(cornerRadius: 12).fill(Color(Theme.accent).opacity(0.9)))
-                        .foregroundStyle(.black)
+            HStack(alignment: .bottom, spacing: 6) {
+                // Ki ring with the number beside it; vanish gauge as a small ring above.
+                VStack(alignment: .leading, spacing: 4) {
+                    Ring(value: Double(m.vanish) / 100, color: Color(red: 0.6, green: 0.6, blue: 1), size: 24, line: 3)
+                        .overlay(Image(systemName: "wind").font(.system(size: 10, weight: .bold)))
+                    HStack(alignment: .lastTextBaseline, spacing: 2) {
+                        Ring(value: Double(m.ki) / 100, color: Color(red: 0.25, green: 0.9, blue: 0.85), size: 40, line: 5)
+                        OutlinedNumber(text: "\(m.ki)", size: 22)
                     }
-                    .buttonStyle(.plain)
                 }
+                .frame(width: 84, alignment: .leading)
+                HStack(spacing: 5) {
+                    ForEach(0..<4, id: \.self) { i in
+                        CardSlot(card: m.cards[i]) { m.onPlay(i) }
+                    }
+                }
+                .transformEffect(CGAffineTransform(a: 1, b: -0.06, c: 0, d: 1, tx: 0, ty: 8))
             }
-            VStack(alignment: .leading, spacing: 5) {
+            if let g = m.gaugeType {
                 HStack(spacing: 6) {
-                    SwiftUI.Text(m.player.name).font(.system(size: 13, weight: .semibold))
-                    ElementBadge(element: m.player.element)
-                    Spacer()
-                    HStack(spacing: 2) {
-                        ForEach(0..<7, id: \.self) { i in
-                            Circle().fill(i < m.orbs ? Color(Theme.accent) : Color.white.opacity(0.15)).frame(width: 5, height: 5)
-                        }
+                    SwiftUI.Text(m.overload ? (L10n.isZH ? "超载" : "OVERLOAD") : (L10n.isZH ? g.nameZH : g.rawValue.uppercased()))
+                        .font(.system(size: 9, weight: .heavy)).foregroundStyle(Self.gaugeColor(g))
+                    HPBar(fraction: m.overload ? 1 : Double(m.gauge) / 100, color: Self.gaugeColor(g))
+                }
+                .padding(.leading, 64)
+            }
+            HStack(alignment: .bottom, spacing: 6) {
+                RoundPortrait(image: playerImage, element: m.player.element, size: 56)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        SwiftUI.Text(m.player.name).font(.system(size: 11, weight: .bold)).lineLimit(1)
+                        ElementBadge(element: m.player.element)
+                        Spacer()
+                        OutlinedNumber(text: m.player.hp.formatted(), size: 15)
                     }
-                    SwiftUI.Text("\(m.player.hp)").font(.system(size: 11, weight: .medium, design: .monospaced)).foregroundStyle(.white.opacity(0.7))
-                }
-                HPBar(fraction: Double(m.player.hp) / Double(max(1, m.player.maxHP)), color: Color(red: 0.49, green: 0.89, blue: 0.66))
-                if let g = m.gaugeType {
-                    KiGauge(label: m.overload ? (L10n.isZH ? "超载" : "OVERLOAD") : (L10n.isZH ? g.nameZH : g.rawValue.uppercased()),
-                            value: m.overload ? 100 : m.gauge, color: Self.gaugeColor(g))
-                        .opacity(m.gauge >= 100 || m.overload ? 1 : 0.85)
-                }
-                HStack(spacing: 8) {
-                    KiGauge(label: L10n.isZH ? "闪避" : "VANISH", value: m.vanish, color: Color(red: 0.5, green: 0.85, blue: 1))
-                    KiGauge(label: L10n.isZH ? "气力" : "KI", value: m.ki, color: Color(Theme.accent))
+                    SlantBar(fraction: Double(m.player.hp) / Double(max(1, m.player.maxHP)), height: 14, skew: 10)
                 }
             }
-            .padding(.horizontal, 14).padding(.vertical, 10)
-            .glassBox(20)
         }
         .foregroundStyle(.white)
         .padding(.horizontal, 12)
+    }
+
+    private var playerImage: UIImage? {
+        FighterRoster.byID(m.player.portraitID).flatMap {
+            Portraits.image(CoreVisuals.visual($0), .bust, size: CGSize(width: 72, height: 72))
+        }
     }
 
     private var rushPrompt: String {
@@ -328,6 +441,25 @@ struct CoreBottomHUD: View {
         case .counter: return Color(red: 0.8, green: 0.6, blue: 1)
         case .release: return Color(red: 0.4, green: 0.75, blue: 1)
         }
+    }
+}
+
+private struct Ring: View {
+    let value: Double
+    let color: Color
+    var size: CGFloat
+    var line: CGFloat
+    var body: some View {
+        ZStack {
+            Circle().fill(Color.black.opacity(0.55))
+            Circle().stroke(Color.white.opacity(0.12), lineWidth: line)
+            Circle().trim(from: 0, to: max(0, min(1, value)))
+                .stroke(color, style: StrokeStyle(lineWidth: line, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .shadow(color: color.opacity(0.7), radius: 3)
+        }
+        .frame(width: size, height: size)
+        .animation(.easeOut(duration: 0.2), value: value)
     }
 }
 
@@ -355,31 +487,6 @@ struct CoreClashOverlay: View {
             .foregroundStyle(.white)
             .allowsHitTesting(false)
         }
-    }
-}
-
-/// Benched enemy: small portrait with element ring, its own HP bar and percentage (KO greyed out).
-private struct EnemyBenchChip: View {
-    let vm: CoreHUDModel.BenchVM
-    var body: some View {
-        HStack(spacing: 5) {
-            ZStack {
-                Circle().fill(Color.black.opacity(0.5))
-                if let img = vm.image { Image(uiImage: img).resizable().scaledToFill().clipShape(Circle()).padding(1.5) }
-                Circle().stroke(Color(CoreVisuals.color(vm.element)), lineWidth: 1.2)
-                if vm.ko {
-                    Circle().fill(Color.black.opacity(0.65))
-                    Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(.white.opacity(0.7))
-                }
-            }
-            .frame(width: 26, height: 26)
-            VStack(alignment: .leading, spacing: 2) {
-                HPBar(fraction: vm.hp, color: Color(red: 1, green: 0.48, blue: 0.44)).frame(width: 54)
-                SwiftUI.Text(vm.ko ? "KO" : "\(Int((vm.hp * 100).rounded()))%")
-                    .font(.system(size: 9, weight: .semibold, design: .monospaced)).foregroundStyle(.white.opacity(0.75))
-            }
-        }
-        .opacity(vm.ko ? 0.55 : 1)
     }
 }
 

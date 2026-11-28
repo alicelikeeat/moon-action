@@ -1,3 +1,9 @@
+## 对战界面 · Battle HUD (DBL layout)
+- 按龙珠激战传说的布局重做：左上计时，顶部斜切长血条（绿→黄→红），右侧竖排敌方头像与待命敌人（各带血条）
+  Rebuilt to the DBL layout: timer top-left, slanted enemy HP bar across the top, enemy + reserves stacked down the right edge
+- 右侧竖排 7 颗升龙珠、主能力按钮；左侧竖排己方队友；底部左下己方头像 + 长血条，圆形气力环 + 数字，4 张倾斜卡牌
+  Rising Rush orbs down the right, teammates down the left, player portrait + long HP bar at the bottom, round Ki gauge, slanted cards
+
 ## 待命敌人血量 · Reserve enemy HP
 - 敌方血条下方改为待命敌人卡片：头像、属性色圈、血条和百分比，被击倒显示 KO / Reserve enemies now show portrait, element ring, HP bar and %, KO when down
 
