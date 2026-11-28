@@ -32,18 +32,6 @@ final class CoreSave: ObservableObject {
 
     var difficulty: Difficulty { Difficulty(rawValue: data.difficulty) ?? .standard }
 
-    /// Enemy team scaled to the player's average level / stars.
-    func enemyLoadouts(seed: UInt64) -> [FighterLoadout] {
-        var rng = SplitMix64(seed: seed)
-        let mine = data.teamLoadouts
-        let lvl = mine.isEmpty ? 1 : mine.map(\.level).reduce(0, +) / mine.count
-        let stars = mine.isEmpty ? 1 : max(1, mine.map(\.stars).reduce(0, +) / mine.count)
-        var pool = FighterRoster.all
-        var team: [FighterLoadout] = []
-        for _ in 0..<3 where !pool.isEmpty {
-            let d = pool.remove(at: rng.int(pool.count))
-            team.append(FighterLoadout(def: d, level: lvl, stars: stars))
-        }
-        return team
-    }
+    /// Enemy team for the current stage (stronger every stage).
+    func enemyLoadouts(seed: UInt64) -> [FighterLoadout] { UserSaveData.stageEnemies(data.stage) }
 }

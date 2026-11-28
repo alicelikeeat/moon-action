@@ -112,3 +112,26 @@ final class ProgressionTests: XCTestCase {
         XCTAssertLessThan(b.sides[1].current.maxHP, FighterRoster.nova.benchmark.hp / 8, "Lv.1 / 1★ ≈ benchmark ÷ 11.8 (× Z 1.18)")
     }
 }
+
+final class StageTests: XCTestCase {
+    func testStagesGetHarderAndWinsAdvance() {
+        XCTAssertEqual(UserSaveData.stageEnemies(1).count, 3)
+        XCTAssertLessThan(UserSaveData.stageEnemies(1)[0].level, UserSaveData.stageEnemies(10)[0].level)
+        XCTAssertEqual(UserSaveData.stageEnemies(200)[0].level, 5000, "capped at Lv.5000")
+        XCTAssertEqual(UserSaveData.stageEnemies(7).map(\.def.id), UserSaveData.stageEnemies(7).map(\.def.id), "fixed line-up per stage")
+        var s = UserSaveData.newGame()
+        XCTAssertEqual(s.stage, 1)
+        var rng = SplitMix64(seed: 1)
+        _ = s.reward(won: false, rng: &rng)
+        XCTAssertEqual(s.stage, 1, "a loss stays on the stage")
+        _ = s.reward(won: true, rng: &rng)
+        XCTAssertEqual(s.stage, 2)
+    }
+
+    func testOldSaveWithoutStageStillLoads() throws {
+        var json = try JSONSerialization.jsonObject(with: UserSaveData.newGame().encoded()) as! [String: Any]
+        json.removeValue(forKey: "stageRaw")
+        let s = try UserSaveData.decode(JSONSerialization.data(withJSONObject: json))
+        XCTAssertEqual(s.stage, 1)
+    }
+}

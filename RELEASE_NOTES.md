@@ -1,3 +1,8 @@
+## 关卡推进 · Stage progression
+- 修复「出战」一直是第 1 关：新战斗胜利后关卡 +1，主页和编队页显示当前关卡 / Fixed Battle always showing Stage 1: wins now advance the stage
+- 敌人等级与星级随关卡提升（第 1 关 Lv.20 → 第 10 关约 Lv.800 → 最高 Lv.5000），每关阵容固定，编队页可预览 / Enemies scale with the stage; line-up previewed in Team
+- 胜利奖励随关卡增加；旧存档自动从第 1 关开始 / Rewards scale with the stage; older saves start at Stage 1
+
 ## 镜头稳定 · Steadier camera
 - 镜头固定在己方身后左侧的机位，不再随侧滑/瞬移绕着角色转 / Camera rig stays behind-left of the player; side-steps and vanishes no longer swing it around
 - 去掉连击时甩到侧面、被连击时拉远的机位切换，以及瞬移 120° 硬切 / Removed the combo side-swing, the guard pull-back swing and the 120° vanish cut

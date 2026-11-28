@@ -51,9 +51,11 @@ final class ProgressionSmokeTests: XCTestCase {
         hub.ui.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
         hub.build()
         let before = CoreSave.shared.data.materials.expBooks
+        let stage = CoreSave.shared.data.stage
         let r = CoreResultScreen(won: true, legendary: true, damage: 100)
         r.ui.frame = hub.ui.frame
         r.build()
-        XCTAssertEqual(CoreSave.shared.data.materials.expBooks, before + 300, "victory rewards saved")
+        XCTAssertEqual(CoreSave.shared.data.materials.expBooks, before + 250 + stage * 50, "victory rewards saved")
+        XCTAssertEqual(CoreSave.shared.data.stage, stage + 1, "a win advances the stage")
     }
 }

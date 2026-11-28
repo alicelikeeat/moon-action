@@ -171,6 +171,25 @@ struct TeamSelectView: View {
                 }
                 .padding(14).card()
 
+                VStack(alignment: .leading, spacing: 8) {
+                    let foes = UserSaveData.stageEnemies(save.data.stage)
+                    HStack {
+                        SwiftUI.Text(zh("第 \(save.data.stage) 关", "Stage \(save.data.stage)")).font(.system(size: 16, weight: .heavy))
+                        Spacer()
+                        SwiftUI.Text("Lv.\(foes.first?.level ?? 1) · \(foes.first?.stars ?? 1)★").font(.system(size: 12, design: .monospaced)).opacity(0.8)
+                    }
+                    HStack(spacing: 10) {
+                        ForEach(foes, id: \.def.id) { f in
+                            VStack(spacing: 3) {
+                                PortraitImage(def: f.def, size: 48)
+                                SwiftUI.Text(CoreVisuals.name(f.def)).font(.system(size: 9)).lineLimit(1)
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                    }
+                }
+                .padding(14).card()
+
                 Picker(zh("难度", "Difficulty"), selection: Binding(get: { save.data.difficulty }, set: { save.data.difficulty = $0 })) {
                     SwiftUI.Text(zh("新手", "Novice")).tag("novice")
                     SwiftUI.Text(zh("标准", "Standard")).tag("standard")
@@ -538,6 +557,8 @@ struct CoreResultView: View {
     let legendary: Bool
     let rewards: (books: Int, souls: Int, stones: Int, item: EquipmentItem?)
     let damage: Int
+    /// Stage after rewards were granted.
+    var stage: Int = 1
     var onContinue: () -> Void
 
     var body: some View {
@@ -547,6 +568,9 @@ struct CoreResultView: View {
                     .foregroundStyle(LinearGradient(colors: [.yellow, .orange], startPoint: .top, endPoint: .bottom))
             }
             SwiftUI.Text(won ? zh("胜利", "VICTORY") : zh("战败", "DEFEAT")).font(.system(size: 40, weight: .black))
+            SwiftUI.Text(won ? zh("第 \(stage - 1) 关通关 → 下一关：第 \(stage) 关", "Stage \(stage - 1) cleared → next: Stage \(stage)")
+                             : zh("第 \(stage) 关 · 再试一次", "Stage \(stage) · try again"))
+                .font(.system(size: 13, weight: .semibold)).opacity(0.85)
                 .foregroundStyle(won ? Color(Theme.accent) : Color(Theme.hpEnemy))
             SwiftUI.Text(zh("总伤害 \(damage.formatted())", "Total damage \(damage.formatted())")).font(.system(size: 13, design: .monospaced))
             VStack(alignment: .leading, spacing: 8) {

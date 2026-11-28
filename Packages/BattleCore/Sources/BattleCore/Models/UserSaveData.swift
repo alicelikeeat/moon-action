@@ -33,6 +33,27 @@ public struct UserSaveData: Codable, Sendable, Equatable {
     public var nextItemID = 1
     public var wins = 0
     public var losses = 0
+    /// Campaign stage (1…). Stored optionally so older saves without it still decode.
+    private var stageRaw: Int?
+    public var stage: Int {
+        get { max(1, stageRaw ?? 1) }
+        set { stageRaw = max(1, newValue) }
+    }
+
+    /// Enemy team for a stage: level and stars rise with the stage; the line-up is fixed per stage.
+    public static func stageEnemies(_ stage: Int) -> [FighterLoadout] {
+        let s = max(1, stage)
+        let level = min(Progression.maxLevel, Int((20 * pow(Double(s), 1.6)).rounded()))
+        let stars = min(Progression.maxStars, 1 + (s - 1) / 4)
+        var rng = SplitMix64(seed: UInt64(s) &* 0x9E3779B97F4A7C15)
+        var pool = FighterRoster.all
+        var team: [FighterLoadout] = []
+        for _ in 0..<3 where !pool.isEmpty {
+            let d = pool.remove(at: rng.int(pool.count))
+            team.append(FighterLoadout(def: d, level: level, stars: stars))
+        }
+        return team
+    }
 
     public init() {}
 
@@ -137,11 +158,12 @@ public struct UserSaveData: Codable, Sendable, Equatable {
 
     /// Rewards after a battle.
     public mutating func reward(won: Bool, rng: inout SplitMix64) -> (books: Int, souls: Int, stones: Int, item: EquipmentItem?) {
-        let books = won ? 300 : 80, souls = won ? 12 : 3, stones = won ? 2 : 0
+        let st = stage
+        let books = won ? 250 + st * 50 : 80, souls = won ? 10 + st * 2 : 3, stones = won ? 2 + st / 5 : 0
         materials.expBooks += books
         materials.starSouls += souls
         materials.reforgeStones += stones
-        if won { wins += 1 } else { losses += 1 }
+        if won { wins += 1; stage += 1 } else { losses += 1 }
         var item: EquipmentItem?
         if won && rng.chance(0.5) {
             let t = EquipmentCatalog.all[rng.int(EquipmentCatalog.all.count)]

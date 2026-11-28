@@ -84,7 +84,7 @@ final class CoreResultScreen: SwiftUIScreen {
         if won { Haptics.success() }
         install(VStack {
             Spacer()
-            CoreResultView(won: won, legendary: legendary, rewards: rewards, damage: damage) { [weak self] in
+            CoreResultView(won: won, legendary: legendary, rewards: rewards, damage: damage, stage: CoreSave.shared.data.stage) { [weak self] in
                 self?.go(ProgressionScreen())
             }
             Spacer()
