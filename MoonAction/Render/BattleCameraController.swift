@@ -93,7 +93,6 @@ final class BattleCameraController {
         // on screen but never rotate the camera around them.
         let f = SIMD3<Float>(0, 0, 1)
         let right = SIMD3<Float>(-1, 0, 0)
-        let gap = c.gap
         // Special / ultimate close-up (the only shot that leaves the rig).
         if let s = c.closeUpSide {
             if closeUpStart < 0 { closeUpStart = c.now }
@@ -105,19 +104,18 @@ final class BattleCameraController {
             return (a + dir * 2.6 + SIMD3(0, 0.85, 0), c.closeUpChest + SIMD3(0, 0.3, 0), FOV.closeUp)
         }
         closeUpStart = -1
-        // DBL rig: behind-left of the player, chest height, aimed 60 % of the way to the opponent.
-        // The camera follows only half of the fighters' sideways drift.
+        // DBL rig (matches the reference capture): pulled well back and above, looking down, so the WHOLE player
+        // stands center-left above the card row (head ≈ 22 %, feet ≈ 56 % of the screen) and the opponent sits
+        // upper-right. The camera follows only half of the fighters' sideways drift.
         let drift = SIMD3<Float>((p.x + e.x) * 0.25, 0, 0)
-        let k = max(1, c.playerScale) * 1.08
-        let back = (2.5 + gap * 0.06) * k - c.comboW * 0.35          // comboing: ease in a little, same angle
-        var pos = SIMD3<Float>(0, 0, p.z) + drift - f * back - right * 0.95 * k + SIMD3(0, 1.6 * k, 0)
-        let aimZ = p.z + (e.z - p.z) * 0.6
-        let look = SIMD3<Float>(0, 1.2, aimZ) + drift - right * 0.25
+        let k = max(1, c.playerScale)
+        let guardPull = c.guardW * (1 - c.comboW)
+        let back = (7.2 - c.comboW * 0.6 + guardPull * 0.6) * k
+        var pos = SIMD3<Float>(0, 3.2 * k, p.z - back) + drift + right * 1.6 * k
+        let look = SIMD3<Float>(0, -0.2, p.z + 1.8) + drift + right * 0.2
         var fov = FOV.neutral
         if isDashing { fov = FOV.neutral + 4 }
-        // Being comboed: pull back slightly so both stay in frame (no swing).
-        pos -= f * (c.guardW * (1 - c.comboW) * 0.5)
-        pos.y += c.guardW * (1 - c.comboW) * 0.2
+        pos.y += guardPull * 0.2
         return (pos, look, fov)
     }
 

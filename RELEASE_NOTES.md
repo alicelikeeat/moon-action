@@ -1,3 +1,6 @@
+## 己方人物完整显示 · Full-body player view
+- 镜头后退到 7.2 米、抬高到 3.2 米向下俯视：己方全身站在画面中间偏左、四张卡牌上方，敌人在右上 / Camera pulled back and up: your whole fighter stands center-left above the cards, opponent upper-right
+
 ## 对战界面 · Battle HUD (DBL layout)
 - 按龙珠激战传说的布局重做：左上计时，顶部斜切长血条（绿→黄→红），右侧竖排敌方头像与待命敌人（各带血条）
   Rebuilt to the DBL layout: timer top-left, slanted enemy HP bar across the top, enemy + reserves stacked down the right edge
