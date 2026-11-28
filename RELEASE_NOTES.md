@@ -1,3 +1,6 @@
+## 待命敌人血量 · Reserve enemy HP
+- 敌方血条下方改为待命敌人卡片：头像、属性色圈、血条和百分比，被击倒显示 KO / Reserve enemies now show portrait, element ring, HP bar and %, KO when down
+
 ## 关卡推进 · Stage progression
 - 修复「出战」一直是第 1 关：新战斗胜利后关卡 +1，主页和编队页显示当前关卡 / Fixed Battle always showing Stage 1: wins now advance the stage
 - 敌人等级与星级随关卡提升（第 1 关 Lv.20 → 第 10 关约 Lv.800 → 最高 Lv.5000），每关阵容固定，编队页可预览 / Enemies scale with the stage; line-up previewed in Team

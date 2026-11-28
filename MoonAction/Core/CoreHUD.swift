@@ -39,7 +39,7 @@ final class CoreHUDModel: ObservableObject {
     @Published var timer = 180
     @Published var player = FighterVM()
     @Published var enemy = FighterVM()
-    @Published var enemyBench: [Double] = []     // HP fraction of benched enemies (KO = 0)
+    @Published var enemyBench: [BenchVM] = []    // benched enemies: portrait, element, HP fraction, KO
     @Published var ki = 0
     @Published var vanish = 100
     @Published var cards: [CardVM?] = [nil, nil, nil, nil]
@@ -83,7 +83,11 @@ final class CoreHUDModel: ObservableObject {
         let p = e.sides[0], q = e.sides[1]
         set(\.player, vm(p.current))
         set(\.enemy, vm(q.current))
-        set(\.enemyBench, q.team.indices.filter { $0 != q.active }.map { max(0, q.team[$0].hp) / q.team[$0].maxHP })
+        set(\.enemyBench, q.team.indices.filter { $0 != q.active }.map { i in
+            let f = q.team[i]
+            return BenchVM(id: i, name: CoreVisuals.name(f.def), element: f.def.element, hp: max(0, f.hp) / f.maxHP, ko: f.isKO,
+                           image: Portraits.image(CoreVisuals.visual(f.def), .bust, size: CGSize(width: 48, height: 48)))
+        })
         set(\.ki, Int(p.ki))
         set(\.vanish, Int(p.current.vanish))
         set(\.combo, p.comboHits)
@@ -188,13 +192,11 @@ struct CoreTopHUD: View {
                         SwiftUI.Text("\(m.enemy.hp)").font(.system(size: 11, weight: .medium, design: .monospaced)).foregroundStyle(.white.opacity(0.7))
                     }
                     HPBar(fraction: Double(m.enemy.hp) / Double(max(1, m.enemy.maxHP)), color: Color(red: 1, green: 0.48, blue: 0.44))
-                    HStack(spacing: 4) {
-                        ForEach(Array(m.enemyBench.enumerated()), id: \.offset) { _, f in
-                            Capsule().fill(f > 0 ? Color.white.opacity(0.55) : Color.white.opacity(0.12))
-                                .frame(width: 34 * max(0.15, f), height: 3)
-                                .frame(width: 34, alignment: .leading)
-                        }
+                    HStack(spacing: 10) {
+                        ForEach(m.enemyBench) { b in EnemyBenchChip(vm: b) }
+                        Spacer(minLength: 0)
                     }
+                    .padding(.top, 2)
                 }
                 .padding(.horizontal, 12).padding(.vertical, 8)
                 .glassBox(18)
@@ -353,6 +355,31 @@ struct CoreClashOverlay: View {
             .foregroundStyle(.white)
             .allowsHitTesting(false)
         }
+    }
+}
+
+/// Benched enemy: small portrait with element ring, its own HP bar and percentage (KO greyed out).
+private struct EnemyBenchChip: View {
+    let vm: CoreHUDModel.BenchVM
+    var body: some View {
+        HStack(spacing: 5) {
+            ZStack {
+                Circle().fill(Color.black.opacity(0.5))
+                if let img = vm.image { Image(uiImage: img).resizable().scaledToFill().clipShape(Circle()).padding(1.5) }
+                Circle().stroke(Color(CoreVisuals.color(vm.element)), lineWidth: 1.2)
+                if vm.ko {
+                    Circle().fill(Color.black.opacity(0.65))
+                    Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(.white.opacity(0.7))
+                }
+            }
+            .frame(width: 26, height: 26)
+            VStack(alignment: .leading, spacing: 2) {
+                HPBar(fraction: vm.hp, color: Color(red: 1, green: 0.48, blue: 0.44)).frame(width: 54)
+                SwiftUI.Text(vm.ko ? "KO" : "\(Int((vm.hp * 100).rounded()))%")
+                    .font(.system(size: 9, weight: .semibold, design: .monospaced)).foregroundStyle(.white.opacity(0.75))
+            }
+        }
+        .opacity(vm.ko ? 0.55 : 1)
     }
 }
 
