@@ -29,12 +29,10 @@ final class BattleCameraController {
     private var velFov: Float = 0
 
     var shake: Float = 0
+    private var shakeT: Float = 0
     var kick = SIMD3<Float>(repeating: 0)
 
     private var dashUntil: Double = 0
-    private var cutUntil: Double = 0
-    private var cutPos = SIMD3<Float>(repeating: 0)
-    private var cutLook = SIMD3<Float>(repeating: 0)
     private var closeUpStart: Double = -1
 
     /// Current FOV presets (brief §3.2).
@@ -51,24 +49,8 @@ final class BattleCameraController {
     /// Forward dash / strike rush: lower, slightly closer, wider FOV for speed.
     func dashPulse(now: Double, duration: Double) { dashUntil = max(dashUntil, now + duration + 0.12) }
 
-    /// Vanish: hard cut (0.08 s) to a counter angle 120° around the opponent, then spring back.
-    func vanishCut(_ c: Context, vanisher: SIMD3<Float>) {
-        let pivot = c.enemy
-        var off = pos - pivot
-        off.y = 0
-        let a: Float = 2 * .pi / 3
-        let r = SIMD3(off.x * cos(a) - off.z * sin(a), 0, off.x * sin(a) + off.z * cos(a))
-        let len = max(3.2, simd_length(r))
-        cutPos = pivot + simd_normalize(r) * len + SIMD3(0, 1.7, 0)
-        cutLook = (vanisher + pivot) / 2 + SIMD3(0, 1.1, 0)
-        cutUntil = c.now + 0.08 + 0.3
-        pos = cutPos
-        look = cutLook
-        velPos = .zero
-        velLook = .zero
-        fov = FOV.vanish
-        velFov = 0
-    }
+    /// Vanish: the camera stays on its rig (a hard 120° cut was disorienting); afterimages sell the move.
+    func vanishCut(_ c: Context, vanisher: SIMD3<Float>) {}
 
     func snap(_ c: Context) {
         let t = target(c)
@@ -83,21 +65,20 @@ final class BattleCameraController {
     /// Advance and write to the camera node.
     func update(_ c: Context, dt: Float, node: SCNNode) {
         lastNow = c.now
-        if c.now < cutUntil {
-            pos = cutPos
-            look = cutLook
-        } else {
-            let t = target(c)
-            let stiff: Float = c.closeUpSide != nil ? 10 : 6.5
-            Self.spring(&pos, &velPos, to: t.pos, omega: stiff, dt: dt)
-            Self.spring(&look, &velLook, to: t.look, omega: stiff * 1.2, dt: dt)
-            Self.spring(&fov, &velFov, to: t.fov, omega: 8, dt: dt)
-        }
+        let t = target(c)
+        let stiff: Float = c.closeUpSide != nil ? 8 : 4.5
+        Self.spring(&pos, &velPos, to: t.pos, omega: stiff, dt: dt)
+        Self.spring(&look, &velLook, to: t.look, omega: stiff * 1.2, dt: dt)
+        Self.spring(&fov, &velFov, to: t.fov, omega: 8, dt: dt)
         var p = pos + kick
-        kick *= max(0, 1 - dt * 14)
+        kick *= max(0, 1 - dt * 12)
+        // Shake: smooth low-frequency wobble (no per-frame random jitter), capped and quickly damped.
+        shake = min(shake, 0.12)
+        shakeT += dt
         if shake > 0.001 {
-            p += SIMD3(Float.random(in: -shake...shake), Float.random(in: -shake...shake), Float.random(in: -shake...shake))
-            shake *= max(0, 1 - dt * 9)
+            let t = shakeT * 38
+            p += SIMD3(sin(t) * 0.8, sin(t * 1.31 + 1.7), sin(t * 0.77 + 0.4) * 0.5) * shake
+            shake *= max(0, 1 - dt * 12)
         }
         node.simdPosition = p
         node.simdLook(at: look, up: SIMD3<Float>(0, 1, 0), localFront: SIMD3<Float>(0, 0, -1))
@@ -108,45 +89,35 @@ final class BattleCameraController {
 
     private func target(_ c: Context) -> (pos: SIMD3<Float>, look: SIMD3<Float>, fov: Float) {
         let p = c.player, e = c.enemy
-        var f = e - p
-        f.y = 0
-        f = simd_length(f) > 1e-3 ? simd_normalize(f) : SIMD3(0, 0, 1)
-        let right = SIMD3<Float>(f.z, 0, -f.x) * -1
+        // Fixed rig axis: the arena's z axis (player side → enemy side). Side-steps / vanishes shift the fighters
+        // on screen but never rotate the camera around them.
+        let f = SIMD3<Float>(0, 0, 1)
+        let right = SIMD3<Float>(-1, 0, 0)
         let gap = c.gap
-        // Special / ultimate: 2.4 m in front of the attacker, low angle looking up, orbiting up to 30°.
+        // Special / ultimate close-up (the only shot that leaves the rig).
         if let s = c.closeUpSide {
             if closeUpStart < 0 { closeUpStart = c.now }
             let a = s == 0 ? p : e
             let fw = s == 0 ? f : -f
             let side = s == 0 ? right : -right
-            // Start 40° off the facing axis so the opponent (often right in front at close range) never blocks the shot,
-            // then orbit a further 30°.
-            let orbit = Float.pi * 40 / 180 + Float(min(1, (c.now - closeUpStart) / 0.9)) * (.pi / 6)
+            let orbit = Float.pi * 40 / 180 + Float(min(1, (c.now - closeUpStart) / 0.9)) * (.pi / 12)
             let dir = fw * cos(orbit) + side * sin(orbit)
-            return (a + dir * 2.4 + SIMD3(0, 0.75, 0), c.closeUpChest + SIMD3(0, 0.35, 0), FOV.closeUp)
+            return (a + dir * 2.6 + SIMD3(0, 0.85, 0), c.closeUpChest + SIMD3(0, 0.3, 0), FOV.closeUp)
         }
         closeUpStart = -1
-        // Neutral over-the-shoulder (DBL footage: behind-left, player large right of center),
-        // aimed at the line between the fighters 60 % of the way to the opponent.
-        let mid = (p + e) / 2
-        let aim = p + (e - p) * 0.6
+        // DBL rig: behind-left of the player, chest height, aimed 60 % of the way to the opponent.
+        // The camera follows only half of the fighters' sideways drift.
+        let drift = SIMD3<Float>((p.x + e.x) * 0.25, 0, 0)
         let k = max(1, c.playerScale) * 1.08
-        var pos = p - f * (2.5 + gap * 0.06) * k - right * 0.95 * k + SIMD3(0, 1.6 * k, 0)
-        var look = aim - right * 0.25 + SIMD3(0, 1.2, 0)
+        let back = (2.5 + gap * 0.06) * k - c.comboW * 0.35          // comboing: ease in a little, same angle
+        var pos = SIMD3<Float>(0, 0, p.z) + drift - f * back - right * 0.95 * k + SIMD3(0, 1.6 * k, 0)
+        let aimZ = p.z + (e.z - p.z) * 0.6
+        let look = SIMD3<Float>(0, 1.2, aimZ) + drift - right * 0.25
         var fov = FOV.neutral
-        // Forward dash / rush: lower (y 1.4), a bit closer, wide angle.
-        if isDashing {
-            pos = p - f * 2.2 * k - right * 0.85 * k + SIMD3(0, 1.4 * k, 0)
-            fov = FOV.dash
-        }
-        // Comboing: swing to the 3/4 side and close in on the exchange.
-        pos = simd_mix(pos, mid - f * 1.0 + right * (3.0 + gap * 0.1) + SIMD3(0, 1.35, 0), SIMD3(repeating: c.comboW))
-        look = simd_mix(look, mid + f * 0.3 + SIMD3(0, 1.2, 0), SIMD3(repeating: c.comboW))
-        fov += (FOV.neutral + 2 - fov) * c.comboW
-        // Being comboed: pull back to show both.
-        let g = c.guardW * (1 - c.comboW)
-        pos = simd_mix(pos, p - f * 4.2 + right * 2.6 + SIMD3(0, 2.2, 0), SIMD3(repeating: g))
-        look = simd_mix(look, mid + SIMD3(0, 1.1, 0), SIMD3(repeating: g))
+        if isDashing { fov = FOV.neutral + 4 }
+        // Being comboed: pull back slightly so both stay in frame (no swing).
+        pos -= f * (c.guardW * (1 - c.comboW) * 0.5)
+        pos.y += c.guardW * (1 - c.comboW) * 0.2
         return (pos, look, fov)
     }
 

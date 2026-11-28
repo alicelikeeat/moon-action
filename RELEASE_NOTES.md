@@ -1,3 +1,8 @@
+## 镜头稳定 · Steadier camera
+- 镜头固定在己方身后左侧的机位，不再随侧滑/瞬移绕着角色转 / Camera rig stays behind-left of the player; side-steps and vanishes no longer swing it around
+- 去掉连击时甩到侧面、被连击时拉远的机位切换，以及瞬移 120° 硬切 / Removed the combo side-swing, the guard pull-back swing and the 120° vanish cut
+- 震屏改为平滑低频摆动并设上限，普通命中不再推镜头；跟随更柔和 / Smooth, capped shake; only heavy hits nudge the camera; softer follow
+
 ## v2 阶段 4 · Phase 4 — 演出与养成闭环 / Cinematics & progression loop
 - 主能力：按角色解锁时间（15–25 秒）发动，抽究极技并附带回血/回气/清增益/全手牌转射击等效果 / Main abilities draw the ultimate
 - UL 开场 2.5 秒环绕运镜与气场爆发；LL/UL 究极技击倒最后一人触发 LEGENDARY FINISH / UL intro and Legendary Finish
