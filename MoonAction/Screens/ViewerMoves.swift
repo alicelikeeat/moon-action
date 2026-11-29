@@ -60,6 +60,9 @@ enum ViewerMoves {
             m("clip:hitBlast", "气弹受击", "Blast hit"), m("clip:launched", "击飞", "Launched"), m("clip:trip", "被扫倒", "Tripped"),
             m("clip:slam", "被砸地", "Slammed"), m("ko", "倒地", "KO"),
         ]),
+        ViewerCategory(id: "victory", zh: "胜利", en: "Victory", symbol: "trophy.fill",
+                       moves: [ViewerMove(id: "victory", zh: "本角色胜利", en: "This fighter's")]
+                           + Moves.victories.map { ViewerMove(id: "victory:\($0.id)", zh: $0.zh, en: $0.en) }),
         ViewerCategory(id: "idle", zh: "待机", en: "Idles", symbol: "figure.cooldown", moves: [
             m("idle", "随机待机", "Random"), m("clip:idleNeckRoll", "扭脖子", "Neck roll"), m("clip:idleFistPound", "拳掌对撞", "Fist pound"),
             m("clip:idleShadowBox", "空挥连拳", "Shadow box"), m("clip:idleBeckon", "勾手挑衅", "Beckon"), m("clip:idlePowerFlex", "蓄力握拳", "Power flex"),

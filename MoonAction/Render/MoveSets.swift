@@ -25,6 +25,29 @@ enum MoveSets {
     /// Move sets chosen for player-created fighters (set by CustomFighterStore).
     static var customStyles: [String: FightStyle] = [:]
 
+    /// Victory animation per fighter (model id). Anyone not listed gets one picked from their id, so every
+    /// fighter still wins differently from its neighbours.
+    static let victoryAssignments: [String: String] = [
+        "drake": "burst",      // 星神·克洛斯 Kross
+        "mira": "meditate",    // 极光·瑟菲 Sephi
+        "kai": "skyPunch",     // 炎刃·凯 Kai
+        "nova": "point",       // 雷霆·诺瓦 Nova
+        "luna": "twirl",       // 疾风·岚 Lan
+        "aria": "hairFlip",    // 星辉·塞拉 Sera
+    ]
+
+    /// Victory choices of player-created fighters (set by CustomFighterStore).
+    static var customVictories: [String: String] = [:]
+
+    @MainActor
+    static func victory(for modelID: String) -> Clip {
+        let all = Moves.victories
+        let key = customVictories[modelID] ?? victoryAssignments[modelID]
+        if let key, let v = all.first(where: { $0.id == key }) { return v.clip }
+        let h = Int(Signatures.hash(modelID) % UInt64(all.count))
+        return all[h].clip
+    }
+
     /// Adult female fighters that also get the confident / glamorous idle set.
     /// (Lan's chibi model is intentionally not listed — it keeps the cool set only.)
     static let glamorousIdles: Set<String> = ["aria", "mira"]

@@ -605,6 +605,7 @@ final class FighterModel {
     }
 
     func stance() {
+        idleFlourishes = true
         // Only leave held poses (dash, charge, beam…); strikes already settle back on their own.
         if animator.isHolding { animator.play(Clip(name: "stance", keys: [Key(0.14, animator.base, body: .zero, rot: .zero, ease: .inOut)])) }
     }
@@ -704,7 +705,8 @@ final class FighterModel {
 
     func victory() {
         setAura(1)
-        animator.play(Moves.victory)
+        idleFlourishes = false
+        animator.play(MoveSets.victory(for: def.id))
     }
 
     // MARK: - FX helpers

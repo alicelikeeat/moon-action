@@ -117,6 +117,11 @@ struct CustomFighterEditor: View {
                           color: { _ in Color(red: 0.5, green: 0.8, blue: 1) }) { spec.moveStyle = "\($0)" }
                         .section(zh("动作风格", "Move style"))
 
+                    chips(Moves.victories.map(\.id), selected: spec.victory ?? "",
+                          label: { id in Moves.victories.first { $0.id == id }.map { L10n.isZH ? $0.zh : $0.en } ?? id },
+                          color: { _ in Color(red: 1, green: 0.8, blue: 0.35) }) { spec.victory = $0 }
+                        .section(zh("胜利动作", "Victory animation"))
+
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 10) {
                             ForEach(templates, id: \.self) { t in

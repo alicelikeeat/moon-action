@@ -165,6 +165,12 @@ final class ViewerScreen: Screen {
                 self?.beam(color)
                 self?.timeline.after(1.4) { [weak self] in m?.setAura(self?.auraOn == true ? 1 : 0); m?.stance() }
             }
+        case _ where move.hasPrefix("victory:"):
+            if let v = Moves.victories.first(where: { "victory:" + $0.id == move }) {
+                m.setAura(1)
+                m.play(v.clip)
+                timeline.after(2.6) { [weak m] in m?.stance() }
+            }
         case "flip": m.play(Moves.sideFlip(Bool.random() ? 1 : -1))
         case "side": m.play(Moves.sidestep(Bool.random() ? 1 : -1))
         case "spinHit": m.play(Moves.hitSpin(Bool.random() ? 1 : -1))

@@ -53,6 +53,7 @@ final class CustomFighterStore: ObservableObject {
         MoveSets.customStyles = Dictionary(uniqueKeysWithValues: specs.compactMap { s in
             FightStyle.allCases.first { "\($0)" == s.moveStyle }.map { (s.id, $0) }
         })
+        MoveSets.customVictories = Dictionary(uniqueKeysWithValues: specs.compactMap { s in s.victory.map { (s.id, $0) } })
         for s in specs { Portraits.invalidate(s.id) }
     }
 

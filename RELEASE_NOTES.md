@@ -1,3 +1,10 @@
+## 每个角色不同的胜利动画 · A victory animation per fighter
+- 新增 11 种胜利动作：举拳、气爆、抱臂、指向镜头、转身回眸、抱拳行礼、升空上勾拳、悬浮冥想、撩发叉腰、旋转摆姿势、高踢收势
+  11 victory animations: fist raise, ki burst, arms crossed, point, turn away, salute, sky punch, meditate, hair flip, twirl, kick finish
+- 克洛斯气爆、瑟菲悬浮冥想、凯升空上勾拳、诺瓦指向镜头、岚旋转摆姿势、塞拉撩发叉腰；其他角色按自身自动分配不同动作
+  Kross ki burst, Sephi meditate, Kai sky punch, Nova point, Lan twirl, Sera hair flip; every other fighter gets its own automatically
+- 自建角色可在编辑器里选胜利动作；模型鉴赏新增「胜利」分类可逐个预览 / Custom fighters pick theirs in the editor; the viewer has a Victory category
+
 ## 新建角色 · Create your own fighter
 - 养成中心新增「新建」页：设定名字、称号、属性、稀有度（SP / LL / UL）、定位（均衡 / 近战 / 远程 / 坚韧 / 辅助）、动作风格（含灵舞系）、外观模板，实时预览面板与卡组
   New "Create" tab: name, title, element, rarity, role, move style (incl. Dancer) and look template, with a live stats & deck preview

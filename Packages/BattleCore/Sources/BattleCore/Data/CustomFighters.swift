@@ -28,6 +28,8 @@ public struct CustomFighterSpec: Codable, Sendable, Equatable, Identifiable {
     /// Built-in look to use when no 3D model is imported for this fighter (app model id).
     public var lookTemplate: String
     public var tags: [Tag]
+    /// Victory animation key chosen in the app (nil = picked automatically).
+    public var victory: String?
 
     public init(id: String, nameZH: String, nameEN: String = "", title: String = "", element: Element = .red,
                 rarity: Rarity = .sp, role: Role = .balanced, moveStyle: String = "boxer", lookTemplate: String = "kai",
