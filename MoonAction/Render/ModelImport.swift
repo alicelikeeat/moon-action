@@ -25,6 +25,8 @@ enum ModelLibrary {
             let u = userDir.appendingPathComponent("\(id).\(ext)")
             if FileManager.default.fileExists(atPath: u.path) { return u }
         }
+        // Unpacked bundle (e.g. a zip with the model + its textures) in Models/<id>/.
+        if let u = modelInFolder(userDir.appendingPathComponent(id, isDirectory: true)) { return u }
         for ext in extensions {
             if let u = Bundle.main.url(forResource: id, withExtension: ext, subdirectory: "Models") { return u }
         }
@@ -80,8 +82,38 @@ enum ModelLibrary {
         return container
     }
 
+    /// Preferred model file inside an unpacked folder (searched recursively).
+    static func modelInFolder(_ dir: URL) -> URL? {
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: dir.path),
+              let e = fm.enumerator(at: dir, includingPropertiesForKeys: nil) else { return nil }
+        let files = e.compactMap { $0 as? URL }.filter { !$0.path.contains("__MACOSX") }
+        for ext in ["fbx", "glb", "gltf", "usdz", "usdc", "usda", "scn"] {
+            if let f = files.first(where: { $0.pathExtension.lowercased() == ext }) { return f }
+        }
+        return nil
+    }
+
     static func importFile(from src: URL, for id: String) throws {
         let ext = src.pathExtension.lowercased()
+        if ext == "zip" {
+            // Tripo & co. ship FBX as a zip (model + textures): unpack it into Models/<id>/ so textures resolve.
+            let scoped = src.startAccessingSecurityScopedResource()
+            defer { if scoped { src.stopAccessingSecurityScopedResource() } }
+            let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("zip-\(UUID().uuidString)", isDirectory: true)
+            defer { try? FileManager.default.removeItem(at: tmp) }
+            try ZipArchive.extract(src, to: tmp)
+            guard modelInFolder(tmp) != nil else {
+                throw NSError(domain: "MoonAction", code: 2, userInfo: [NSLocalizedDescriptionKey:
+                    L10n.isZH ? "zip 里没有找到模型文件（.fbx / .glb / .gltf / .usdz）" : "No model file (.fbx / .glb / .gltf / .usdz) in the zip"])
+            }
+            remove(id)
+            let dst = userDir.appendingPathComponent(id, isDirectory: true)
+            try FileManager.default.moveItem(at: tmp, to: dst)
+            if let m = modelInFolder(dst) { gltfCache.removeValue(forKey: m) }
+            Portraits.invalidate(id)
+            return
+        }
         guard extensions.contains(ext) else {
             throw NSError(domain: "MoonAction", code: 1, userInfo: [NSLocalizedDescriptionKey: "Unsupported file type .\(ext)"])
         }
@@ -100,11 +132,14 @@ enum ModelLibrary {
             try? FileManager.default.removeItem(at: u)
             gltfCache.removeValue(forKey: u)
         }
+        let folder = userDir.appendingPathComponent(id, isDirectory: true)
+        if let m = modelInFolder(folder) { gltfCache.removeValue(forKey: m) }
+        try? FileManager.default.removeItem(at: folder)
         Portraits.invalidate(id)
     }
 
     static var contentTypes: [UTType] {
-        var t: [UTType] = [.usdz, .sceneKitScene]
+        var t: [UTType] = [.usdz, .sceneKitScene, .zip]
         for ext in ["glb", "gltf", "fbx", "usda", "usdc"] {
             if let u = UTType(filenameExtension: ext) { t.append(u) }
         }

@@ -1,3 +1,9 @@
+## 直接导入 zip · Import zip directly
+- 「角色」页导入模型时可直接选 Tripo 等导出的 .zip：自动解压，找到里面的 .fbx / .glb / .gltf / .usdz，并把贴图一起放进该角色的模型文件夹，贴图能正确显示
+  The Fighters screen import now accepts .zip (e.g. Tripo FBX exports): unpacked automatically, the model (.fbx / .glb / .gltf / .usdz) and its textures are kept together so textures show up
+- 自带 zip 解压（支持普通压缩和不压缩），跳过 Mac 生成的 __MACOSX 文件；zip 里没有模型或文件损坏会给出提示，不会闪退
+  Built-in unzip (deflate and stored), skips __MACOSX; a zip without a model or a corrupt file shows an error instead of crashing
+
 ## 灵舞系动作 · Dancer move set
 - 新动作风格「灵舞系」：侧身轻盈站姿；掌击、新月踢、转身勾踢、剪刀腿；空翻踢击飞、旋转下劈终结；单手轻弹 / 旋身甩出射击；低身滑步冲刺、侧空翻闪避（参考跆拳道、武术、卡波耶拉的运动风格）
   New "Dancer" style: side-on light stance; palm flicks, crescent / spinning hook / scissor kicks; flip-kick and heel-drop finishers; flick and twirl blasts; slide dash and side-flip dodge
