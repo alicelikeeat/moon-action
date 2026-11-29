@@ -214,7 +214,7 @@ extension SCNNode {
     static func emit(_ ps: SCNParticleSystem, at p: SIMD3<Float>, in parent: SCNNode, life: TimeInterval = 1.2) {
         let n = SCNNode()
         n.simdPosition = p
-        n.addParticleSystem(ps)
+        n.addFXParticles(ps)
         parent.addChildNode(n)
         n.runAction(.sequence([.wait(duration: life), .removeFromParentNode()]))
     }

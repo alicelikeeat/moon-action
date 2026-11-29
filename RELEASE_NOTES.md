@@ -1,3 +1,7 @@
+## 粒子特效开关 · Particle effects toggle
+- 主页右上角（✨ 按钮）和战斗暂停菜单新增「粒子特效：开 / 关」：关闭后不再生成火花、烟尘、气焰、场地余烬等全部粒子，光束、气弹等招式本体保留；设置自动保存
+  New "Particles: On / Off" switch (home ✨ button and battle pause menu): turns off every particle effect (sparks, smoke, dust, auras, embers) while keeping beams and ki blasts; saved
+
 ## 卡牌动作再升级 · Card moves, round 2
 - **打击卡**：每一击都有挥击残影弧，对手被一拳拳打退、己方步步逼近；第 3 击后瞬身换到对手另一侧继续连打；最后一击残影更大并把对手打飞
   Strike cards: swing smear on every hit, momentum (defender driven back, attacker steps in), a vanish to the other side mid-rush, bigger finisher smear

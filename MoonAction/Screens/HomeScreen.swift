@@ -74,7 +74,16 @@ final class HomeScreen: Screen {
             Haptics.select()
             vibe?.configuration?.image = UIImage(systemName: vibeIcon(), withConfiguration: UIImage.SymbolConfiguration(pointSize: 12, weight: .semibold))
         }, for: .touchUpInside)
-        for v in [record, coins, lang, sound, vibe] as [UIView] { ui.addSubview(v) }
+        // Particle effects on / off.
+        let fxIcon = { VFX.particlesEnabled ? "sparkles" : "nosign" }
+        let fx = Glass.button(symbol: fxIcon(), style: .secondary, fontSize: 13)
+        fx.accessibilityLabel = L10n.isZH ? "粒子特效" : "Particles"
+        fx.addAction(UIAction { [weak fx] _ in
+            VFX.particlesEnabled.toggle()
+            Haptics.select()
+            fx?.configuration?.image = UIImage(systemName: fxIcon(), withConfiguration: UIImage.SymbolConfiguration(pointSize: 12, weight: .semibold))
+        }, for: .touchUpInside)
+        for v in [record, coins, lang, sound, vibe, fx] as [UIView] { ui.addSubview(v) }
 
         // Title: quiet, wide-tracked typography
         let title = UILabel()
@@ -143,7 +152,11 @@ final class HomeScreen: Screen {
             vibe.centerYAnchor.constraint(equalTo: sound.centerYAnchor),
             vibe.widthAnchor.constraint(equalToConstant: 36),
             vibe.heightAnchor.constraint(equalToConstant: 36),
-            lang.trailingAnchor.constraint(equalTo: vibe.leadingAnchor, constant: -8),
+            fx.trailingAnchor.constraint(equalTo: vibe.leadingAnchor, constant: -8),
+            fx.centerYAnchor.constraint(equalTo: sound.centerYAnchor),
+            fx.widthAnchor.constraint(equalToConstant: 36),
+            fx.heightAnchor.constraint(equalToConstant: 36),
+            lang.trailingAnchor.constraint(equalTo: fx.leadingAnchor, constant: -8),
             lang.centerYAnchor.constraint(equalTo: record.centerYAnchor),
             lang.heightAnchor.constraint(equalToConstant: 36),
             coins.leadingAnchor.constraint(equalTo: record.trailingAnchor, constant: 8),

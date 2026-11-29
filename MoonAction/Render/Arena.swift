@@ -211,7 +211,7 @@ final class Arena {
         embers.isLightingEnabled = false
         let emberNode = SCNNode()
         emberNode.simdPosition = SIMD3(0, 0.5, 0)
-        emberNode.addParticleSystem(embers)
+        emberNode.addFXParticles(embers)
         world.addChildNode(emberNode)
     }
 }

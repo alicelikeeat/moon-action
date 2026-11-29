@@ -544,6 +544,16 @@ final class FighterModel {
 
     private static var all: [Weak] = []
 
+    /// Re-apply aura emission to every live model (after the particle setting changes).
+    static func refreshAuras() {
+        for w in all {
+            guard let m = w.m else { continue }
+            let level = m.currentAura
+            m.currentAura = -1
+            m.setAura(level)
+        }
+    }
+
     /// Advance every fighter's animator (called once per frame before imported skeletons sync).
     static func tickAll(_ dt: Double) {
         all.removeAll { $0.m == nil }
@@ -667,8 +677,9 @@ final class FighterModel {
         guard level != currentAura else { return }
         currentAura = level
         let l = max(0, min(3, level))
-        aura.birthRate = [0, 0, 150, 230][l]
-        sparks.birthRate = [0, 0, 14, 24][l]
+        let on: CGFloat = VFX.particlesEnabled ? 1 : 0
+        aura.birthRate = [0, 0, 150, 230][l] * on
+        sparks.birthRate = [0, 0, 14, 24][l] * on
         let g = auraGround
         g.removeAllActions()
         if l >= 2 {

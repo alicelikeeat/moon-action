@@ -594,7 +594,7 @@ extension BattleScreen {
         let color = a.def.aura
         let impact = o.current.world3
         let orb = VFX.projectile(color: color, radius: 1.5)
-        orb.addParticleSystem(VFX.chargeSparks(color))
+        orb.addFXParticles(VFX.chargeSparks(color))
         orb.particleSystems?.last?.birthRate = 80
         orb.simdPosition = a.world3 + SIMD3(0, 9, 0)
         fxRoot.addChildNode(orb)

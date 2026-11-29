@@ -39,7 +39,7 @@ final class SummonScreen: Screen {
         ps.birthRate = 25
         ps.emitterShape = SCNTorus(ringRadius: 1.6, pipeRadius: 0.1)
         ps.emittingDirection = SCNVector3(0, 0, 1)
-        portal.addParticleSystem(ps)
+        portal.addFXParticles(ps)
         portal.simdPosition = SIMD3(0, 1.6, 0)
         arena.world.addChildNode(portal)
         buildUI()

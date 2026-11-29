@@ -581,6 +581,7 @@ struct CorePauseOverlay: View {
     @ObservedObject var m: CoreHUDModel
     @ObservedObject var cam = CameraSettings.shared
     @State private var tuning = false
+    @State private var particles = VFX.particlesEnabled
 
     var body: some View {
         if m.paused {
@@ -604,6 +605,19 @@ struct CorePauseOverlay: View {
                 HStack {
                     Image(systemName: "camera.viewfinder")
                     SwiftUI.Text(L10n.isZH ? "自定义视角" : "Camera view")
+                }
+                .font(.system(size: 15, weight: .medium))
+                .frame(maxWidth: .infinity, minHeight: 40)
+            }
+            .glassBox(20)
+            Button {
+                particles.toggle()
+                VFX.particlesEnabled = particles
+                Haptics.select()
+            } label: {
+                HStack {
+                    Image(systemName: particles ? "sparkles" : "nosign")
+                    SwiftUI.Text(particles ? (L10n.isZH ? "粒子特效：开" : "Particles: On") : (L10n.isZH ? "粒子特效：关" : "Particles: Off"))
                 }
                 .font(.system(size: 15, weight: .medium))
                 .frame(maxWidth: .infinity, minHeight: 40)

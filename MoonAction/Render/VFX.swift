@@ -6,6 +6,15 @@ import simd
 /// Energy materials use high emission so the camera's bloom makes them glow.
 @MainActor
 enum VFX {
+    /// Player setting: particle effects on / off (sparks, smoke, dust, auras, embers). Saved in UserDefaults.
+    static var particlesEnabled: Bool {
+        get { UserDefaults.standard.object(forKey: "moonaction.particles") as? Bool ?? true }
+        set {
+            UserDefaults.standard.set(newValue, forKey: "moonaction.particles")
+            FighterModel.refreshAuras()
+        }
+    }
+
     // MARK: - Procedural textures
 
     private static func render(_ size: CGFloat, _ draw: (CGContext, CGFloat) -> Void) -> UIImage {
@@ -131,7 +140,7 @@ enum VFX {
 
     private static func emitter(_ ps: SCNParticleSystem, at p: SIMD3<Float>, in parent: SCNNode, life: Double = 1.5) {
         let n = SCNNode()
-        n.addParticleSystem(ps)
+        n.addFXParticles(ps)
         spawn(n, at: p, in: parent, life: life)
     }
 
@@ -303,7 +312,7 @@ enum VFX {
             .size: ramp([1, 0.1]),
             .opacity: ramp([0.9, 0]),
         ]
-        n.addParticleSystem(trail)
+        n.addFXParticles(trail)
         return n
     }
 
@@ -356,7 +365,7 @@ enum VFX {
         swirl.propertyControllers = [.color: colorRamp([.white, color], [0, 1]), .opacity: ramp([1, 0])]
         let swirlNode = SCNNode()
         swirlNode.simdPosition = SIMD3(0, length * 0.2, 0)
-        swirlNode.addParticleSystem(swirl)
+        swirlNode.addFXParticles(swirl)
         holder.addChildNode(swirlNode)
 
         let flare = billboard(starburst, color: color.lighter(0.4), size: CGFloat(radius * 6), intensity: 3)
@@ -381,7 +390,7 @@ enum VFX {
         p.blendMode = .additive
         p.isLightingEnabled = false
         p.propertyControllers = [.color: colorRamp([color, .white], [0, 1]), .opacity: ramp([0, 1], [0, 0.4])]
-        n.addParticleSystem(p)
+        n.addFXParticles(p)
         let orb = billboard(Toon.glowImage, color: color.lighter(0.3), size: 0.5, intensity: 3)
         orb.name = "orb"
         n.addChildNode(orb)
@@ -590,5 +599,13 @@ extension SCNAction {
             let k = Float(duration > 0 ? t / CGFloat(duration) : 1)
             node.simdScale = SIMD3(1 + (Float(x) - 1) * k, node.simdScale.y, node.simdScale.z)
         }
+    }
+}
+
+extension SCNNode {
+    /// Adds a particle system only when particle effects are enabled.
+    @MainActor
+    func addFXParticles(_ ps: SCNParticleSystem) {
+        if VFX.particlesEnabled { addParticleSystem(ps) }
     }
 }
