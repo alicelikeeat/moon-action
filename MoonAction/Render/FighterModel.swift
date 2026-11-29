@@ -78,6 +78,7 @@ final class FighterModel {
         root.simdScale = SIMD3(repeating: def.look.height)
         animator = Animator(joints: joints, body: body, rest: SIMD3(0, FighterModel.hover, 0))
         animator.set(FighterModel.stancePose)
+        animator.onImpact = { [weak self] _ in self?.impactStretch() }
         FighterModel.all.append(Weak(m: self))
     }
 
@@ -680,6 +681,18 @@ final class FighterModel {
         } else {
             g.runAction(.fadeOpacity(to: 0, duration: 0.25))
         }
+    }
+
+    /// Squash & stretch on the impact frame: a quick stretch along the strike (forward), then settle.
+    func impactStretch() {
+        body.removeAction(forKey: "stretch")
+        let d = 0.12
+        body.runAction(.customAction(duration: d) { n, e in
+            let x = Float(e / d)
+            let k = sin(x * .pi) * (1 - x * 0.3)
+            n.simdScale = SIMD3(1 - 0.05 * k, 1 - 0.04 * k, 1 + 0.12 * k)
+        }, forKey: "stretch")
+        body.runAction(.sequence([.wait(duration: d + 0.01), .run { $0.simdScale = SIMD3(repeating: 1) }]))
     }
 
     func flash() {

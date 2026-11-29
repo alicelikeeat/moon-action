@@ -1,3 +1,9 @@
+## 动作全面加强 · Every move punched up
+- 所有出招自动加三层处理：蓄力更深（拉开幅度 +30%、重心下沉后撤）→ 命中帧过冲（姿势再推 18%、身体前冲）→ 回落到收招并延长随势动作
+  Every attack: deeper anticipation (+30% wind-up, weight sinks back) → impact overshoot (+18% past the pose, body lunges) → settle + longer follow-through
+- 命中瞬间加挤压拉伸（沿出招方向拉长 12%）/ Squash & stretch on the impact frame
+- 所有受击动作首帧更猛并被打退 / Every hit reaction snaps harder and is shoved back
+
 ## 己方人物完整显示 · Full-body player view
 - 镜头后退到 7.2 米、抬高到 3.2 米向下俯视：己方全身站在画面中间偏左、四张卡牌上方，敌人在右上 / Camera pulled back and up: your whole fighter stands center-left above the cards, opponent upper-right
 

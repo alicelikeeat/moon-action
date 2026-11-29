@@ -97,8 +97,12 @@ final class Animator {
         write()
     }
 
+    /// Called once when a clip passes its impact frame (squash & stretch, sparks, etc.).
+    var onImpact: ((Clip) -> Void)?
+    private var impactFired = false
+
     func play(_ c: Clip, speed: Double = 1) {
-        var c = c
+        var c = Animator.juice(c)
         if speed != 1 {
             c.keys = c.keys.map { var k = $0; k.t /= speed; return k }
             c.impact /= speed
@@ -114,6 +118,7 @@ final class Animator {
         }
         clip = c
         t = 0
+        impactFired = c.impact <= 0
         idling = false
         build(c)
     }
@@ -144,6 +149,59 @@ final class Animator {
         }
         bodyTrack = channel(curBody, { $0.body }, angular: false)
         rotTrack = channel(curRot, { $0.rot }, angular: true)
+    }
+
+    // MARK: Juice (applied to every clip)
+
+    /// Fighting-game polish applied to every move automatically:
+    /// - attacks: deeper anticipation (wind-up pulled further from the guard, weight sinks back), an overshoot on the
+    ///   impact frame (pose pushed past its target, body lunges in) that settles into the authored hold, and a
+    ///   slightly longer follow-through;
+    /// - hit reactions: a bigger first snap and a body shove away from the hit.
+    static func juice(_ c: Clip) -> Clip {
+        var c = c
+        let base = FighterModel.stancePose
+        func amp(_ pose: Pose, _ k: Float) -> Pose {
+            var o: Pose = [:]
+            for (j, v) in pose {
+                let b = base[j] ?? .zero
+                var a = b + (v - b) * k
+                switch j {
+                case .elbowL, .elbowR: a.x = min(0, max(-2.6, a.x))
+                case .kneeL, .kneeR: a.x = max(0, min(2.6, a.x))
+                default: a = simd_clamp(a, SIMD3(repeating: -3.1), SIMD3(repeating: 3.1))
+                }
+                o[j] = a
+            }
+            return o
+        }
+        let reaction = c.name.hasPrefix("hit") || c.name == "launched" || c.name == "trip" || c.name == "slam"
+        if c.impact > 0, !c.loop, !c.hold, let iImpact = c.keys.firstIndex(where: { abs($0.t - c.impact) < 1e-6 }) {
+            // Anticipation: every key before impact winds up further and sinks / pulls back a touch.
+            for i in 0..<iImpact {
+                c.keys[i].pose = amp(c.keys[i].pose, 1.3)
+                let b = c.keys[i].body ?? .zero
+                c.keys[i].body = b + SIMD3(0, -0.035, -0.04)
+            }
+            // Impact overshoot: push past the authored pose and lunge, then let the next key settle back.
+            let k = c.keys[iImpact]
+            var over = k
+            over.pose = amp(k.pose, 1.18)
+            over.body = (k.body ?? .zero) + SIMD3(0, -0.02, 0.07)
+            c.keys[iImpact] = over
+            if iImpact + 1 == c.keys.count {
+                var settle = k
+                settle.t = k.t + 0.07
+                settle.ease = .out
+                c.keys.append(settle)
+            }
+            c.blendOut += 0.04
+        } else if reaction, !c.keys.isEmpty {
+            c.keys[0].pose = amp(c.keys[0].pose, 1.3)
+            c.keys[0].body = (c.keys[0].body ?? .zero) + SIMD3(0, -0.02, -0.12)
+            c.keys[0].ease = .snap
+        }
+        return c
     }
 
     /// Keep joint rotations on the short way round when blending from the current value.
@@ -178,6 +236,10 @@ final class Animator {
             if c.loop && t > total {
                 let first = c.keys.first?.t ?? 0
                 t = first + (t - total).truncatingRemainder(dividingBy: max(total - first, 0.01))
+            }
+            if !impactFired && t >= c.impact {
+                impactFired = true
+                onImpact?(c)
             }
             for (j, tr) in tracks { cur[j] = sample(tr, t) }
             if let b = bodyTrack { curBody = sample(b, t) }
