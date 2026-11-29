@@ -27,6 +27,8 @@ enum ModelLibrary {
         }
         // Unpacked bundle (e.g. a zip with the model + its textures) in Models/<id>/.
         if let u = modelInFolder(userDir.appendingPathComponent(id, isDirectory: true)) { return u }
+        // Shipped models can be switched off by the player (falls back to the procedural fighter).
+        if bundledDisabled.contains(id) { return nil }
         for ext in extensions {
             if let u = Bundle.main.url(forResource: id, withExtension: ext, subdirectory: "Models") { return u }
         }
@@ -34,7 +36,39 @@ enum ModelLibrary {
     }
 
     static func hasModel(_ id: String) -> Bool { url(for: id) != nil }
-    static func isUserImported(_ id: String) -> Bool { url(for: id)?.path.hasPrefix(userDir.path) ?? false }
+    /// True when the model comes from the player's own Models folder (paths compared with symlinks resolved:
+    /// enumerated folder contents come back as /private/var/... while Documents is /var/...).
+    static func isUserImported(_ id: String) -> Bool {
+        guard let u = url(for: id) else { return false }
+        let a = u.resolvingSymlinksInPath().standardizedFileURL.path
+        let b = userDir.resolvingSymlinksInPath().standardizedFileURL.path
+        return a.hasPrefix(b)
+    }
+
+    /// A model shipped inside the app exists for this fighter (whether or not it is switched off).
+    static func hasBundled(_ id: String) -> Bool {
+        extensions.contains { Bundle.main.url(forResource: id, withExtension: $0, subdirectory: "Models") != nil }
+    }
+
+    private static let disabledKey = "moonaction.bundledModelsOff"
+    static var bundledDisabled: Set<String> {
+        get { Set(UserDefaults.standard.stringArray(forKey: disabledKey) ?? []) }
+        set { UserDefaults.standard.set(Array(newValue).sorted(), forKey: disabledKey) }
+    }
+
+    /// Switch a shipped model off / back on.
+    static func setBundled(_ id: String, enabled: Bool) {
+        var s = bundledDisabled
+        if enabled { s.remove(id) } else { s.insert(id) }
+        bundledDisabled = s
+        gltfCache.removeAll()
+        Portraits.invalidate(id)
+    }
+
+    /// Remove whatever model this fighter shows now: the player's import, or (if none) the shipped one.
+    static func removeAny(_ id: String) {
+        if isUserImported(id) { remove(id) } else if hasBundled(id) { setBundled(id, enabled: false) }
+    }
 
     /// Optional per-model settings: Models/<id>.json  {"yaw": 180, "height": 2.1}
     static func settings(for id: String) -> [String: Double] {

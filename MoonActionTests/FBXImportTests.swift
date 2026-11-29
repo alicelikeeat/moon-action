@@ -149,6 +149,7 @@ final class ZipImportTests: XCTestCase {
         try ModelLibrary.importFile(from: zipURL, for: id)
         let u = try XCTUnwrap(ModelLibrary.url(for: id))
         XCTAssertEqual(u.pathExtension, "fbx")
+        XCTAssertTrue(ModelLibrary.isUserImported(id), "zip-imported model counts as the player's (removable)")
         XCTAssertTrue(FileManager.default.fileExists(atPath: u.deletingLastPathComponent().appendingPathComponent("base.jpg").path),
                       "texture kept next to the model")
         XCTAssertNotNil(ModelLibrary.load(u))
@@ -162,5 +163,22 @@ final class ZipImportTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: zipURL) }
         XCTAssertThrowsError(try ModelLibrary.importFile(from: zipURL, for: "ziptest2"))
         XCTAssertThrowsError(try ZipArchive.extract(Data("garbage".utf8), to: FileManager.default.temporaryDirectory))
+    }
+}
+
+
+/// Every fighter's model can be removed — shipped ones are switched off and can be restored.
+@MainActor
+final class ModelRemovalTests: XCTestCase {
+    func testBundledModelCanBeSwitchedOffAndRestored() throws {
+        let id = "aria"
+        try XCTSkipUnless(ModelLibrary.hasBundled(id), "app ships aria.glb")
+        defer { ModelLibrary.setBundled(id, enabled: true) }
+        XCTAssertTrue(ModelLibrary.hasModel(id))
+        XCTAssertFalse(ModelLibrary.isUserImported(id))
+        ModelLibrary.removeAny(id)
+        XCTAssertFalse(ModelLibrary.hasModel(id), "falls back to the procedural fighter")
+        ModelLibrary.setBundled(id, enabled: true)
+        XCTAssertTrue(ModelLibrary.hasModel(id), "restored")
     }
 }

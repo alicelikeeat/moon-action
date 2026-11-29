@@ -1,3 +1,10 @@
+## 所有角色都能自定义模型 · Custom models for every fighter
+- 修复：用 zip 导入的模型被误判为「内置模型」、不能移除的问题（系统路径 /private/var 与 /var 不一致）
+  Fixed: zip-imported models were mistaken for built-in ones and couldn't be removed (/private/var vs /var path mismatch)
+- 内置模型（塞拉、岚）现在也能移除，移除后变回程序化模型，并可一键「恢复内置模型」
+  Built-in models (Sera, Lan) can now be removed too, falling back to the procedural fighter, with a one-tap "Restore built-in"
+- 每个角色都可以导入 / 替换 / 移除模型 / Every fighter can import, replace or remove a model
+
 ## 待机动作 · Idle flourishes
 - 站着不动几秒后随机播放待机动作（主页、模型鉴赏、战斗间隙），任何出招都会立刻打断
   After a few seconds in guard a random idle flourish plays (home, viewer, battle lulls); any move interrupts it

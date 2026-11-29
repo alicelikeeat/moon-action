@@ -261,6 +261,7 @@ enum L10n {
         "model.remove": ("Remove", "移除"),
         "model.custom": ("Custom model · %d/10 bones mapped", "自定义模型 · 已识别骨骼 %d/10"),
         "model.bundled": ("Bundled model · %d/10 bones mapped", "内置模型 · 已识别骨骼 %d/10"),
+        "model.restore": ("Restore built-in", "恢复内置模型"),
         "model.procedural": ("Procedural model", "程序化模型"),
         "model.failed": ("Import failed", "导入失败"),
         "model.hint": (".usdz / .glb · humanoid rig (Mixamo, AccuRIG…)", ".usdz / .glb · 人形骨骼（Mixamo、AccuRIG 等）"),

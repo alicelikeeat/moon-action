@@ -83,8 +83,12 @@ final class TeamScreen: Screen {
         } else {
             modelInfo.text = has ? L("model.failed") : L("model.procedural") + " · " + L("model.hint")
         }
-        importBtn?.configuration?.title = L(ModelLibrary.isUserImported(id) ? "model.replace" : "model.import")
-        removeBtn?.isHidden = !ModelLibrary.isUserImported(id)
+        importBtn?.configuration?.title = L(has ? "model.replace" : "model.import")
+        // Every fighter: remove any model (imported or shipped); a switched-off shipped model can be restored.
+        let restorable = !has && ModelLibrary.hasBundled(id) && ModelLibrary.bundledDisabled.contains(id)
+        removeBtn?.isHidden = !(has || restorable)
+        removeBtn?.configuration?.title = L(restorable ? "model.restore" : "model.remove")
+        removeBtn?.configuration?.image = UIImage(systemName: restorable ? "arrow.uturn.backward" : "trash")
     }
 
     private func importModel() {
@@ -119,8 +123,13 @@ final class TeamScreen: Screen {
         importBtn.configuration?.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 10, bottom: 4, trailing: 10)
         removeBtn = Glass.button(L("model.remove"), symbol: "trash", style: .secondary, fontSize: 11) { [weak self] in
             guard let self else { return }
-            ModelLibrary.remove(self.focusedID)
-            self.tiles[self.focusedID]?.refreshImage()
+            let id = self.focusedID
+            if !ModelLibrary.hasModel(id) && ModelLibrary.hasBundled(id) {
+                ModelLibrary.setBundled(id, enabled: true)          // restore the shipped model
+            } else {
+                ModelLibrary.removeAny(id)
+            }
+            self.tiles[id]?.refreshImage()
             self.focus(self.focusedID)
         }
         removeBtn.configuration?.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 10, bottom: 4, trailing: 10)
