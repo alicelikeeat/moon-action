@@ -47,6 +47,12 @@ final class CoreBattleScreen: Screen {
     private var warnUntil: Double = 0
     private let warnLabel = UILabel()
     private let warnEdge = UIView()
+    private let letterTop = UIView()
+    private let letterBottom = UIView()
+    private var letterTopH: NSLayoutConstraint?
+    private var letterBottomH: NSLayoutConstraint?
+    private var letterboxOn = false
+    private let flashView = UIView()
     private let warnHint = UILabel()
     private let comboLabel = UILabel()
     private var shownCombo = 0
@@ -153,6 +159,40 @@ final class CoreBattleScreen: Screen {
             clashHost.view.centerYAnchor.constraint(equalTo: safe.centerYAnchor, constant: -40),
         ])
         hosts.append(clashHost)
+        let rushHost = UIHostingController(rootView: CoreRushOverlay(m: hud))
+        rushHost.view.backgroundColor = .clear
+        rushHost.sizingOptions = .intrinsicContentSize
+        rushHost.view.translatesAutoresizingMaskIntoConstraints = false
+        host?.addChild(rushHost)
+        ui.addSubview(rushHost.view)
+        rushHost.didMove(toParent: host)
+        NSLayoutConstraint.activate([
+            rushHost.view.leadingAnchor.constraint(equalTo: safe.leadingAnchor),
+            rushHost.view.trailingAnchor.constraint(equalTo: safe.trailingAnchor),
+            rushHost.view.centerYAnchor.constraint(equalTo: safe.centerYAnchor, constant: -30),
+        ])
+        hosts.append(rushHost)
+        // Cinematic letterbox bars + white flash for clashes, Rising Rush and finishers.
+        for bar in [letterTop, letterBottom] {
+            bar.backgroundColor = .black
+            bar.isUserInteractionEnabled = false
+            bar.translatesAutoresizingMaskIntoConstraints = false
+            ui.addSubview(bar)
+        }
+        letterTopH = letterTop.heightAnchor.constraint(equalToConstant: 0)
+        letterBottomH = letterBottom.heightAnchor.constraint(equalToConstant: 0)
+        NSLayoutConstraint.activate([
+            letterTop.leadingAnchor.constraint(equalTo: ui.leadingAnchor), letterTop.trailingAnchor.constraint(equalTo: ui.trailingAnchor),
+            letterTop.topAnchor.constraint(equalTo: ui.topAnchor), letterTopH!,
+            letterBottom.leadingAnchor.constraint(equalTo: ui.leadingAnchor), letterBottom.trailingAnchor.constraint(equalTo: ui.trailingAnchor),
+            letterBottom.bottomAnchor.constraint(equalTo: ui.bottomAnchor), letterBottomH!,
+        ])
+        flashView.backgroundColor = .white
+        flashView.alpha = 0
+        flashView.isUserInteractionEnabled = false
+        flashView.translatesAutoresizingMaskIntoConstraints = false
+        ui.addSubview(flashView)
+        pin(flashView, edges: ui)
 
         comboLabel.textAlignment = .right
         comboLabel.numberOfLines = 2
@@ -292,6 +332,7 @@ final class CoreBattleScreen: Screen {
         scheduleNewActions()
         runPending()
         tickRushFlurry()
+        updateLetterbox()
         syncCharging()
         placeModels(dt: Float(dt))
         updateCamera(dt: Float(dt))
@@ -550,6 +591,22 @@ final class CoreBattleScreen: Screen {
         if Haptics.enabled { Haptics.heavy.impactOccurred() }
     }
 
+    /// Cinematic bars slide in for clashes / Rising Rush, out afterwards.
+    private func updateLetterbox() {
+        let on = engine.clash != nil || engine.rush != nil || realTime < rushCamUntil
+        guard on != letterboxOn else { return }
+        letterboxOn = on
+        letterTopH?.constant = on ? 70 : 0
+        letterBottomH?.constant = on ? 70 : 0
+        UIView.animate(withDuration: 0.25) { self.ui.layoutIfNeeded() }
+    }
+
+    /// Full-screen white flash (detonations, finishers).
+    private func whiteFlash(_ strength: CGFloat = 0.85) {
+        flashView.alpha = strength
+        UIView.animate(withDuration: 0.35, delay: 0.05, options: .curveEaseOut) { self.flashView.alpha = 0 }
+    }
+
     // MARK: - Strike clash show
 
     private var clashOrb: SCNNode?
@@ -584,6 +641,8 @@ final class CoreBattleScreen: Screen {
             }
         }])), forKey: "rings")
         clashOrb = orb
+        speedLines(3.0)
+        whiteFlash(0.5)
         cam.shake = max(cam.shake, 0.12)
         Sound.play(.heavy, pitch: 0.8)
         if Haptics.enabled { Haptics.heavy.impactOccurred() }
@@ -597,6 +656,7 @@ final class CoreBattleScreen: Screen {
             orb.runAction(.sequence([.group([.scale(to: 2.4, duration: 0.15), .fadeOut(duration: 0.15)]), .removeFromParentNode()]))
         }
         clashOrb = nil
+        whiteFlash()
         for s in 0..<2 { model(s).setAura(0) }
         hitStop = max(hitStop, 0.14)
         cam.shake = max(cam.shake, 0.16)
@@ -678,6 +738,7 @@ final class CoreBattleScreen: Screen {
             shooters.append(mm)
         }
         lead.play(Moves.specialCharge)
+        speedLines(1.4)
         Sound.play(.charge, pitch: 1.1)
         realDelay(0.55) { [weak self] in
             guard let self else { return }
@@ -698,6 +759,7 @@ final class CoreBattleScreen: Screen {
         realDelay(1.25) { [weak self] in
             guard let self else { return }
             VFX.explosion(at: self.model(d).chestWorld, color: self.visual(s).aura, in: self.fx)
+            self.whiteFlash()
             self.model(d).react(.launch, heavy: true)
             self.hitStop = max(self.hitStop, 0.22)
             self.cam.shake = max(self.cam.shake, 0.25)

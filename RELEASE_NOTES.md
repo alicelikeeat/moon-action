@@ -1,3 +1,10 @@
+## iOS 原生液态玻璃 · Native Liquid Glass HUD
+- 战斗 HUD 全部改用 iOS 26 原生液态玻璃：卡牌（按卡种着色、按下有原生回弹）、血条面板、气力环、暂停菜单、视角面板、养成界面；iOS 26 以下自动用毛玻璃
+  The whole battle HUD now uses native iOS 26 Liquid Glass (cards tinted by kind with native press response, panels, Ki ring, pause menu, camera panel, progression); frosted glass below iOS 26
+- 瞬移能量槽：卡牌上方一整条显眼的玻璃槽，满槽发光并显示「可瞬移」/ Vanish gauge: a full-width glass bar above the cards that glows and reads READY when full
+- 炸裂冲击 / 升龙冲击：电影黑边、白闪、速度线；拼招能量条和升龙四选一改为液态玻璃大浮层（四张玻璃卡 + 倒计时）
+  Clash / Rising Rush: letterbox bars, white flash, speed lines; the clash bar and the Rush 4-card choice are large Liquid Glass overlays with a countdown
+
 ## 瞬移后的攻防 · Post-vanish reads
 - 被瞬移闪开的一方不再被定住：约 0.45 秒内不能出卡，但可以点击普攻或再次瞬移，接下来看双方反应
   The attacker who whiffs into a vanish is no longer frozen: no cards for ~0.45 s, but taps and vanishes still work

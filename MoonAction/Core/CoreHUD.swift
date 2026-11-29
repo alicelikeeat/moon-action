@@ -42,6 +42,8 @@ final class CoreHUDModel: ObservableObject {
     @Published var enemyBench: [BenchVM] = []    // benched enemies: portrait, element, HP fraction, KO
     @Published var ki = 0
     @Published var vanish = 100
+    /// Rising Rush guess / pick countdown (seconds left) and the player's hand names for picking.
+    @Published var rushTimeLeft = 0.0
     @Published var cards: [CardVM?] = [nil, nil, nil, nil]
     @Published var combo = 0
     @Published var zone: Zone = .mid
@@ -106,6 +108,9 @@ final class CoreHUDModel: ObservableObject {
             set(\.clashBar, nil)
             set(\.clashLocked, nil)
         }
+        if let r = e.rush, r.landed {
+            set(\.rushTimeLeft, max(0, (r.guessUntil - e.time).rounded(toPlaces: 1)))
+        }
         if let r = e.rush {
             set(\.rushMode, r.attacker == 0 ? (r.landed ? .wait : .pick) : (r.landed && r.guess == nil ? .guess : .wait))
         } else {
@@ -134,17 +139,9 @@ final class CoreHUDModel: ObservableObject {
 
 // MARK: - Views
 
-private struct GlassBox: ViewModifier {
-    var radius: CGFloat
-    func body(content: Content) -> some View {
-        content
-            .background(.ultraThinMaterial.opacity(0.85), in: RoundedRectangle(cornerRadius: radius, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).stroke(.white.opacity(0.14), lineWidth: 0.6))
-    }
-}
-
 private extension View {
-    func glassBox(_ r: CGFloat = 16) -> some View { modifier(GlassBox(radius: r)) }
+    /// Every HUD panel uses native Liquid Glass (iOS 26) / frosted material fallback.
+    func glassBox(_ r: CGFloat = 16) -> some View { lg(r) }
 }
 
 struct ElementBadge: View {
@@ -377,11 +374,10 @@ struct CoreBottomHUD: View {
                 SwiftUI.Text(rushPrompt).font(.system(size: 13, weight: .heavy)).foregroundStyle(Color(Theme.accent))
                     .shadow(color: .black, radius: 2)
             }
+            VanishGauge(value: m.vanish)
             HStack(alignment: .bottom, spacing: 6) {
-                // Ki ring with the number beside it; vanish gauge as a small ring above.
+                // Ki ring with the number beside it.
                 VStack(alignment: .leading, spacing: 4) {
-                    Ring(value: Double(m.vanish) / 100, color: Color(red: 0.6, green: 0.6, blue: 1), size: 24, line: 3)
-                        .overlay(Image(systemName: "wind").font(.system(size: 10, weight: .bold)))
                     HStack(alignment: .lastTextBaseline, spacing: 2) {
                         Ring(value: Double(m.ki) / 100, color: Color(red: 0.25, green: 0.9, blue: 0.85), size: 40, line: 5)
                         OutlinedNumber(text: "\(m.ki)", size: 22)
@@ -444,6 +440,35 @@ struct CoreBottomHUD: View {
     }
 }
 
+/// Vanish gauge: a full-width Liquid Glass bar above the cards; glows and reads "READY" when a vanish is available.
+private struct VanishGauge: View {
+    let value: Int
+    var body: some View {
+        let ready = value >= 100
+        let c = Color(red: 0.45, green: 0.85, blue: 1)
+        HStack(spacing: 8) {
+            Image(systemName: "figure.run").font(.system(size: 12, weight: .bold)).foregroundStyle(c)
+            SwiftUI.Text(L10n.isZH ? "瞬移" : "VANISH").font(.system(size: 11, weight: .heavy)).foregroundStyle(c)
+            GeometryReader { g in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.white.opacity(0.12))
+                    Capsule().fill(LinearGradient(colors: [c.opacity(0.7), c], startPoint: .leading, endPoint: .trailing))
+                        .frame(width: g.size.width * CGFloat(min(100, value)) / 100)
+                        .shadow(color: c.opacity(ready ? 0.9 : 0), radius: ready ? 6 : 0)
+                }
+            }
+            .frame(height: 8)
+            SwiftUI.Text(ready ? (L10n.isZH ? "可瞬移" : "READY") : "\(value)%")
+                .font(.system(size: 11, weight: .heavy, design: .rounded))
+                .foregroundStyle(ready ? c : .white.opacity(0.75))
+                .frame(width: 52, alignment: .trailing)
+        }
+        .padding(.horizontal, 12).padding(.vertical, 7)
+        .lgCapsule(tint: ready ? c.opacity(0.35) : nil)
+        .animation(.easeOut(duration: 0.2), value: value)
+    }
+}
+
 private struct Ring: View {
     let value: Double
     let color: Color
@@ -451,7 +476,7 @@ private struct Ring: View {
     var line: CGFloat
     var body: some View {
         ZStack {
-            Circle().fill(Color.black.opacity(0.55))
+            Circle().fill(Color.clear).lgCircle()
             Circle().stroke(Color.white.opacity(0.12), lineWidth: line)
             Circle().trim(from: 0, to: max(0, min(1, value)))
                 .stroke(color, style: StrokeStyle(lineWidth: line, lineCap: .round))
@@ -463,29 +488,90 @@ private struct Ring: View {
     }
 }
 
-/// Strike clash: a fast 0–999 bar; tap anywhere to lock.
+/// Strike clash: a fast 0–999 bar on native Liquid Glass; tap anywhere to lock.
 struct CoreClashOverlay: View {
     @ObservedObject var m: CoreHUDModel
+    @State private var pulse = false
     var body: some View {
         if let v = m.clashBar {
-            VStack(spacing: 10) {
-                SwiftUI.Text(L10n.isZH ? "拼招！点击锁定 · CLASH! TAP" : "CLASH! TAP TO LOCK").font(.system(size: 20, weight: .black)).italic()
+            VStack(spacing: 12) {
+                SwiftUI.Text(L10n.isZH ? "炸裂冲击" : "CLASH")
+                    .font(.system(size: 30, weight: .black)).italic()
+                    .foregroundStyle(LinearGradient(colors: [.yellow, .orange], startPoint: .top, endPoint: .bottom))
+                    .shadow(color: .orange.opacity(0.8), radius: 8)
                 GeometryReader { g in
                     ZStack(alignment: .leading) {
-                        Capsule().fill(.white.opacity(0.15))
+                        Capsule().fill(Color.white.opacity(0.12))
                         Capsule().fill(LinearGradient(colors: [.orange, .yellow, .white], startPoint: .leading, endPoint: .trailing))
                             .frame(width: g.size.width * CGFloat(v) / 999)
+                            .shadow(color: .yellow.opacity(0.8), radius: 6)
+                        // Sweet-spot marker near the top of the range.
+                        Rectangle().fill(Color.white.opacity(0.8)).frame(width: 2).offset(x: g.size.width * 0.9)
                     }
                 }
-                .frame(height: 14)
-                SwiftUI.Text("\(v)").font(.system(size: 34, weight: .heavy, design: .rounded))
+                .frame(height: 16)
+                SwiftUI.Text("\(v)")
+                    .font(.system(size: 46, weight: .heavy, design: .rounded))
                     .foregroundStyle(m.clashLocked != nil ? Color(Theme.accent) : .white)
+                    .contentTransition(.numericText())
+                SwiftUI.Text(m.clashLocked != nil ? (L10n.isZH ? "已锁定！等待对手" : "LOCKED! waiting…") : (L10n.isZH ? "点击屏幕锁定！" : "TAP TO LOCK!"))
+                    .font(.system(size: 15, weight: .heavy))
+                    .scaleEffect(pulse && m.clashLocked == nil ? 1.12 : 1)
+                    .animation(.easeInOut(duration: 0.25).repeatForever(autoreverses: true), value: pulse)
             }
-            .padding(18)
-            .glassBox(20)
-            .padding(.horizontal, 40)
+            .padding(22)
+            .lg(28, tint: Color.orange.opacity(0.35))
+            .padding(.horizontal, 28)
             .foregroundStyle(.white)
             .allowsHitTesting(false)
+            .onAppear { pulse = true }
+        }
+    }
+}
+
+/// Rising Rush 4-way choice on Liquid Glass: pick a card (attacker) or guess one (defender), with a countdown.
+struct CoreRushOverlay: View {
+    @ObservedObject var m: CoreHUDModel
+    var body: some View {
+        if m.rushMode == .pick || m.rushMode == .guess {
+            let guessing = m.rushMode == .guess
+            VStack(spacing: 14) {
+                SwiftUI.Text(guessing ? (L10n.isZH ? "对手升龙冲击！" : "ENEMY RISING RUSH!") : (L10n.isZH ? "升龙冲击！" : "RISING RUSH!"))
+                    .font(.system(size: 24, weight: .black)).italic()
+                    .foregroundStyle(LinearGradient(colors: [.yellow, .orange], startPoint: .top, endPoint: .bottom))
+                SwiftUI.Text(guessing ? (L10n.isZH ? "猜中对手选的卡就能弹反" : "Guess the card to parry")
+                                      : (L10n.isZH ? "选一张卡，对手猜中会被弹反" : "Pick a card — if they guess it, you're parried"))
+                    .font(.system(size: 12, weight: .semibold)).opacity(0.85)
+                HStack(spacing: 10) {
+                    ForEach(0..<4, id: \.self) { i in
+                        Button { m.onPlay(i) } label: {
+                            VStack(spacing: 6) {
+                                if guessing {
+                                    SwiftUI.Text("?").font(.system(size: 34, weight: .black, design: .rounded))
+                                } else if let c = m.cards[i] {
+                                    Image(systemName: CoreVisuals.kindSymbol(c.kind)).font(.system(size: 22, weight: .bold))
+                                    SwiftUI.Text(c.name).font(.system(size: 10, weight: .semibold)).lineLimit(2).multilineTextAlignment(.center)
+                                } else {
+                                    SwiftUI.Text("—")
+                                }
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 96)
+                            .padding(6)
+                            .lg(16, tint: guessing ? Color.purple.opacity(0.4) : Color.orange.opacity(0.4), interactive: true)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                if guessing {
+                    ProgressView(value: max(0, min(1, m.rushTimeLeft / 3))).tint(.yellow)
+                    SwiftUI.Text(String(format: "%.1f s", m.rushTimeLeft)).font(.system(size: 12, weight: .semibold, design: .monospaced))
+                }
+            }
+            .padding(20)
+            .lg(28)
+            .padding(.horizontal, 16)
+            .foregroundStyle(.white)
+            .transition(.scale.combined(with: .opacity))
         }
     }
 }
@@ -543,9 +629,7 @@ private struct CardSlot: View {
     var body: some View {
         Button(action: tap) {
             ZStack {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(LinearGradient(colors: [tint.opacity(0.55), Color.black.opacity(0.55)], startPoint: .top, endPoint: .bottom))
-                RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(tint.opacity(0.9), lineWidth: 1.2)
+                RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(tint.opacity(0.85), lineWidth: 1.2)
                 if let c = card {
                     VStack(spacing: 4) {
                         HStack {
@@ -566,7 +650,8 @@ private struct CardSlot: View {
                 }
             }
             .aspectRatio(0.72, contentMode: .fit)
-            .opacity(card?.playable == true ? 1 : 0.4)
+            .lg(14, tint: tint, interactive: true)
+            .opacity(card?.playable == true ? 1 : 0.45)
             .scaleEffect(card?.playable == true ? 1 : 0.96)
             .animation(.easeOut(duration: 0.15), value: card?.playable)
         }
@@ -682,5 +767,12 @@ struct CorePauseOverlay: View {
             Slider(value: v, in: r).tint(Color(Theme.accent))
             SwiftUI.Text(String(format: fmt, v.wrappedValue)).font(.system(size: 11, design: .monospaced)).frame(width: 56, alignment: .trailing)
         }
+    }
+}
+
+private extension Double {
+    func rounded(toPlaces p: Int) -> Double {
+        let m = pow(10, Double(p))
+        return (self * m).rounded() / m
     }
 }

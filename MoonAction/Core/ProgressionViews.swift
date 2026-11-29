@@ -5,10 +5,7 @@ import BattleCore
 // MARK: - Shared bits
 
 private extension View {
-    func card(_ r: CGFloat = 18) -> some View {
-        background(.ultraThinMaterial.opacity(0.9), in: RoundedRectangle(cornerRadius: r, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: r, style: .continuous).stroke(.white.opacity(0.14), lineWidth: 0.6))
-    }
+    func card(_ r: CGFloat = 18) -> some View { lg(r) }
 }
 
 private func zh(_ zh: String, _ en: String) -> String { L10n.isZH ? zh : en }
