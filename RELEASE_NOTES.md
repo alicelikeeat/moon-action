@@ -1,3 +1,8 @@
+## 连击伤害修正 · Combo damage scaling (shown)
+- 同一套连招里每张卡的伤害按出卡顺序递减：第 1 张 100% → 95% → 85% → 75% → 65% → 第 6 张起 50%；对手脱离硬直后重置
+  Damage per card in one combo: 100% → 95% → 85% → 75% → 65% → 50% from the 6th card; resets when the opponent recovers
+- 连击数下方实时显示当前「伤害修正 xx%」，越低越红 / The current "DMG xx%" is shown under the combo counter, turning red as it drops
+
 ## 粒子特效开关 · Particle effects toggle
 - 主页右上角（✨ 按钮）和战斗暂停菜单新增「粒子特效：开 / 关」：关闭后不再生成火花、烟尘、气焰、场地余烬等全部粒子，光束、气弹等招式本体保留；设置自动保存
   New "Particles: On / Off" switch (home ✨ button and battle pause menu): turns off every particle effect (sparks, smoke, dust, auras, embers) while keeping beams and ki blasts; saved
