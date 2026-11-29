@@ -105,15 +105,15 @@ final class BattleCameraController {
             return (a + dir * 3.0 + SIMD3(0, 0.9, 0), c.closeUpChest + fw * 0.4 + SIMD3(0, 0.2, 0), FOV.closeUp)
         }
         closeUpStart = -1
-        // DBL rig (matches the reference capture): pulled well back and above, looking down, so the WHOLE player
-        // stands center-left above the card row (head ≈ 22 %, feet ≈ 56 % of the screen) and the opponent sits
-        // upper-right. The camera follows only half of the fighters' sideways drift.
+        // Rig: pulled well back and above, looking down, so the WHOLE player stands at screen center (x ≈ 50 %)
+        // above the card row (head ≈ 22 %, feet ≈ 56 % of the screen) and the opponent sits just right of center,
+        // further up. The camera follows only half of the fighters' sideways drift.
         let drift = SIMD3<Float>((p.x + e.x) * 0.25, 0, 0)
         let k = max(1, c.playerScale)
         let guardPull = c.guardW * (1 - c.comboW)
         let back = (7.2 - c.comboW * 0.6 + guardPull * 0.6) * k
-        var pos = SIMD3<Float>(0, 3.2 * k, p.z - back) + drift + right * 1.6 * k
-        let look = SIMD3<Float>(0, -0.2, p.z + 1.8) + drift + right * 0.2
+        var pos = SIMD3<Float>(0, 3.2 * k, p.z - back) + drift + right * 0.8 * k
+        let look = SIMD3<Float>(0, -0.2, p.z + 1.8) + drift - right * 0.2
         var fov = FOV.neutral
         if isDashing { fov = FOV.neutral + 4 }
         pos.y += guardPull * 0.2

@@ -1,3 +1,6 @@
+## 人物居中 · Player centered
+- 己方人物站在屏幕正中（全身、卡牌上方），敌人在中央略偏右的后方 / Your fighter now stands at screen center (full body, above the cards); the opponent sits just right of center behind
+
 ## Q 版模型缩小 · Chibi model smaller
 - 岚（Q 版模型）在战斗中缩小到 72%，站在前面不再挡住敌人 / Lan's chibi model is drawn at 72% in battle so it no longer blocks the opponent
 
