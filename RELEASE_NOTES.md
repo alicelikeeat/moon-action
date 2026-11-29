@@ -1,3 +1,6 @@
+## Q 版模型缩小 · Chibi model smaller
+- 岚（Q 版模型）在战斗中缩小到 72%，站在前面不再挡住敌人 / Lan's chibi model is drawn at 72% in battle so it no longer blocks the opponent
+
 ## 必杀技加强 · Specials punched up
 - 光束型必杀（瑟菲、诺瓦、塞拉）：两段蓄力（下沉收手 → 蓄紧抬身），能量球变大，地面两圈冲击波；双掌爆发推出带后坐滑退；光束先冲出再变粗并持续脉动，结束时命中点爆炸
   Beam specials: two-stage charge, growing energy orb, ground shock rings; explosive two-palm release with recoil; beam shoots out, swells and pulses; explosion at the end

@@ -95,7 +95,10 @@ final class CoreBattleScreen: Screen {
             for f in engine.sides[s].team {
                 let v = CoreVisuals.visual(f.def)
                 visuals[s].append(v)
-                models[s].append(FighterModel(def: v))
+                let fm = FighterModel(def: v)
+                // Chibi model (big head) is shrunk in battle so it never blocks the view of the opponent.
+                if let k = Self.battleScale[v.id] { fm.root.simdScale *= k }
+                models[s].append(fm)
             }
             arena.world.addChildNode(models[s][0].root)
         }
@@ -429,6 +432,9 @@ final class CoreBattleScreen: Screen {
         }
         pending = keep
     }
+
+    /// Per-model battle scale (visual only): the imported chibi model is drawn smaller.
+    static let battleScale: [String: Float] = ["luna": 0.72]
 
     /// Melee fighters' specials are rush attacks instead of beams.
     static let rushSpecialists: Set<String> = ["kross", "kai", "lan"]
