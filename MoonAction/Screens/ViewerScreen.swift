@@ -116,6 +116,7 @@ final class ViewerScreen: Screen {
         let color = m.def.look.aura
         switch move {
         case "stance": m.stance()
+        case "idle": m.playIdleFlourish()
         case "jab": m.attack(0)
         case "cross": m.attack(1)
         case "kick": m.attack(2)
@@ -322,7 +323,7 @@ final class ViewerScreen: Screen {
 
         // Bottom: scrolling move list
         let moves: [(String, String)] = [
-            ("stance", "viewer.m.stance"), ("jab", "viewer.m.jab"), ("cross", "viewer.m.cross"), ("kick", "viewer.m.kick"),
+            ("stance", "viewer.m.stance"), ("idle", "viewer.m.idle"), ("jab", "viewer.m.jab"), ("cross", "viewer.m.cross"), ("kick", "viewer.m.kick"),
             ("upper", "viewer.m.upper"), ("spin", "viewer.m.spin"), ("combo", "viewer.m.combo"), ("dash", "viewer.m.dash"),
             ("blast", "viewer.m.blast"), ("charge", "viewer.m.charge"), ("beam", "viewer.m.beam"), ("hurt", "viewer.m.hurt"),
             ("heavy", "viewer.m.heavy"), ("ko", "viewer.m.ko"), ("victory", "viewer.m.victory"),

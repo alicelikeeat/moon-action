@@ -22,6 +22,19 @@ enum MoveSets {
 
     static func style(for modelID: String) -> FightStyle? { assignments[modelID] }
 
+    /// Adult female fighters that also get the confident / glamorous idle set.
+    /// (Lan's chibi model is intentionally not listed — it keeps the cool set only.)
+    static let glamorousIdles: Set<String> = ["aria", "mira"]
+
+    /// Idle flourishes for a fighter: played at random every few seconds while it stands in guard.
+    @MainActor
+    static func idles(for modelID: String) -> [Clip] {
+        let cool = [Moves.idleNeckRoll, Moves.idleFistPound, Moves.idleShadowBox, Moves.idleBeckon, Moves.idlePowerFlex]
+        guard glamorousIdles.contains(modelID) else { return cool }
+        return [Moves.idleHairFlip, Moves.idleHandOnHip, Moves.idleStretch, Moves.idleTwirlPose, Moves.idleCrossArms,
+                Moves.idleBeckon, Moves.idleShadowBox]
+    }
+
     @MainActor
     static func stance(for style: FightStyle) -> Pose {
         style == .dancer ? dancerStance : FighterModel.stancePose

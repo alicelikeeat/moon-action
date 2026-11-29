@@ -164,6 +164,7 @@ enum L10n {
         "viewer.m.spin": ("Spin Kick", "回旋踢"),
         "viewer.m.combo": ("Combo", "连击"),
         "viewer.m.dash": ("Dash", "冲刺"),
+        "viewer.m.idle": ("Idle pose", "待机动作"),
         "viewer.m.blast": ("Blast", "气弹"),
         "viewer.m.charge": ("Charge", "蓄力"),
         "viewer.m.beam": ("Beam", "必杀光束"),

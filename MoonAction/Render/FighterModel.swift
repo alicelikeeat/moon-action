@@ -564,7 +564,35 @@ final class FighterModel {
 
     func play(_ clip: Clip, speed: Double = 1) { animator.play(clip, speed: speed) }
     /// Advance only this fighter's animation (tests / offscreen renders).
-    func animatorTick(_ dt: Double) { animator.tick(dt * animRate) }
+    func animatorTick(_ dt: Double) {
+        animator.tick(dt * animRate)
+        // Idle flourishes: after a few seconds standing in guard, play a random one (any move interrupts it).
+        guard idleFlourishes && animRate > 0 else { return }
+        if animator.idling {
+            idleClock += dt * animRate
+            if idleClock >= nextFlourish {
+                idleClock = 0
+                nextFlourish = Double.random(in: 3.5...7)
+                if let c = MoveSets.idles(for: def.id).randomElement() { animator.play(c) }
+            }
+        } else if !(animator.playing ?? "").hasPrefix("idle") {
+            idleClock = 0
+        }
+    }
+
+    /// Plays one idle flourish now (viewer button); returns its name.
+    @discardableResult
+    func playIdleFlourish() -> String? {
+        guard let c = MoveSets.idles(for: def.id).randomElement() else { return nil }
+        animator.play(c)
+        idleClock = 0
+        return c.name
+    }
+
+    /// Random idle flourishes on/off (off for fighters that are KO'd, etc.).
+    var idleFlourishes = true
+    private var idleClock: Double = 0
+    private var nextFlourish = Double.random(in: 2.5...5)
     var animatorClipName: String? { animator.playing }
 
     func apply(_ pose: Pose, duration: Double) {
@@ -664,11 +692,13 @@ final class FighterModel {
     }
 
     func ko() {
+        idleFlourishes = false
         setAura(0)
         animator.play(Moves.knockedOut)
     }
 
     func revive() {
+        idleFlourishes = true
         animator.set(animator.base)
     }
 

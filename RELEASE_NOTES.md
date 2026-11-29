@@ -1,3 +1,11 @@
+## 待机动作 · Idle flourishes
+- 站着不动几秒后随机播放待机动作（主页、模型鉴赏、战斗间隙），任何出招都会立刻打断
+  After a few seconds in guard a random idle flourish plays (home, viewer, battle lulls); any move interrupts it
+- 通用帅气组：扭脖子、拳掌对撞、空挥连拳、勾手挑衅「来啊」、蓄力握拳 / Cool set: neck roll, fist-into-palm, shadow-boxing burst, "come on" beckon, power flex
+- 塞拉、瑟菲另有魅力组：撩发、单手叉腰摆胯、伸懒腰、转身摆姿势、抱臂抬下巴（岚的 Q 版模型只用通用组）
+  Sera and Sephi also get a confident set: hair flip, hand-on-hip sway, stretch, twirl into a pose, arms crossed (Lan's chibi model keeps the cool set)
+- 模型鉴赏新增「待机动作」按钮；每个角色用哪组在 MoveSets.swift 里配置 / Viewer has an "Idle pose" button; sets are configured in MoveSets.swift
+
 ## 直接导入 zip · Import zip directly
 - 「角色」页导入模型时可直接选 Tripo 等导出的 .zip：自动解压，找到里面的 .fbx / .glb / .gltf / .usdz，并把贴图一起放进该角色的模型文件夹，贴图能正确显示
   The Fighters screen import now accepts .zip (e.g. Tripo FBX exports): unpacked automatically, the model (.fbx / .glb / .gltf / .usdz) and its textures are kept together so textures show up
