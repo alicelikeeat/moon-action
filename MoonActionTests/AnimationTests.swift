@@ -16,8 +16,14 @@ final class AnimationTests: XCTestCase {
         let m = FighterModel(def: Roster.kai)
         let clip = m.attack(0)                      // jab
         step(m, clip.impact)
-        XCTAssertEqual(angle(m, .shoulderL).x, -1.62, accuracy: 0.08, "arm extended at impact")
-        XCTAssertEqual(angle(m, .elbowL).x, -0.05, accuracy: 0.1)
+        // Juice: the impact frame overshoots the authored pose (arm thrown slightly further), then settles back.
+        let arm = angle(m, .shoulderL).x
+        XCTAssertLessThanOrEqual(arm, -1.6, "arm fully extended (or further) at impact")
+        XCTAssertGreaterThan(arm, -1.85, "overshoot stays controlled")
+        XCTAssertEqual(angle(m, .elbowL).x, 0, accuracy: 0.12, "elbow straight, never hyper-extended")
+        XCTAssertLessThanOrEqual(angle(m, .elbowL).x, 0.001)
+        step(m, 0.07)
+        XCTAssertEqual(angle(m, .shoulderL).x, -1.6, accuracy: 0.1, "settles back to the authored hold")
     }
 
     func testStrikeSettlesBackToGuard() {
