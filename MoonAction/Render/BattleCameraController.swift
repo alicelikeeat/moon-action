@@ -99,9 +99,10 @@ final class BattleCameraController {
             let a = s == 0 ? p : e
             let fw = s == 0 ? f : -f
             let side = s == 0 ? right : -right
-            let orbit = Float.pi * 40 / 180 + Float(min(1, (c.now - closeUpStart) / 0.9)) * (.pi / 12)
+            // Side-on (70° → 85° off the facing axis): neither fighter can stand between the lens and the attacker.
+            let orbit = Float.pi * 70 / 180 + Float(min(1, (c.now - closeUpStart) / 0.9)) * (.pi / 12)
             let dir = fw * cos(orbit) + side * sin(orbit)
-            return (a + dir * 2.6 + SIMD3(0, 0.85, 0), c.closeUpChest + SIMD3(0, 0.3, 0), FOV.closeUp)
+            return (a + dir * 3.0 + SIMD3(0, 0.9, 0), c.closeUpChest + fw * 0.4 + SIMD3(0, 0.2, 0), FOV.closeUp)
         }
         closeUpStart = -1
         // DBL rig (matches the reference capture): pulled well back and above, looking down, so the WHOLE player

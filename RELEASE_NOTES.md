@@ -3,6 +3,7 @@
   Beam specials: two-stage charge, growing energy orb, ground shock rings; explosive two-palm release with recoil; beam shoots out, swells and pulses; explosion at the end
 - 突进型必杀（克洛斯、凯、岚）：蓄力后瞬身冲到对手面前，每段命中一个加速打击动作并留残影，最后上勾拳击飞（究极技为双拳砸击）加爆炸
   Rush specials (Kross, Kai, Lan): power-up, vanish-dash in, a blurred flurry with afterimages, launching finisher + explosion
+- 必杀特写改为侧面机位，双方都不会挡住镜头 / Special close-up is now side-on so neither fighter blocks the lens
 - 究极技：更大的能量球、更粗的光束、更强的震屏 / Ultimates: bigger orb, thicker beam, stronger shake
 
 ## 打击卡 6 段连打 · 6-hit strike cards
