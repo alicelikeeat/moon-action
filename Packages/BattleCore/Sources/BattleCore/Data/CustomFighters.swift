@@ -95,7 +95,7 @@ extension FighterRoster {
         switch s.role {
         case .balanced: green = .kiBurst(ki: 30)
         case .striker: green = .kiCharge(ki: 35, nextStrikeBonus: 0.3)
-        case .shooter: green = .vanishRefill
+        case .shooter: green = .vanishRefill(100)
         case .tank: green = .shield(reduction: 0.4, duration: 8)
         case .support: green = .teamHeal(0.15)
         }
