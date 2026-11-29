@@ -1,3 +1,7 @@
+## 克洛斯新模型 · New Kross model
+- 星神·克洛斯换上你提供的 3D 模型（Mixamo 骨骼，所有招式自动适配）；贴图从 4096 压到 2048，包体与显存更省
+  Kross now uses your imported 3D model (Mixamo rig, every move retargeted automatically); textures downscaled 4096 → 2048 to save size and GPU memory
+
 ## iOS 原生液态玻璃 · Native Liquid Glass HUD
 - 战斗 HUD 全部改用 iOS 26 原生液态玻璃：卡牌（按卡种着色、按下有原生回弹）、血条面板、气力环、暂停菜单、视角面板、养成界面；iOS 26 以下自动用毛玻璃
   The whole battle HUD now uses native iOS 26 Liquid Glass (cards tinted by kind with native press response, panels, Ki ring, pause menu, camera panel, progression); frosted glass below iOS 26
