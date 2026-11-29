@@ -70,7 +70,7 @@ public struct FighterDef: Sendable, Equatable, Identifiable {
 public enum FighterRoster {
     public static let all: [FighterDef] = [kross, sephi, kai, nova, lan, sera]
 
-    public static func byID(_ id: String) -> FighterDef? { all.first { $0.id == id } }
+    public static func byID(_ id: String) -> FighterDef? { everyone.first { $0.id == id } }
 
     private static func strike(_ id: String, _ en: String, _ zh: String, _ p: Double = 1.1, _ h: Int = 6, armor: Bool = false) -> ArtsCard {
         ArtsCard(id: id, en: en, zh: zh, kind: .strike, power: p, hits: h, superArmor: armor)
