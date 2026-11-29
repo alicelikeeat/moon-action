@@ -37,6 +37,7 @@ final class CoreBattleScreen: Screen {
     private var guardW: Float = 0
     private var finished = false
     private var paralysisUntil: [Double] = [0, 0]
+    private var rushUntil: [Double] = [0, 0]
     private let speedLineView = SpeedLinesView()
     private var gesture = ArenaGesture()
     private var liveTouches: [Int: UITouch] = [:]
@@ -367,15 +368,29 @@ final class CoreBattleScreen: Screen {
             hitClips[s] = [:]
             switch act.kind {
             case .special, .ultimate:
-                m.play(Moves.beamCharge)
-                m.setAura(3)
-                let orb = VFX.chargeIn(color: def.aura, radius: 1.3)
-                m.fistR.addChildNode(orb)
+                let ult = act.kind == .ultimate
                 let first = act.times.first ?? engine.time
+                if Self.rushSpecialists.contains(engine.sides[s].current.def.id) {
+                    scheduleRushSpecial(s, act: act, sig: sig, ultimate: ult)
+                    break
+                }
+                // Beam special: staged charge (sink → coil, aura swell, ground shock rings) → thrust + recoil → beam.
+                m.play(Moves.specialCharge)
+                m.setAura(3)
+                let orb = VFX.chargeIn(color: def.aura, radius: ult ? 1.8 : 1.3)
+                m.fistR.addChildNode(orb)
+                orb.runAction(.scale(to: ult ? 1.8 : 1.4, duration: max(0.1, first - engine.time)))
                 let duration = (act.times.last ?? first) - first + 0.3
+                let mid = engine.time + max(0, first - engine.time) * 0.45
+                pending.append(Pending(at: engine.time + 0.02, side: s, start: act.start) { [weak self] in self?.groundShock(s, big: false) })
+                pending.append(Pending(at: mid, side: s, start: act.start) { [weak self] in
+                    self?.groundShock(s, big: true)
+                    self?.cam.shake = max(self?.cam.shake ?? 0, 0.04)
+                    Sound.play(.charge, pitch: 1.25)
+                })
                 pending.append(Pending(at: first - 0.06, side: s, start: act.start) { [weak self] in
                     orb.removeFromParentNode()
-                    self?.fireBeam(s, duration: duration)
+                    self?.fireBeam(s, duration: duration, ultimate: ult)
                 })
                 pending.append(Pending(at: first + duration + 0.2, side: s, start: nil) { orb.removeFromParentNode() })
             default:
@@ -415,26 +430,101 @@ final class CoreBattleScreen: Screen {
         pending = keep
     }
 
-    private func fireBeam(_ s: Int, duration: Double) {
+    /// Melee fighters' specials are rush attacks instead of beams.
+    static let rushSpecialists: Set<String> = ["kross", "kai", "lan"]
+
+    private func fireBeam(_ s: Int, duration: Double, ultimate: Bool = false) {
         let m = model(s)
         let t = model(1 - s)
-        m.play(Moves.beamFire)
+        m.play(Moves.specialFire)
         let start = m.handWorld
         let target = t.chestWorld
         let dir = simd_normalize(target - start)
         let len = simd_length(target - start) + 2
-        let beam = VFX.beam(color: visual(s).aura, radius: 0.32, length: len)
+        let radius: Float = ultimate ? 0.62 : 0.44
+        let beam = VFX.beam(color: visual(s).aura, radius: radius, length: len)
         beam.simdPosition = start
         beam.simdOrientation = simd_quatf(from: SIMD3(0, 1, 0), to: dir)
-        beam.simdScale = SIMD3(1, 0.01, 1)
+        beam.simdScale = SIMD3(0.2, 0.01, 0.2)
         fx.addChildNode(beam)
-        SCNTransaction.begin()
-        SCNTransaction.animationDuration = 0.12
-        beam.simdScale = SIMD3(1, 1, 1)
-        SCNTransaction.commit()
-        beam.runAction(.sequence([.wait(duration: duration), .fadeOut(duration: 0.2), .removeFromParentNode()]))
+        // Shoots out fast, overshoots in width, then pulses while it holds.
+        beam.runAction(.sequence([
+            .customAction(duration: 0.12) { n, e in
+                let x = Float(e / 0.12)
+                n.simdScale = SIMD3(0.2 + 1.15 * x, x, 0.2 + 1.15 * x)
+            },
+            .customAction(duration: 0.1) { n, e in
+                let w = 1.35 - 0.35 * Float(e / 0.1)
+                n.simdScale = SIMD3(w, 1, w)
+            },
+            .repeatAction(.sequence([.scale(to: 1.08, duration: 0.05), .scale(to: 0.96, duration: 0.05)]), count: max(1, Int(duration / 0.1))),
+            .group([.fadeOut(duration: 0.22), .scale(to: 0.1, duration: 0.22)]),
+            .removeFromParentNode(),
+        ]))
+        // Muzzle burst + recoil dust.
+        VFX.impact(at: start, color: visual(s).aura, heavy: true, in: fx, dir: dir, scale: 1.2)
+        VFX.dust(at: m.root.simdWorldPosition + SIMD3(0, 0.1, 0), scale: 1.0, in: fx)
+        realDelay(duration) { [weak self] in
+            guard let self else { return }
+            VFX.explosion(at: self.model(1 - s).chestWorld, color: self.visual(s).aura, in: self.fx)
+            self.cam.shake = max(self.cam.shake, ultimate ? 0.12 : 0.08)
+            Sound.play(.explode)
+        }
         Sound.play(.beam)
-        cam.shake = max(cam.shake, 0.06)
+        cam.shake = max(cam.shake, ultimate ? 0.1 : 0.07)
+        if Haptics.enabled { Haptics.heavy.impactOccurred() }
+    }
+
+    /// Two expanding shock rings on the ground under a charging fighter.
+    private func groundShock(_ s: Int, big: Bool) {
+        let m = model(s)
+        let ring = SCNNode(geometry: SCNTorus(ringRadius: big ? 0.9 : 0.6, pipeRadius: 0.03))
+        ring.geometry?.materials = [Toon.energy(visual(s).aura.lighter(0.4), alpha: 0.9)]
+        ring.simdPosition = m.root.simdWorldPosition + SIMD3(0, 0.05, 0)
+        fx.addChildNode(ring)
+        ring.runAction(.sequence([.group([.scale(to: big ? 3.2 : 2.4, duration: 0.35), .fadeOut(duration: 0.35)]), .removeFromParentNode()]))
+        VFX.dust(at: m.root.simdWorldPosition + SIMD3(0, 0.1, 0), scale: big ? 1.1 : 0.7, in: fx)
+    }
+
+    /// Rush special: power-up, vanish-dash into the opponent, a blurred flurry (one strike per engine hit, sped up,
+    /// afterimages every other hit) and a launching finisher with an explosion.
+    private func scheduleRushSpecial(_ s: Int, act: BattleCore.Action, sig: CardSig, ultimate: Bool) {
+        let m = model(s)
+        let def = visual(s)
+        m.play(Moves.specialCharge)
+        m.setAura(3)
+        groundShock(s, big: ultimate)
+        let first = act.times.first ?? engine.time
+        // Close in visually just before the first hit (render-only lunge; rules keep their distance).
+        pending.append(Pending(at: first - 0.14, side: s, start: act.start) { [weak self] in
+            guard let self else { return }
+            m.afterimage(in: self.fx)
+            self.ghostTrail(m)
+            self.rushUntil[s] = self.engine.time + (act.times.last ?? first) - first + 0.45
+            VFX.dashBurst(at: m.root.simdWorldPosition, forward: m.root.simdWorldFront, color: def.aura, in: self.fx)
+            Sound.play(.dodge, pitch: 0.9)
+        })
+        let n = act.times.count
+        let pool = sig.strikes + Moves.string
+        for (i, t) in act.times.enumerated() {
+            let last = i == n - 1
+            let clip = last ? (ultimate ? Moves.smash : Moves.uppercut) : pool[i % pool.count]
+            hitClips[s][i] = clip
+            let gap = i > 0 ? t - act.times[i - 1] : 0.15
+            let speed = max(1, clip.impact / max(0.05, gap * 0.85))
+            pending.append(Pending(at: t - clip.impact / speed, side: s, start: act.start) { [weak self] in
+                m.play(clip, speed: speed)
+                if i % 2 == 1, let self { m.afterimage(in: self.fx) }
+                Sound.play(.whoosh, pitch: last ? 0.8 : 1.25)
+            })
+        }
+        pending.append(Pending(at: (act.times.last ?? first) + 0.02, side: s, start: act.start) { [weak self] in
+            guard let self else { return }
+            VFX.explosion(at: self.model(1 - s).chestWorld, color: def.aura, in: self.fx)
+            self.cam.shake = max(self.cam.shake, ultimate ? 0.12 : 0.09)
+            self.hitStop = max(self.hitStop, 0.1)
+            Sound.play(.explode)
+        })
     }
 
     // MARK: - Engine events → presentation
@@ -917,7 +1007,13 @@ final class CoreBattleScreen: Screen {
 
     private func worldPos(_ s: Int) -> SIMD3<Float> {
         let half = visualGap / 2
-        return SIMD3(lateral[s], 0, s == 0 ? -half : half)
+        var z = s == 0 ? -half : half
+        // Rush special: the attacker visually closes to striking range.
+        if engine.time < rushUntil[s] {
+            let reach = max(0, visualGap - 1.4)
+            z += (s == 0 ? 1 : -1) * reach
+        }
+        return SIMD3(lateral[s], 0, z)
     }
 
     private func placeModels(dt: Float) {

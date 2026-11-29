@@ -189,6 +189,26 @@ enum Moves {
         Key(0.6, P([(.spine, -0.12, 0, 0)]), body: SIMD3(0, -0.12, 0), ease: .linear),
     ], loop: true)
 
+    /// Special charge-up (two stages): sink and pull both hands to the hip, then coil tighter with the body rising.
+    static let specialCharge = Clip(name: "specialCharge", keys: [
+        Key(0.12, P([(.spine, 0.15, 0.9, 0), (.head, 0, -0.75, 0), (.shoulderL, 0.55, 0, 0.15), (.elbowL, -1.7, 0, 0),
+                     (.shoulderR, 0.65, 0, -0.15), (.elbowR, -1.6, 0, 0), (.hipL, -0.8, 0, 0.2), (.kneeL, 1.1, 0, 0),
+                     (.hipR, 0.35, 0, -0.2), (.kneeR, 0.9, 0, 0)]), body: SIMD3(0, -0.16, -0.08), ease: .snap),
+        Key(0.42, P([(.spine, 0.05, 1.05, 0.05), (.head, -0.1, -0.85, 0), (.shoulderL, 0.75, 0, 0.1), (.elbowL, -1.85, 0, 0),
+                     (.shoulderR, 0.85, 0, -0.1), (.elbowR, -1.8, 0, 0), (.hipL, -0.9, 0, 0.25), (.kneeL, 1.25, 0, 0),
+                     (.hipR, 0.4, 0, -0.25), (.kneeR, 1.0, 0, 0)]), body: SIMD3(0, -0.2, -0.12), ease: .inOut),
+    ], hold: true)
+
+    /// Special release: explosive thrust with both palms, then recoil sliding back while holding the beam.
+    static let specialFire = Clip(name: "specialFire", keys: [
+        Key(0.05, P([(.spine, 0.2, -0.15, 0), (.head, 0.05, 0, 0), (.shoulderL, -1.65, 0, -0.22), (.elbowL, 0, 0, 0),
+                     (.shoulderR, -1.65, 0, 0.22), (.elbowR, 0, 0, 0), (.hipL, -0.75, 0, 0.15), (.kneeL, 0.75, 0, 0),
+                     (.hipR, 0.6, 0, -0.15), (.kneeR, 0.3, 0, 0)]), body: SIMD3(0, -0.06, 0.16), ease: .snap),
+        Key(0.22, P([(.spine, -0.12, 0, 0), (.shoulderL, -1.55, 0, -0.18), (.shoulderR, -1.55, 0, 0.18), (.kneeL, 0.9, 0, 0), (.kneeR, 0.6, 0, 0)]),
+            body: SIMD3(0, -0.1, -0.18), ease: .out),
+        Key(0.6, P([(.spine, -0.06, 0, 0)]), body: SIMD3(0, -0.08, -0.22), ease: .inOut),
+    ], hold: true)
+
     static let beamCharge = Clip(name: "beamCharge", keys: [Key(0.15, FighterModel.beamChargePose, body: SIMD3(0, -0.06, -0.04))], hold: true)
     static let beamFire = Clip(name: "beamFire", keys: [Key(0.06, FighterModel.beamFirePose, body: SIMD3(0, 0, 0.06), ease: .snap)], hold: true)
 

@@ -1,3 +1,10 @@
+## 必杀技加强 · Specials punched up
+- 光束型必杀（瑟菲、诺瓦、塞拉）：两段蓄力（下沉收手 → 蓄紧抬身），能量球变大，地面两圈冲击波；双掌爆发推出带后坐滑退；光束先冲出再变粗并持续脉动，结束时命中点爆炸
+  Beam specials: two-stage charge, growing energy orb, ground shock rings; explosive two-palm release with recoil; beam shoots out, swells and pulses; explosion at the end
+- 突进型必杀（克洛斯、凯、岚）：蓄力后瞬身冲到对手面前，每段命中一个加速打击动作并留残影，最后上勾拳击飞（究极技为双拳砸击）加爆炸
+  Rush specials (Kross, Kai, Lan): power-up, vanish-dash in, a blurred flurry with afterimages, launching finisher + explosion
+- 究极技：更大的能量球、更粗的光束、更强的震屏 / Ultimates: bigger orb, thicker beam, stronger shake
+
 ## 打击卡 6 段连打 · 6-hit strike cards
 - 参照龙珠激战传说录屏：每张打击卡改为 6 段快速连打（间隔约 0.1 秒），最后一段为终结技击飞
   Per the DBL footage: every strike card is now a 6-hit rush (~0.1 s apart), the last hit a launching finisher
