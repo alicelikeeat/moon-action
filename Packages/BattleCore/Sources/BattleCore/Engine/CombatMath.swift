@@ -1,3 +1,5 @@
+import Foundation
+
 /// Tuning constants (seconds / Ki / gauge points). One Timer Count = 1 second.
 public enum Tune {
     public static let step = 1.0 / 60.0           // fixed simulation step
@@ -46,6 +48,22 @@ public enum CombatMath {
         comboTable[min(comboTable.count - 1, max(0, cardIndex - 1))]
     }
 
+    /// Hit-count compensation (second layer): full damage for the first 10 hits of a combo, then −2.5 % per hit
+    /// (compounded), never below 3 %. Together with the card table the 99th hit lands at ≈ 5 %.
+    public static let freeHits = 10
+    public static let perHitDecay = 0.975
+    public static let minHitScale = 0.03
+
+    public static func hitScale(comboHit: Int) -> Double {
+        let extra = max(0, comboHit - freeHits)
+        return max(minHitScale, pow(perHitDecay, Double(extra)))
+    }
+
+    /// Total combo compensation for a hit: card order × hit count.
+    public static func comboTotal(cardIndex: Int, comboHit: Int) -> Double {
+        comboScale(cardIndex: cardIndex) * hitScale(comboHit: comboHit)
+    }
+
     public static let critFactor = 1.25
     public static let varianceRange = 0.97...1.03
 
@@ -55,12 +73,12 @@ public enum CombatMath {
     /// Final = Int(Raw × Buff × Element × Combo × Crit × Variance)
     public static func damage(attack: Double, cardMultiplier: Double, defense: Double,
                               damageUp: Double = 0, damageCut: Double = 0, cutPenetration: Double = 0,
-                              attacker: Element, defender: Element, cardIndex: Int = 1,
+                              attacker: Element, defender: Element, cardIndex: Int = 1, comboHit: Int = 1,
                               crit: Bool = false, variance: Double = 1) -> Double {
         let raw = max(1, attack * cardMultiplier - defense * 0.55)
         let buff = (1 + damageUp) * max(0.2, 1 - max(0, damageCut - cutPenetration))
         let element = Element.damageMultiplier(attacker: attacker, defender: defender)
-        let v = raw * buff * element * comboScale(cardIndex: cardIndex) * (crit ? critFactor : 1) * variance
+        let v = raw * buff * element * comboTotal(cardIndex: cardIndex, comboHit: comboHit) * (crit ? critFactor : 1) * variance
         return Double(Int(v))
     }
 }

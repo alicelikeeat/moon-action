@@ -76,3 +76,25 @@ final class CombatMathTests: XCTestCase {
         XCTAssertTrue(FighterRoster.kai.deck.contains { $0.superArmor })
     }
 }
+
+final class ComboHitScalingTests: XCTestCase {
+    func testHitCountCompensation() {
+        XCTAssertEqual(CombatMath.hitScale(comboHit: 1), 1)
+        XCTAssertEqual(CombatMath.hitScale(comboHit: 10), 1, "first 10 hits at full damage")
+        XCTAssertEqual(CombatMath.hitScale(comboHit: 11), 0.975, accuracy: 1e-9)
+        XCTAssertEqual(CombatMath.hitScale(comboHit: 999), CombatMath.minHitScale, "floor 3 %")
+        let at99 = CombatMath.comboTotal(cardIndex: 17, comboHit: 99)
+        XCTAssertTrue((0.03...0.08).contains(at99), "99-hit combo deals only a few percent, got \(at99)")
+        for h in 2...200 {
+            XCTAssertLessThanOrEqual(CombatMath.hitScale(comboHit: h), CombatMath.hitScale(comboHit: h - 1), "monotonic")
+        }
+    }
+
+    func testLongComboDamageFallsOff() {
+        let first = CombatMath.damage(attack: 200_000, cardMultiplier: 1, defense: 100_000, attacker: .lgt, defender: .lgt,
+                                      cardIndex: 1, comboHit: 1)
+        let late = CombatMath.damage(attack: 200_000, cardMultiplier: 1, defense: 100_000, attacker: .lgt, defender: .lgt,
+                                     cardIndex: 17, comboHit: 99)
+        XCTAssertLessThan(late / first, 0.08)
+    }
+}

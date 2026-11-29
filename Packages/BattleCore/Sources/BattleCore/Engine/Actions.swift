@@ -413,7 +413,7 @@ extension BattleEngine {
         let whole = CombatMath.damage(attack: atk, cardMultiplier: cardMultiplier, defense: t.stats.defense * (1 + t.statBonus),
                                       damageUp: up, damageCut: t.stats.damageCut + reduction,
                                       attacker: a.def.element, defender: t.def.element, cardIndex: comboIndex,
-                                      crit: crit, variance: CombatMath.varianceRange.lowerBound + rng.unit() * 0.06)
+                                      comboHit: sides[s].comboHits + 1, crit: crit, variance: CombatMath.varianceRange.lowerBound + rng.unit() * 0.06)
         let dmg = max(1, (whole * power / cardMultiplier).rounded())
         if kind != .basic, var act = sides[s].current.action, !act.counted {
             act.counted = true

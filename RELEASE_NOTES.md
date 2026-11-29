@@ -1,3 +1,8 @@
+## 长连击伤害衰减 · Long-combo falloff
+- 第二层修正：连击前 10 击不衰减，之后每多 1 击伤害再 ×0.975（最低 3%），与卡序修正叠加：99 连击时每击只剩约 5% 伤害
+  Second layer: after 10 hits each extra hit deals ×0.975 more (floor 3%), on top of the card table — about 5% per hit at 99 hits
+- 连击数下方的「伤害修正」显示两层叠加后的实际百分比 / The DMG % under the combo counter shows both layers combined
+
 ## 连击伤害修正 · Combo damage scaling (shown)
 - 同一套连招里每张卡的伤害按出卡顺序递减：第 1 张 100% → 95% → 85% → 75% → 65% → 第 6 张起 50%；对手脱离硬直后重置
   Damage per card in one combo: 100% → 95% → 85% → 75% → 65% → 50% from the 6th card; resets when the opponent recovers

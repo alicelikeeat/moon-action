@@ -287,7 +287,9 @@ final class CoreBattleScreen: Screen {
         let attacker = mine >= theirs ? 0 : 1
         // Combo damage scaling of the card currently landing (100 → 95 → 85 → 75 → 65 → 50 %).
         let cards = max(1, engine.sides[attacker].comboCards)
-        let scale = Int((CombatMath.comboScale(cardIndex: cards) * 100).rounded())
+        // Card-order table × hit-count falloff (after 10 hits −2.5 % per hit): ≈ 5 % by the 99th hit.
+        let total = CombatMath.comboTotal(cardIndex: cards, comboHit: max(1, engine.sides[attacker].comboHits))
+        let scale = max(1, Int((total * 100).rounded()))
         guard n != shownCombo || scale != shownScale else { return }
         shownScale = scale
         let grew = n > shownCombo
@@ -306,7 +308,7 @@ final class CoreBattleScreen: Screen {
             .strokeColor: UIColor.black, .strokeWidth: -3,
         ]))
         // Second line: current damage scaling, colored from white (100 %) to red (50 %).
-        let k = CGFloat(100 - scale) / 50
+        let k = CGFloat(100 - scale) / 70
         t.append(NSAttributedString(string: "\n" + (L10n.isZH ? "伤害修正 " : "DMG ") + "\(scale)%", attributes: [
             .font: UIFont.italic(14, .heavy), .foregroundColor: UIColor.white.blend(UIColor(hex: 0xFF5A4A), min(1, k)),
             .strokeColor: UIColor.black, .strokeWidth: -3,
