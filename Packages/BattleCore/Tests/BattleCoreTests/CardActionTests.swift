@@ -310,13 +310,14 @@ final class InterruptTests: XCTestCase {
         XCTAssertTrue(ev.contains(.interrupted(side: 1, by: .strike)), "a strike card in close beats a blast startup")
     }
 
-    func testArmoredStrikeIsNotInterrupted() {
+    func testBlastArmorOnlyStopsBlastsNotTaps() {
+        // "Blast armor" (e.g. Kai's armored strike) shrugs off ki blasts, but a quick tap still interrupts it.
         var b = close()
         let armored = ArtsCard(id: "t.sa", en: "SA", zh: "SA", kind: .strike, power: 1, hits: 6, superArmor: true)
         b.setHand(side: 1, slot: 0, card: armored)
         XCTAssertTrue(b.apply(.play(0), side: 1))
         XCTAssertTrue(b.apply(.tap, side: 0))
         let ev = run(&b, 0.5)
-        XCTAssertFalse(ev.contains { if case .interrupted(1, _) = $0 { return true }; return false })
+        XCTAssertTrue(ev.contains(.interrupted(side: 1, by: .basic)))
     }
 }
