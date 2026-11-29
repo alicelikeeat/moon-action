@@ -9,7 +9,8 @@ struct LiquidGlass<S: Shape>: ViewModifier {
 
     func body(content: Content) -> some View {
         if #available(iOS 26.0, *) {
-            content.glassEffect(glass, in: shape)
+            // Dark glass over the 3D arena keeps white HUD text readable.
+            content.glassEffect(glass, in: shape).environment(\.colorScheme, .dark)
         } else {
             content
                 .background(.ultraThinMaterial.opacity(0.85), in: shape)

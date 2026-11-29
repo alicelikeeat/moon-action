@@ -101,7 +101,7 @@ final class BattleCameraController {
         if let cc = c.clashCenter {
             let a = Float(c.now * 0.35)
             let dir = SIMD3<Float>(cos(a) * 0.95 + 0.05, 0, sin(a) * 0.3)
-            return (cc + simd_normalize(dir) * 3.4 + SIMD3(0, 0.25, 0), cc + SIMD3(0, 0.1, 0), 42)
+            return (cc + simd_normalize(dir) * 5.2 + SIMD3(0, 0.6, 0), cc + SIMD3(0, -0.1, 0), 44)
         }
         // Rising Rush: wide side view of the whole exchange.
         if c.rush {

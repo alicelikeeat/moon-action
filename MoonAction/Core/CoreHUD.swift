@@ -447,8 +447,9 @@ private struct VanishGauge: View {
         let ready = value >= 100
         let c = Color(red: 0.45, green: 0.85, blue: 1)
         HStack(spacing: 8) {
-            Image(systemName: "figure.run").font(.system(size: 12, weight: .bold)).foregroundStyle(c)
-            SwiftUI.Text(L10n.isZH ? "瞬移" : "VANISH").font(.system(size: 11, weight: .heavy)).foregroundStyle(c)
+            Image(systemName: "figure.run").font(.system(size: 12, weight: .bold)).foregroundStyle(.white)
+            SwiftUI.Text(L10n.isZH ? "瞬移" : "VANISH").font(.system(size: 11, weight: .heavy)).foregroundStyle(.white)
+                .shadow(color: .black.opacity(0.6), radius: 1)
             GeometryReader { g in
                 ZStack(alignment: .leading) {
                     Capsule().fill(Color.white.opacity(0.12))
@@ -460,7 +461,8 @@ private struct VanishGauge: View {
             .frame(height: 8)
             SwiftUI.Text(ready ? (L10n.isZH ? "可瞬移" : "READY") : "\(value)%")
                 .font(.system(size: 11, weight: .heavy, design: .rounded))
-                .foregroundStyle(ready ? c : .white.opacity(0.75))
+                .foregroundStyle(ready ? c : .white)
+                .shadow(color: .black.opacity(0.6), radius: 1)
                 .frame(width: 52, alignment: .trailing)
         }
         .padding(.horizontal, 12).padding(.vertical, 7)
