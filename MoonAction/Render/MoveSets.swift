@@ -20,7 +20,10 @@ enum MoveSets {
         "mira": .dancer,   // 极光·瑟菲 Sephi
     ]
 
-    static func style(for modelID: String) -> FightStyle? { assignments[modelID] }
+    static func style(for modelID: String) -> FightStyle? { customStyles[modelID] ?? assignments[modelID] }
+
+    /// Move sets chosen for player-created fighters (set by CustomFighterStore).
+    static var customStyles: [String: FightStyle] = [:]
 
     /// Adult female fighters that also get the confident / glamorous idle set.
     /// (Lan's chibi model is intentionally not listed — it keeps the cool set only.)

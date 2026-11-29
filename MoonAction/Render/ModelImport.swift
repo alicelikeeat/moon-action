@@ -20,7 +20,25 @@ enum ModelLibrary {
         return d
     }
 
+    /// Custom fighter id → look-template model id (used when the fighter has no model of its own).
+    static var aliases: [String: String] = [:]
+
+    /// The fighter's own model only (no look-template fallback).
+    static func ownURL(for id: String) -> URL? {
+        let saved = aliases
+        aliases = [:]
+        defer { aliases = saved }
+        return url(for: id)
+    }
+
     static func url(for id: String) -> URL? {
+        if let alias = aliases[id] {
+            return lookup(id) ?? lookup(alias)
+        }
+        return lookup(id)
+    }
+
+    private static func lookup(_ id: String) -> URL? {
         for ext in extensions {
             let u = userDir.appendingPathComponent("\(id).\(ext)")
             if FileManager.default.fileExists(atPath: u.path) { return u }

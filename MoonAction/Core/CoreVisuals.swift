@@ -28,10 +28,12 @@ enum CoreVisuals {
 
     /// App-side FighterDef used by FighterModel / Portraits / Signatures for a core fighter.
     static func visual(_ d: BattleCore.FighterDef) -> FighterDef {
-        let base = Roster.byID(modelID[d.id] ?? "kai")
+        // Player-created fighters keep their own id (their imported model / move set), with a built-in look template.
+        let custom = FighterRoster.isCustom(d.id)
+        let base = Roster.byID(custom ? (ModelLibrary.aliases[d.id] ?? "kai") : (modelID[d.id] ?? "kai"))
         var look = base.look
         look.aura = color(d.element)
-        return FighterDef(id: base.id, name: Text(d.nameEN, d.nameZH), title: Text(d.roleZH, d.roleZH), rarity: base.rarity,
+        return FighterDef(id: custom ? d.id : base.id, name: Text(d.nameEN, d.nameZH), title: Text(d.roleZH, d.roleZH), rarity: base.rarity,
                           speed: base.speed, look: look, hp: d.benchmark.hp, atk: max(d.benchmark.strikeAtk, d.benchmark.blastAtk), defense: d.benchmark.defense, cards: base.cards,
                           effectCard: base.effectCard, specialName: base.specialName, specialStyle: base.specialStyle,
                           specialPower: base.specialPower, ultimateName: base.ultimateName, ultimateStyle: base.ultimateStyle,

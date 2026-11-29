@@ -21,8 +21,9 @@ final class CoreSave: ObservableObject {
         } else {
             data = UserSaveData.newGame(seed: UInt64.random(in: 1...UInt64.max))
         }
-        // Make sure every roster fighter has a progress entry (older saves / new fighters).
-        for f in FighterRoster.all where data.fighters[f.id] == nil { data.fighters[f.id] = .init() }
+        // Make sure every roster fighter (built-in and player-created) has a progress entry.
+        _ = CustomFighterStore.shared
+        for f in FighterRoster.everyone where data.fighters[f.id] == nil { data.fighters[f.id] = .init() }
     }
 
     private func persist() {

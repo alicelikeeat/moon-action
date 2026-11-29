@@ -1,3 +1,14 @@
+## 新建角色 · Create your own fighter
+- 养成中心新增「新建」页：设定名字、称号、属性、稀有度（SP / LL / UL）、定位（均衡 / 近战 / 远程 / 坚韧 / 辅助）、动作风格（含灵舞系）、外观模板，实时预览面板与卡组
+  New "Create" tab: name, title, element, rarity, role, move style (incl. Dancer) and look template, with a live stats & deck preview
+- 每个自建角色都能导入自己的 3D 模型（GLB / FBX / USDZ / Tripo zip），没导入时用外观模板；自动生成平衡的卡组、必杀、究极技、主能力、特殊量表
+  Import your own 3D model per fighter (or use the look template); a balanced deck, special, ultimate, main ability and gauge are generated automatically
+- 创建后可以加入编队出战、升级升星、佩戴装备；可编辑、删除 / Use them in teams and battles, level them up, equip them; edit or delete anytime
+
+## 模型鉴赏 · Model viewer
+- 动作面板重做为液态玻璃分类面板：基础 / 打击 / 灵舞 / 射击 / 必杀 / 移动 / 受击 / 待机，共约 80 个动作，包含所有新动作
+  Rebuilt move panel in Liquid Glass with 8 categories and ~80 moves, including every new one
+
 ## 所有角色都能自定义模型 · Custom models for every fighter
 - 修复：用 zip 导入的模型被误判为「内置模型」、不能移除的问题（系统路径 /private/var 与 /var 不一致）
   Fixed: zip-imported models were mistaken for built-in ones and couldn't be removed (/private/var vs /var path mismatch)

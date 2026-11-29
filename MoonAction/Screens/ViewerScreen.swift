@@ -20,6 +20,7 @@ final class ViewerScreen: Screen {
 
     private var turntable = false
     private var looping = false
+    private var panelHost: UIViewController?
     private var loopStep = 0
     private var nextLoop = 0.0
     private var clock = 0.0
@@ -59,6 +60,10 @@ final class ViewerScreen: Screen {
 
     override func willDisappear() {
         host?.scnView.debugOptions = []
+        panelHost?.willMove(toParent: nil)
+        panelHost?.view.removeFromSuperview()
+        panelHost?.removeFromParent()
+        panelHost = nil
     }
 
     // MARK: - Model
@@ -152,7 +157,25 @@ final class ViewerScreen: Screen {
         case "victory":
             m.victory()
             timeline.after(2.4) { [weak m] in m?.stance() }
-        default: break
+        case "special":
+            m.play(Moves.specialCharge)
+            m.setAura(3)
+            timeline.after(0.9) { [weak self, weak m] in
+                m?.play(Moves.specialFire)
+                self?.beam(color)
+                self?.timeline.after(1.4) { [weak self] in m?.setAura(self?.auraOn == true ? 1 : 0); m?.stance() }
+            }
+        case "flip": m.play(Moves.sideFlip(Bool.random() ? 1 : -1))
+        case "side": m.play(Moves.sidestep(Bool.random() ? 1 : -1))
+        case "spinHit": m.play(Moves.hitSpin(Bool.random() ? 1 : -1))
+        default:
+            if move.hasPrefix("clip:"), let c = ViewerMoves.clips[String(move.dropFirst(5))] {
+                m.play(c)
+                if c.hold { timeline.after(1.4) { [weak m] in m?.stance() } }
+            } else if move.hasPrefix("shot:"), let c = ViewerMoves.clips[String(move.dropFirst(5))] {
+                m.play(c)
+                timeline.after(c.impact) { [weak self] in self?.shoot(color) }
+            }
         }
     }
 
@@ -321,30 +344,19 @@ final class ViewerScreen: Screen {
         }
         ui.addSubview(rail)
 
-        // Bottom: scrolling move list
-        let moves: [(String, String)] = [
-            ("stance", "viewer.m.stance"), ("idle", "viewer.m.idle"), ("jab", "viewer.m.jab"), ("cross", "viewer.m.cross"), ("kick", "viewer.m.kick"),
-            ("upper", "viewer.m.upper"), ("spin", "viewer.m.spin"), ("combo", "viewer.m.combo"), ("dash", "viewer.m.dash"),
-            ("blast", "viewer.m.blast"), ("charge", "viewer.m.charge"), ("beam", "viewer.m.beam"), ("hurt", "viewer.m.hurt"),
-            ("heavy", "viewer.m.heavy"), ("ko", "viewer.m.ko"), ("victory", "viewer.m.victory"),
-        ]
-        let scroll = UIScrollView()
-        scroll.showsHorizontalScrollIndicator = false
-        scroll.translatesAutoresizingMaskIntoConstraints = false
-        let row = UIStackView()
-        row.spacing = 8
-        row.translatesAutoresizingMaskIntoConstraints = false
-        for (id, key) in moves {
-            let b = Glass.button(L(key), style: id == "beam" || id == "combo" ? .primary : .secondary, fontSize: 13) { [weak self] in
-                self?.looping = false
-                self?.refreshToggles()
-                self?.play(id)
-            }
-            b.heightAnchor.constraint(equalToConstant: 40).isActive = true
-            row.addArrangedSubview(b)
-        }
-        scroll.addSubview(row)
-        ui.addSubview(scroll)
+        // Bottom: categorized Liquid Glass move panel (every move in the game).
+        let panel = UIHostingController(rootView: ViewerMovePanel { [weak self] id in
+            self?.looping = false
+            self?.refreshToggles()
+            self?.play(id)
+        })
+        panel.view.backgroundColor = .clear
+        panel.sizingOptions = .intrinsicContentSize
+        panel.view.translatesAutoresizingMaskIntoConstraints = false
+        host?.addChild(panel)
+        ui.addSubview(panel.view)
+        panel.didMove(toParent: host)
+        panelHost = panel
         let hint = Glass.caption(L("viewer.hint"), size: 9, color: Theme.text3)
         ui.addSubview(hint)
 
@@ -366,15 +378,9 @@ final class ViewerScreen: Screen {
             rail.trailingAnchor.constraint(equalTo: safe.trailingAnchor, constant: -12),
             rail.centerYAnchor.constraint(equalTo: safe.centerYAnchor, constant: -10),
 
-            scroll.leadingAnchor.constraint(equalTo: ui.leadingAnchor),
-            scroll.trailingAnchor.constraint(equalTo: ui.trailingAnchor),
-            scroll.bottomAnchor.constraint(equalTo: hint.topAnchor, constant: -8),
-            scroll.heightAnchor.constraint(equalToConstant: 44),
-            row.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor, constant: 16),
-            row.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor, constant: -16),
-            row.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor, constant: 2),
-            row.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor),
-            row.heightAnchor.constraint(equalTo: scroll.frameLayoutGuide.heightAnchor, constant: -2),
+            panel.view.leadingAnchor.constraint(equalTo: safe.leadingAnchor),
+            panel.view.trailingAnchor.constraint(equalTo: safe.trailingAnchor),
+            panel.view.bottomAnchor.constraint(equalTo: hint.topAnchor, constant: -6),
             hint.centerXAnchor.constraint(equalTo: ui.centerXAnchor),
             hint.bottomAnchor.constraint(equalTo: safe.bottomAnchor, constant: -6),
         ])

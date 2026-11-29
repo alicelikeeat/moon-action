@@ -83,12 +83,14 @@ struct ProgressionRootView: View {
                 SwiftUI.Text(zh("编队", "Team")).tag(0)
                 SwiftUI.Text(zh("角色", "Fighters")).tag(1)
                 SwiftUI.Text(zh("装备", "Forge")).tag(2)
+                SwiftUI.Text(zh("新建", "Create")).tag(3)
             }
             .pickerStyle(.segmented)
             switch tab {
             case 0: TeamSelectView(save: save, onBattle: onBattle)
             case 1: FighterListView(save: save)
-            default: EquipmentForgeView(save: save)
+            case 2: EquipmentForgeView(save: save)
+            default: CustomFightersView(store: CustomFighterStore.shared, save: save)
             }
         }
         .padding(.horizontal, 14)
@@ -155,7 +157,7 @@ struct TeamSelectView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     SwiftUI.Text(zh("点击加入 / 点击队员设为队长", "Tap to add · tap a member to lead")).font(.system(size: 12, weight: .bold)).opacity(0.75)
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 10) {
-                        ForEach(FighterRoster.all) { d in
+                        ForEach(FighterRoster.everyone) { d in
                             let inTeam = save.data.team.contains(d.id)
                             VStack(spacing: 3) {
                                 PortraitImage(def: d, size: 60).opacity(inTeam ? 0.4 : 1)
@@ -246,7 +248,7 @@ struct FighterListView: View {
         } else {
             ScrollView {
                 VStack(spacing: 8) {
-                    ForEach(FighterRoster.all) { d in
+                    ForEach(FighterRoster.everyone) { d in
                         let p = save.data.progress(d.id)
                         HStack(spacing: 12) {
                             PortraitImage(def: d, size: 54)
