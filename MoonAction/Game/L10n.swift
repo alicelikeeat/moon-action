@@ -55,6 +55,7 @@ enum L10n {
         "style.kicker": ("Kicker", "腿技流"),
         "style.brawler": ("Brawler", "蛮力流"),
         "style.artist": ("Martial Artist", "武术流"),
+        "style.dancer": ("Dancer", "灵舞系"),
         "battle.breakout": ("BREAK OUT", "换人脱离"),
         "battle.clash": ("CLASH!", "冲击炸裂！"),
         "battle.offset": ("OFFSET", "抵消"),

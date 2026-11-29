@@ -77,7 +77,9 @@ final class FighterModel {
         }
         root.simdScale = SIMD3(repeating: def.look.height)
         animator = Animator(joints: joints, body: body, rest: SIMD3(0, FighterModel.hover, 0))
-        animator.set(FighterModel.stancePose)
+        // Guard stance comes from the fighter's move set (see MoveSets.swift).
+        animator.base = MoveSets.stance(for: FightStyle.of(def))
+        animator.set(animator.base)
         animator.onImpact = { [weak self] _ in self?.impactStretch() }
         FighterModel.all.append(Weak(m: self))
     }
@@ -576,7 +578,7 @@ final class FighterModel {
 
     func stance() {
         // Only leave held poses (dash, charge, beam…); strikes already settle back on their own.
-        if animator.isHolding { animator.play(Clip(name: "stance", keys: [Key(0.14, FighterModel.stancePose, body: .zero, rot: .zero, ease: .inOut)])) }
+        if animator.isHolding { animator.play(Clip(name: "stance", keys: [Key(0.14, animator.base, body: .zero, rot: .zero, ease: .inOut)])) }
     }
 
     func idle() {}
@@ -624,7 +626,12 @@ final class FighterModel {
     }
 
     func stepBack() { animator.play(Moves.stepBack) }
-    func sidestep(_ dir: Float) { animator.play(Moves.sidestep(dir)) }
+    func sidestep(_ dir: Float) {
+        animator.play(FightStyle.of(def) == .dancer ? Moves.sideFlip(dir) : Moves.sidestep(dir))
+    }
+
+    /// Forward dash clip for this fighter's move set.
+    var forwardDashClip: Clip { FightStyle.of(def) == .dancer ? Moves.slideDash : Moves.forwardDash }
     func charge() { animator.play(Moves.charge) }
 
     private var hitSide = 0
@@ -662,7 +669,7 @@ final class FighterModel {
     }
 
     func revive() {
-        animator.set(FighterModel.stancePose)
+        animator.set(animator.base)
     }
 
     func victory() {

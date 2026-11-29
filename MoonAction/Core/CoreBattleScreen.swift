@@ -936,7 +936,7 @@ final class CoreBattleScreen: Screen {
         case .stepped(let s, let forward, let duration):
             let m = model(s)
             if forward {
-                m.play(Moves.forwardDash)
+                m.play(m.forwardDashClip)
                 VFX.dashBurst(at: m.root.simdWorldPosition, forward: m.root.simdWorldFront, color: visual(s).aura, in: fx)
                 if s == 0 {
                     cam.dashPulse(now: engine.time, duration: duration)

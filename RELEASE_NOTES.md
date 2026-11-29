@@ -1,3 +1,9 @@
+## 灵舞系动作 · Dancer move set
+- 新动作风格「灵舞系」：侧身轻盈站姿；掌击、新月踢、转身勾踢、剪刀腿；空翻踢击飞、旋转下劈终结；单手轻弹 / 旋身甩出射击；低身滑步冲刺、侧空翻闪避（参考跆拳道、武术、卡波耶拉的运动风格）
+  New "Dancer" style: side-on light stance; palm flicks, crescent / spinning hook / scissor kicks; flip-kick and heel-drop finishers; flick and twirl blasts; slide dash and side-flip dodge
+- 专门的动作配置文件 MoveSets.swift：按角色指定动作风格与站姿，改一行即可给任何角色换套动作；默认塞拉、岚、瑟菲使用灵舞系
+  Dedicated move configuration (MoveSets.swift): assign a style and stance per fighter in one line; Sera, Lan and Sephi use Dancer by default
+
 ## 支持 FBX 模型导入 · FBX model import
 - 新增 FBX（二进制 / ASCII）导入：骨骼层级、蒙皮权重、材质与贴图（内嵌或放在同目录）都会转换，Mixamo / AccuRIG 骨骼自动套用全部招式
   FBX (binary / ASCII) import: hierarchy, skin weights, materials and textures (embedded or next to the file); Mixamo / AccuRIG rigs get every move automatically

@@ -4,9 +4,11 @@ import Foundation
 /// finisher, shot and sound set from the style (deterministically, so a card always looks and
 /// sounds the same, and the same card name on two fighters still differs).
 enum FightStyle: Int, CaseIterable {
-    case boxer, kicker, brawler, artist
+    case boxer, kicker, brawler, artist, dancer
 
     static func of(_ d: FighterDef) -> FightStyle {
+        // Dedicated move configuration first (see MoveSets.swift).
+        if let s = MoveSets.style(for: d.id) { return s }
         if d.look.bulk >= 1.12 || d.speed == .slow { return .brawler }
         let h = Signatures.hash(d.id)
         if d.speed == .fast { return h % 2 == 0 ? .kicker : .artist }
@@ -21,6 +23,8 @@ enum FightStyle: Int, CaseIterable {
         case .kicker: return [Moves.jab, Moves.roundhouse, Moves.sideKick, Moves.knee, Moves.spinKick, Moves.lowSweep]
         case .brawler: return [Moves.hook, Moves.bodyBlow, Moves.elbow, Moves.knee, Moves.cross, Moves.backfist]
         case .artist: return [Moves.palm, Moves.backfist, Moves.roundhouse, Moves.spinKick, Moves.lowSweep, Moves.palm]
+        case .dancer: return [Moves.dancerPalm, Moves.crescentKick, Moves.spinHookKick, Moves.knee, Moves.scissorKick,
+                              Moves.backfist, Moves.roundhouse, Moves.lowSweep]
         }
     }
 
@@ -30,6 +34,7 @@ enum FightStyle: Int, CaseIterable {
         case .kicker: return [Moves.flyingKick, Moves.axeKick, Moves.tornadoKick]
         case .brawler: return [Moves.smash, Moves.tackle, Moves.uppercut]
         case .artist: return [Moves.doublePalm, Moves.tornadoKick, Moves.axeKick]
+        case .dancer: return [Moves.flipKick, Moves.heelDrop, Moves.tornadoKick]
         }
     }
 
@@ -39,6 +44,7 @@ enum FightStyle: Int, CaseIterable {
         case .kicker: return [Moves.shotR, Moves.shotDisc]
         case .brawler: return [Moves.shotThrow, Moves.shotBig]
         case .artist: return [Moves.shotPalm, Moves.shotDisc]
+        case .dancer: return [Moves.shotFlick, Moves.shotTwirl]
         }
     }
 
@@ -48,6 +54,7 @@ enum FightStyle: Int, CaseIterable {
         case .kicker: return [.slap, .crack]
         case .brawler: return [.thud, .hit]
         case .artist: return [.slap, .hit]
+        case .dancer: return [.slap, .crack]
         }
     }
 
@@ -57,6 +64,7 @@ enum FightStyle: Int, CaseIterable {
         case .kicker: return [.zap, .blast]
         case .brawler: return [.boom, .blast]
         case .artist: return [.zap, .blast]
+        case .dancer: return [.zap, .zap]
         }
     }
 }
