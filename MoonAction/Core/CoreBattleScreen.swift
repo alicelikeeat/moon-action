@@ -239,7 +239,11 @@ final class CoreBattleScreen: Screen {
     // MARK: - Loop
 
     override func update(dt: Double) {
-        if hud.paused { return }
+        if hud.paused {
+            // Live preview while adjusting the custom view in the pause menu.
+            updateCamera(dt: Float(dt))
+            return
+        }
         realTime += dt
         if introLeft > 0 {
             introLeft -= dt

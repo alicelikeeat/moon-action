@@ -1,3 +1,7 @@
+## 自定义视角 · Custom camera view
+- 战斗中点「暂停 → 自定义视角」：距离、高度、左右、视野四个滑杆，拖动时实时预览战斗画面 / Pause → Camera view: distance, height, side and FOV sliders with live preview
+- 预设：默认 / 近景 / 远景 / 越肩 / 俯视，一键恢复默认；可关闭命中震屏；设置自动保存 / Presets (Default, Close, Wide, Shoulder, High), reset, screen-shake toggle; saved automatically
+
 ## 人物居中 · Player centered
 - 己方人物站在屏幕正中（全身、卡牌上方），敌人在中央略偏右的后方 / Your fighter now stands at screen center (full body, above the cards); the opponent sits just right of center behind
 

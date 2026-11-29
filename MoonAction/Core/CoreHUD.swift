@@ -579,35 +579,94 @@ private struct CardSlot: View {
 
 struct CorePauseOverlay: View {
     @ObservedObject var m: CoreHUDModel
+    @ObservedObject var cam = CameraSettings.shared
+    @State private var tuning = false
+
     var body: some View {
         if m.paused {
-            ZStack {
-                Color.black.opacity(0.45).ignoresSafeArea()
-                VStack(spacing: 14) {
-                    SwiftUI.Text(L10n.isZH ? "已暂停" : "Paused").font(.system(size: 20, weight: .semibold))
-                    Button(action: m.onResume) {
-                        SwiftUI.Text(L10n.isZH ? "继续" : "Resume").font(.system(size: 16, weight: .semibold))
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                            .background(Capsule().fill(Color(Theme.accent))).foregroundStyle(.black)
-                    }
-                    Button(action: m.onHaptics) {
-                        HStack {
-                            Image(systemName: m.haptics ? "iphone.radiowaves.left.and.right" : "iphone.slash")
-                            SwiftUI.Text(m.haptics ? (L10n.isZH ? "震动：开" : "Vibration: On") : (L10n.isZH ? "震动：关" : "Vibration: Off"))
-                        }
-                        .font(.system(size: 15, weight: .medium))
-                        .frame(maxWidth: .infinity, minHeight: 40)
-                    }
-                    .glassBox(20)
-                    Button(action: m.onQuit) {
-                        SwiftUI.Text(L10n.isZH ? "退出战斗" : "Quit").font(.system(size: 15, weight: .medium))
-                            .frame(maxWidth: .infinity, minHeight: 40)
-                    }
-                    .glassBox(20)
-                }
-                .padding(24).frame(width: 300).glassBox(28)
+            ZStack(alignment: .bottom) {
+                Color.black.opacity(tuning ? 0 : 0.45).ignoresSafeArea()
+                if tuning { cameraPanel } else { menu.frame(maxHeight: .infinity) }
             }
             .foregroundStyle(.white)
+        }
+    }
+
+    private var menu: some View {
+        VStack(spacing: 14) {
+            SwiftUI.Text(L10n.isZH ? "已暂停" : "Paused").font(.system(size: 20, weight: .semibold))
+            Button(action: m.onResume) {
+                SwiftUI.Text(L10n.isZH ? "继续" : "Resume").font(.system(size: 16, weight: .semibold))
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(Capsule().fill(Color(Theme.accent))).foregroundStyle(.black)
+            }
+            Button { tuning = true } label: {
+                HStack {
+                    Image(systemName: "camera.viewfinder")
+                    SwiftUI.Text(L10n.isZH ? "自定义视角" : "Camera view")
+                }
+                .font(.system(size: 15, weight: .medium))
+                .frame(maxWidth: .infinity, minHeight: 40)
+            }
+            .glassBox(20)
+            Button(action: m.onHaptics) {
+                HStack {
+                    Image(systemName: m.haptics ? "iphone.radiowaves.left.and.right" : "iphone.slash")
+                    SwiftUI.Text(m.haptics ? (L10n.isZH ? "震动：开" : "Vibration: On") : (L10n.isZH ? "震动：关" : "Vibration: Off"))
+                }
+                .font(.system(size: 15, weight: .medium))
+                .frame(maxWidth: .infinity, minHeight: 40)
+            }
+            .glassBox(20)
+            Button(action: m.onQuit) {
+                SwiftUI.Text(L10n.isZH ? "退出战斗" : "Quit").font(.system(size: 15, weight: .medium))
+                    .frame(maxWidth: .infinity, minHeight: 40)
+            }
+            .glassBox(20)
+        }
+        .padding(24).frame(width: 300).glassBox(28)
+    }
+
+    /// Bottom sheet with live preview: the battle stays visible above while you drag.
+    private var cameraPanel: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                SwiftUI.Text(L10n.isZH ? "自定义视角 · 实时预览" : "Camera view · live preview").font(.system(size: 15, weight: .bold))
+                Spacer()
+                Button(L10n.isZH ? "恢复默认" : "Reset") { cam.reset() }.font(.system(size: 13, weight: .semibold))
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(CameraSettings.presets) { p in
+                        Button(L10n.isZH ? p.zh : p.en) { cam.apply(p); Haptics.select() }
+                            .font(.system(size: 12, weight: .semibold))
+                            .padding(.horizontal, 12).frame(height: 30)
+                            .background(Capsule().fill(Color.white.opacity(0.14)))
+                    }
+                }
+            }
+            slider(L10n.isZH ? "距离" : "Distance", $cam.distance, 0.5...1.7, "×%.2f")
+            slider(L10n.isZH ? "高度" : "Height", $cam.height, 0.4...1.8, "×%.2f")
+            slider(L10n.isZH ? "左右" : "Side", $cam.side, -2...2, "%+.1f m")
+            slider(L10n.isZH ? "视野" : "FOV", $cam.fov, 36...66, "%.0f°")
+            Toggle(L10n.isZH ? "命中震屏" : "Screen shake", isOn: $cam.shake).font(.system(size: 13))
+            Button { tuning = false } label: {
+                SwiftUI.Text(L10n.isZH ? "完成" : "Done").font(.system(size: 15, weight: .semibold))
+                    .frame(maxWidth: .infinity, minHeight: 42)
+                    .background(Capsule().fill(Color(Theme.accent))).foregroundStyle(.black)
+            }
+        }
+        .padding(18)
+        .glassBox(24)
+        .padding(.horizontal, 12)
+        .padding(.bottom, 8)
+    }
+
+    private func slider(_ title: String, _ v: Binding<Double>, _ r: ClosedRange<Double>, _ fmt: String) -> some View {
+        HStack(spacing: 10) {
+            SwiftUI.Text(title).font(.system(size: 12, weight: .semibold)).frame(width: 44, alignment: .leading)
+            Slider(value: v, in: r).tint(Color(Theme.accent))
+            SwiftUI.Text(String(format: fmt, v.wrappedValue)).font(.system(size: 11, design: .monospaced)).frame(width: 56, alignment: .trailing)
         }
     }
 }

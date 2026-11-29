@@ -73,7 +73,7 @@ final class BattleCameraController {
         var p = pos + kick
         kick *= max(0, 1 - dt * 12)
         // Shake: smooth low-frequency wobble (no per-frame random jitter), capped and quickly damped.
-        shake = min(shake, 0.12)
+        shake = CameraSettings.shared.shake ? min(shake, 0.12) : 0
         shakeT += dt
         if shake > 0.001 {
             let t = shakeT * 38
@@ -111,11 +111,14 @@ final class BattleCameraController {
         let drift = SIMD3<Float>((p.x + e.x) * 0.25, 0, 0)
         let k = max(1, c.playerScale)
         let guardPull = c.guardW * (1 - c.comboW)
-        let back = (7.2 - c.comboW * 0.6 + guardPull * 0.6) * k
-        var pos = SIMD3<Float>(0, 3.2 * k, p.z - back) + drift + right * 0.8 * k
-        let look = SIMD3<Float>(0, -0.2, p.z + 1.8) + drift - right * 0.2
-        var fov = FOV.neutral
-        if isDashing { fov = FOV.neutral + 4 }
+        // Player's custom view (pause menu) scales the rig: distance, height, sideways shift, FOV.
+        let user = CameraSettings.shared
+        let back = (7.2 - c.comboW * 0.6 + guardPull * 0.6) * k * Float(user.distance)
+        let shift = -right * Float(user.side)
+        var pos = SIMD3<Float>(0, 3.2 * k * Float(user.height), p.z - back) + drift + right * 0.8 * k + shift
+        let look = SIMD3<Float>(0, -0.2, p.z + 1.8) + drift - right * 0.2 + shift
+        var fov = Float(user.fov)
+        if isDashing { fov += 4 }
         pos.y += guardPull * 0.2
         return (pos, look, fov)
     }
