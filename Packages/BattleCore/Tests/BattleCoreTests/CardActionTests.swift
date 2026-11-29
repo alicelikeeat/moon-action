@@ -140,7 +140,10 @@ final class CardActionTests: XCTestCase {
         XCTAssertTrue(ev.contains(.vanished(side: 0)))
         XCTAssertTrue(ev.contains(.whiff(side: 1)))
         XCTAssertEqual(b.sides[0].current.vanish, 0, accuracy: 0.001)
-        XCTAssertEqual(b.sides[1].current.phase, .stunned, "attacker left open")
+        // Post-vanish scramble: the whiffed attacker can't play cards for a moment but can still tap / vanish.
+        b.setHand(side: 1, slot: 1, card: strike)
+        XCTAssertFalse(b.canPlay(side: 1, slot: 1), "cards locked right after the whiff")
+        XCTAssertTrue(b.sides[1].current.canAct, "can still tap or vanish back")
         let after = run(&b, 0.8)
         XCTAssertTrue(hits(after, by: 1).isEmpty)
         XCTAssertEqual(b.sides[0].current.hp, FighterRoster.kai.maxHP)
@@ -262,5 +265,58 @@ final class CardActionTests: XCTestCase {
         XCTAssertTrue(b.over, "battle resolves by KO or time-up")
         XCTAssertGreaterThan(played, 10)
         XCTAssertGreaterThan(hitsLanded, 20)
+    }
+}
+
+/// Reads after a vanish / at close range (rock-paper-scissors).
+final class InterruptTests: XCTestCase {
+    private let strike = ArtsCard(id: "t.s", en: "S", zh: "S", kind: .strike, power: 1, hits: 6)
+    private let blast = ArtsCard(id: "t.b", en: "B", zh: "B", kind: .blast, power: 1, hits: 6)
+
+    private func close() -> BattleEngine {
+        var b = BattleEngine(player: [FighterRoster.sera], enemy: [FighterRoster.lan], seed: 6)
+        b.sides[0].ki = 100
+        b.sides[1].ki = 100
+        b.timerPaused = true
+        b.moveGap(to: 1.6, over: 0.01)
+        b.advance(0.05)
+        return b
+    }
+
+    private func run(_ b: inout BattleEngine, _ s: Double) -> [BattleEvent] {
+        var out: [BattleEvent] = []
+        var t = 0.0
+        while t < s { out += b.advance(1.0 / 60); t += 1.0 / 60 }
+        return out
+    }
+
+    func testTapInterruptsStrikeCardStartup() {
+        var b = close()
+        b.setHand(side: 1, slot: 0, card: strike)
+        XCTAssertTrue(b.apply(.play(0), side: 1))
+        XCTAssertTrue(b.apply(.tap, side: 0), "quick tap at close range")
+        let ev = run(&b, 0.5)
+        XCTAssertTrue(ev.contains(.interrupted(side: 1, by: .basic)), "the tap beats the strike card's startup")
+        XCTAssertEqual(b.sides[0].current.hp, b.sides[0].current.maxHP, "the strike never connected")
+    }
+
+    func testStrikeInterruptsBlastStartup() {
+        var b = close()
+        b.setHand(side: 1, slot: 0, card: blast)
+        b.setHand(side: 0, slot: 0, card: strike)
+        XCTAssertTrue(b.apply(.play(0), side: 1))
+        XCTAssertTrue(b.apply(.play(0), side: 0))
+        let ev = run(&b, 0.4)
+        XCTAssertTrue(ev.contains(.interrupted(side: 1, by: .strike)), "a strike card in close beats a blast startup")
+    }
+
+    func testArmoredStrikeIsNotInterrupted() {
+        var b = close()
+        let armored = ArtsCard(id: "t.sa", en: "SA", zh: "SA", kind: .strike, power: 1, hits: 6, superArmor: true)
+        b.setHand(side: 1, slot: 0, card: armored)
+        XCTAssertTrue(b.apply(.play(0), side: 1))
+        XCTAssertTrue(b.apply(.tap, side: 0))
+        let ev = run(&b, 0.5)
+        XCTAssertFalse(ev.contains { if case .interrupted(1, _) = $0 { return true }; return false })
     }
 }

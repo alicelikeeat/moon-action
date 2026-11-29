@@ -97,7 +97,7 @@ extension BattleEngine {
         guard !over, slot >= 0, slot < 4, let hc = sides[s].hand[slot] else { return false }
         let f = sides[s].current
         let chaining = f.phase == .acting && (f.action?.chainable(at: time) ?? false)
-        return (f.canAct || chaining) && sides[s].ki >= cost(of: hc.card, side: s)
+        return (f.canAct || chaining) && time >= f.cardLockUntil && sides[s].ki >= cost(of: hc.card, side: s)
     }
 
     /// Test / ability hook: put a specific card in a hand slot.
@@ -275,7 +275,14 @@ extension BattleEngine {
             sides[s].current = f
             let a = 1 - s
             if let act = sides[a].current.action, !act.isProjectile, act.card != nil {
-                stun(side: a, until: time + (act.kind == .strike ? 0.6 : 0.8))
+                // Whiff: the attacker isn't frozen — for a moment they can't play cards but can still tap or vanish
+                // back, so the exchange after a vanish is a read: a tap beats a strike card's startup, a strike card
+                // beats a blast's startup, a vanish beats anything.
+                var at = sides[a].current
+                at.action = nil
+                at.phase = .idle
+                at.cardLockUntil = time + Tune.whiffCardLock
+                sides[a].current = at
                 events.append(.whiff(side: a))
             }
             shots.removeAll { $0.target == s && $0.fromCard }
@@ -398,6 +405,8 @@ extension BattleEngine {
         }
         if gaugeDefends(defender: d, kind: kind, &events) { return }
         let reduction = time < t.shieldUntil ? t.shieldReduction : 0
+        // Interrupt: a card attack caught before its first hit is cancelled (unless super-armored).
+        let interruptedCard = t.action.map { $0.card != nil && $0.done == 0 && $0.kind != .basic } ?? false
         // Light hitstun for an opening basic jab, combo stun inside a string, heavy knockback on the final hit.
         let stunType: Hitstun = time < t.armorUntil ? .none
             : (heavy ? .heavy : (kind == .basic && sides[s].comboHits == 0 ? .light : .combo))
@@ -427,6 +436,7 @@ extension BattleEngine {
         if reduction > 0 { events.append(.shieldBlocked(side: d)) }
         // Hit-lock: the defender cannot act or vanish until the combo ends.
         if stunType != .none {
+            if interruptedCard { events.append(.interrupted(side: d, by: kind)) }
             stun(side: d, until: time + stunType.duration, type: stunType)
             shots.removeAll { $0.owner == d }
             if heavy {

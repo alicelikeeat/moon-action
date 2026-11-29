@@ -30,6 +30,8 @@ public struct FighterState: Sendable {
     public internal(set) var overload = false
     public internal(set) var counterUses = 0
     public internal(set) var attackBurstUntil: Double = 0
+    /// After whiffing into a vanish: no cards until then, but taps and vanishes are allowed (post-vanish scramble).
+    public internal(set) var cardLockUntil: Double = 0
     public var abilityUsed = false
     public var tenacityUsed = false
     /// Card / attack in progress.
@@ -182,6 +184,8 @@ public enum BattleEvent: Sendable, Equatable {
     case mainAbility(side: Int)
     /// LL / UL ultimate KO'd the opponent's last fighter.
     case legendaryFinish(side: Int)
+    /// A card attack was stopped before its first hit landed (e.g. a quick tap beats a strike card's dash).
+    case interrupted(side: Int, by: HitKind)
 }
 
 /// Deterministic fixed-step battle simulation. Side 0 = player, side 1 = enemy.

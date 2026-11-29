@@ -19,6 +19,8 @@ public enum Tune {
     /// Recovery at the end of a back dash.
     public static let backDashRecovery = 0.15
     public static let paralysisChance = 0.25
+    /// After whiffing into a vanish: cards locked this long (taps / vanishes still allowed).
+    public static let whiffCardLock = 0.45
     /// Gap (metres) used for each zone when moving into it.
     public static let zoneGap: [Zone: Double] = [.close: 2.2, .mid: 6.5, .long: 12.0]
     public static let dashGap = 1.6               // swipe up at close range: dash into the opponent's face

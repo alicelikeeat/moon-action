@@ -1,3 +1,10 @@
+## 瞬移后的攻防 · Post-vanish reads
+- 被瞬移闪开的一方不再被定住：约 0.45 秒内不能出卡，但可以点击普攻或再次瞬移，接下来看双方反应
+  The attacker who whiffs into a vanish is no longer frozen: no cards for ~0.45 s, but taps and vanishes still work
+- 克制关系：点拳打断拳卡起手；拳卡近身打断射击起手；霸体拳卡不会被打断；瞬移闪开一切；双方同时出拳卡 → 炸裂冲击
+  Reads: a tap beats a strike card's startup; a strike card up close beats a blast startup; armored strikes can't be stopped; a vanish beats everything; two strike cards → clash
+- 打断时弹出「点拳打断！」「拳卡打断！」提示 / "TAP INTERRUPT!" / "STRIKE INTERRUPT!" callouts
+
 ## 连招节奏（按原作）· Combo rhythm (as in the source game)
 - 打击卡每张 6 / 7 / 8 段不等；每张卡打完双方被击退分开到中距离
   Strike cards are 6, 7 or 8 hits; every card ends with the fighters knocked apart to mid range

@@ -979,6 +979,19 @@ final class CoreBattleScreen: Screen {
         case .rushFinish(let s):
             stopRushFlurry()
             rushFinale(s)
+        case .interrupted(let s, let by):
+            let what: String
+            switch by {
+            case .basic: what = L10n.isZH ? "点拳打断！" : "TAP INTERRUPT!"
+            case .strike: what = L10n.isZH ? "拳卡打断！" : "STRIKE INTERRUPT!"
+            case .blast: what = L10n.isZH ? "射击打断！" : "BLAST INTERRUPT!"
+            default: what = L10n.isZH ? "打断！" : "INTERRUPT!"
+            }
+            popup(what, over: s, color: Theme.accent, size: 20)
+            callout((s == 0 ? (L10n.isZH ? "你被打断" : "You were interrupted") : (L10n.isZH ? "打断对手出招" : "Interrupted the foe")),
+                    color: s == 0 ? Theme.hpEnemy : Theme.accent, symbol: "hand.raised.fill")
+            hitStop = max(hitStop, 0.08)
+            Sound.play(.crack, pitch: 1.3)
         case .mainAbility(let s):
             let m = model(s)
             m.setAura(3)
