@@ -457,7 +457,7 @@ final class CoreBattleScreen: Screen {
                 let w = 1.35 - 0.35 * Float(e / 0.1)
                 n.simdScale = SIMD3(w, 1, w)
             },
-            .repeatAction(.sequence([.scale(to: 1.08, duration: 0.05), .scale(to: 0.96, duration: 0.05)]), count: max(1, Int(duration / 0.1))),
+            .repeat(.sequence([.scale(to: 1.08, duration: 0.05), .scale(to: 0.96, duration: 0.05)]), count: max(1, Int(duration / 0.1))),
             .group([.fadeOut(duration: 0.22), .scale(to: 0.1, duration: 0.22)]),
             .removeFromParentNode(),
         ]))
