@@ -132,7 +132,8 @@ extension BattleEngine {
                 moveGap(to: Self.strikeStand, over: dash)
                 events.append(.dash(side: s, duration: dash))
             }
-            let times = (0..<max(1, card.hits)).map { time + dash + 0.1 + Double($0) * 0.12 }
+            // DBL strike rush: quick hits ~0.1 s apart (6 per card).
+            let times = (0..<max(1, card.hits)).map { time + dash + 0.1 + Double($0) * 0.1 }
             f.action = Action(card: card, kind: .strike, start: time, times: times, end: times.last! + 0.3,
                               dashUntil: time + dash, comboIndex: comboIndex, perHit: card.power / Double(max(1, card.hits)),
                               armor: card.superArmor, bonus: bonus)

@@ -72,7 +72,7 @@ public enum FighterRoster {
 
     public static func byID(_ id: String) -> FighterDef? { all.first { $0.id == id } }
 
-    private static func strike(_ id: String, _ en: String, _ zh: String, _ p: Double = 1.1, _ h: Int = 4, armor: Bool = false) -> ArtsCard {
+    private static func strike(_ id: String, _ en: String, _ zh: String, _ p: Double = 1.1, _ h: Int = 6, armor: Bool = false) -> ArtsCard {
         ArtsCard(id: id, en: en, zh: zh, kind: .strike, power: p, hits: h, superArmor: armor)
     }
     private static func blast(_ id: String, _ en: String, _ zh: String, _ p: Double = 1.2, _ h: Int = 6) -> ArtsCard {
@@ -120,7 +120,7 @@ public enum FighterRoster {
         id: "kai", nameEN: "Blazeblade Kai", nameZH: "炎刃·凯", roleZH: "烈焰爆发", rarity: .ll, element: .pur,
         tags: [.starWarrior, .flame, .burst],
         benchmark: StatBlock(hp: 2_480_000, strikeAtk: 262_000, blastAtk: 245_000, defense: 166_000), drawSpeed: 0.85,
-        deck: [strike("kai.s1", "Flame Fang Barrage", "炎牙连斩", 1.1, 4, armor: true), strike("kai.s2", "Ember Breaker", "余烬崩拳", 1.2),
+        deck: [strike("kai.s1", "Flame Fang Barrage", "炎牙连斩", 1.1, 6, armor: true), strike("kai.s2", "Ember Breaker", "余烬崩拳", 1.2),
                blast("kai.b1", "Cinder Shot", "炎弹"), special("kai.sp", "Burst Dragon Fang", "爆裂龙牙突", 3.0),
                green("kai.g", "Flame Charge", "烈焰充能", .kiCharge(ki: 35, nextStrikeBonus: 0.3), cost: 15)],
         ultimate: ult("kai.ult", "Blazing Meteor Slash", "炽星流星斩", 5.4),

@@ -59,7 +59,7 @@ final class CombatMathTests: XCTestCase {
         for f in r {
             for c in f.deck {
                 switch c.kind {
-                case .strike: XCTAssertEqual(c.cost, 20); XCTAssertEqual(c.hits, 4)
+                case .strike: XCTAssertEqual(c.cost, 20); XCTAssertEqual(c.hits, 6, "DBL strike rush: 6 hits")
                 case .blast: XCTAssertEqual(c.cost, 30); XCTAssertEqual(c.hits, 6)
                 case .special: XCTAssertEqual(c.cost, 50)
                 case .support: XCTAssertTrue((15...20).contains(c.cost)); XCTAssertNotNil(c.support)

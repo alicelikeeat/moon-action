@@ -1,3 +1,8 @@
+## 打击卡 6 段连打 · 6-hit strike cards
+- 参照龙珠激战传说录屏：每张打击卡改为 6 段快速连打（间隔约 0.1 秒），最后一段为终结技击飞
+  Per the DBL footage: every strike card is now a 6-hit rush (~0.1 s apart), the last hit a launching finisher
+- 每段动作自动加速对齐命中帧，保证每一拳都打到位 / Each hit's animation is sped up to land exactly on its impact frame
+
 ## 动作全面加强 · Every move punched up
 - 所有出招自动加三层处理：蓄力更深（拉开幅度 +30%、重心下沉后撤）→ 命中帧过冲（姿势再推 18%、身体前冲）→ 回落到收招并延长随势动作
   Every attack: deeper anticipation (+30% wind-up, weight sinks back) → impact overshoot (+18% past the pose, body lunges) → settle + longer follow-through

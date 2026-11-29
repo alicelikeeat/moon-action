@@ -389,8 +389,12 @@ final class CoreBattleScreen: Screen {
                         let clip = (i == n - 1 && n > 2 && act.kind == .strike) ? sig.finisher : sig.strikes[i % sig.strikes.count]
                         hitClips[s][i] = clip
                         let last = i == n - 1
-                        pending.append(Pending(at: t - clip.impact, side: s, start: act.start) {
-                            m.play(clip)
+                        // Rush hits come every ~0.1 s: speed each clip up so its wind-up fits between hits
+                        // (the previous strike always reaches its contact pose before the next one starts).
+                        let gapToPrev = i > 0 ? t - act.times[i - 1] : 1
+                        let speed = max(1, clip.impact / max(0.06, gapToPrev * 0.85))
+                        pending.append(Pending(at: t - clip.impact / speed, side: s, start: act.start) {
+                            m.play(clip, speed: speed)
                             Sound.play(.whoosh, pitch: sig.pitch * (last ? 0.85 : 1.1))
                         })
                     }
