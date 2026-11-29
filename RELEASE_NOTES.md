@@ -1,3 +1,9 @@
+## 打击卡：一击一个动作 · Strike cards: one move per hit
+- 新增 5 个打击动作：锤拳、转身肘击、飞膝、转身后踢、低扫踢；每种动作风格都有 8 个以上不同招式，一张 6–8 段的打击卡每一击都是不同动作、绝不重复，最后一击为终结技
+  5 new strikes (hammer fist, spinning elbow, jumping knee, spinning back kick, low kick); every style has 8+ distinct blows, so each hit of a 6–8 hit card is a different move, ending in a finisher
+- 连打逐段加强：挥击残影、击退和震屏一击比一击大，终结前一拍顿帧 / The rush builds: each hit's smear, shove and shake grow; a beat of hit-stop before the finisher
+- 新招式各有对应的受击反应（腹部、旋转、砸地）/ New strikes have matching hit reactions
+
 ## 每个角色不同的胜利动画 · A victory animation per fighter
 - 新增 11 种胜利动作：举拳、气爆、抱臂、指向镜头、转身回眸、抱拳行礼、升空上勾拳、悬浮冥想、撩发叉腰、旋转摆姿势、高踢收势
   11 victory animations: fist raise, ki burst, arms crossed, point, turn away, salute, sky punch, meditate, hair flip, twirl, kick finish

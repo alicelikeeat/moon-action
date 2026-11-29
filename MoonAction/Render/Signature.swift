@@ -19,12 +19,16 @@ enum FightStyle: Int, CaseIterable {
 
     @MainActor var strikes: [Clip] {
         switch self {
-        case .boxer: return [Moves.jab, Moves.cross, Moves.hook, Moves.bodyBlow, Moves.elbow, Moves.cross, Moves.hook]
-        case .kicker: return [Moves.jab, Moves.roundhouse, Moves.sideKick, Moves.knee, Moves.spinKick, Moves.lowSweep]
-        case .brawler: return [Moves.hook, Moves.bodyBlow, Moves.elbow, Moves.knee, Moves.cross, Moves.backfist]
-        case .artist: return [Moves.palm, Moves.backfist, Moves.roundhouse, Moves.spinKick, Moves.lowSweep, Moves.palm]
+        // 8+ distinct blows per style: a 6–8 hit strike card never repeats a move (the last hit is the finisher).
+        case .boxer: return [Moves.jab, Moves.cross, Moves.hook, Moves.bodyBlow, Moves.elbow, Moves.backfist, Moves.hammerFist, Moves.spinElbow]
+        case .kicker: return [Moves.jab, Moves.roundhouse, Moves.sideKick, Moves.knee, Moves.spinKick, Moves.lowSweep, Moves.backKick,
+                              Moves.lowKick, Moves.jumpKnee]
+        case .brawler: return [Moves.hook, Moves.bodyBlow, Moves.elbow, Moves.knee, Moves.cross, Moves.backfist, Moves.hammerFist,
+                               Moves.jumpKnee, Moves.spinElbow]
+        case .artist: return [Moves.palm, Moves.backfist, Moves.roundhouse, Moves.spinKick, Moves.lowSweep, Moves.sideKick, Moves.backKick,
+                              Moves.spinElbow]
         case .dancer: return [Moves.dancerPalm, Moves.crescentKick, Moves.spinHookKick, Moves.knee, Moves.scissorKick,
-                              Moves.backfist, Moves.roundhouse, Moves.lowSweep]
+                              Moves.backfist, Moves.roundhouse, Moves.lowSweep, Moves.backKick, Moves.lowKick]
         }
     }
 

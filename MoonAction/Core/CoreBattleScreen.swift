@@ -519,10 +519,14 @@ final class CoreBattleScreen: Screen {
                                 guard let self else { return }
                                 let fw = m.root.simdWorldFront
                                 let roll: Float = i % 2 == 0 ? 0.5 : -2.3
+                                // The rush builds: every hit's smear, shove and shake a little bigger than the last.
+                                let build = Float(i) / Float(max(1, n - 1))
                                 VFX.swingArc(at: m.chestWorld + fw * 0.55, forward: fw, color: def.aura,
-                                             size: last ? 2.2 : 1.4, roll: last ? 1.4 : roll, in: self.fx)
-                                self.push[1 - s] += last ? 0.45 : 0.1
+                                             size: last ? 2.3 : 1.15 + 0.5 * build, roll: last ? 1.4 : roll, in: self.fx)
+                                self.push[1 - s] += last ? 0.45 : 0.08 + 0.06 * build
                                 self.push[s] += last ? 0.15 : 0.08
+                                self.cam.shake = max(self.cam.shake, last ? 0.1 : 0.02 + 0.03 * build)
+                                if i == n - 2 { self.hitStop = max(self.hitStop, 0.05) }   // a beat before the finisher
                             })
                         }
                     }

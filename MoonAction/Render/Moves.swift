@@ -450,11 +450,11 @@ enum HitReact {
     /// Light reaction for a move, and its heavy (finisher) version.
     static func of(_ clip: Clip) -> HitReact {
         switch clip.name {
-        case "bodyBlow", "knee": return .gut
-        case "hook", "roundhouse", "sideKick", "spinKick", "backfist": return .spin
+        case "bodyBlow", "knee", "jumpKnee", "backKick": return .gut
+        case "hook", "roundhouse", "sideKick", "spinKick", "backfist", "spinElbow", "crescentKick", "spinHookKick", "lowKick": return .spin
         case "lowSweep": return .trip
-        case "smash", "axeKick": return .slam
-        case "uppercut", "flyingKick", "tornadoKick", "doublePalm", "tackle", "flyingPunch": return .launch
+        case "smash", "axeKick", "hammerFist", "heelDrop": return .slam
+        case "uppercut", "flyingKick", "tornadoKick", "doublePalm", "tackle", "flyingPunch", "flipKick": return .launch
         default: return .head
         }
     }
