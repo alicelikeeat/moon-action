@@ -19,6 +19,10 @@ final class BattleCameraController {
         var now: Double
         /// Player model scale (look height): bigger fighters push the camera back so they never fill the screen.
         var playerScale: Float = 1
+        /// Strike clash in progress: point where the fists meet (low side-on orbit).
+        var clashCenter: SIMD3<Float>? = nil
+        /// Rising Rush in progress (wide side shot of the exchange).
+        var rush = false
     }
 
     private(set) var pos = SIMD3<Float>(0, 3, -9)
@@ -93,6 +97,17 @@ final class BattleCameraController {
         // on screen but never rotate the camera around them.
         let f = SIMD3<Float>(0, 0, 1)
         let right = SIMD3<Float>(-1, 0, 0)
+        // Strike clash: low, side-on, slowly orbiting the collision point.
+        if let cc = c.clashCenter {
+            let a = Float(c.now * 0.35)
+            let dir = SIMD3<Float>(cos(a) * 0.95 + 0.05, 0, sin(a) * 0.3)
+            return (cc + simd_normalize(dir) * 3.4 + SIMD3(0, 0.25, 0), cc + SIMD3(0, 0.1, 0), 42)
+        }
+        // Rising Rush: wide side view of the whole exchange.
+        if c.rush {
+            let mid = (p + e) / 2
+            return (mid + SIMD3(4.6, 2.0, -0.6), mid + SIMD3(0, 1.2, 0), 55)
+        }
         // Special / ultimate close-up (the only shot that leaves the rig).
         if let s = c.closeUpSide {
             if closeUpStart < 0 { closeUpStart = c.now }

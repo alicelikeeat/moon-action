@@ -189,6 +189,14 @@ enum Moves {
         Key(0.6, P([(.spine, -0.12, 0, 0)]), body: SIMD3(0, -0.12, 0), ease: .linear),
     ], loop: true)
 
+    /// Strike clash: fists locked against the opponent's, legs braced, leaning into the push (held).
+    static let clashBrace = Clip(name: "clashBrace", keys: [
+        Key(0.08, P([(.spine, 0.4, -0.3, 0), (.head, -0.1, 0, 0), (.shoulderR, -1.55, 0, -0.05), (.elbowR, -0.25, 0, 0),
+                     (.shoulderL, -1.1, 0, 0.4), (.elbowL, -1.6, 0, 0), (.hipL, -0.9, 0, 0.15), (.kneeL, 0.9, 0, 0),
+                     (.hipR, 0.6, 0, -0.15), (.kneeR, 0.25, 0, 0)]), body: SIMD3(0, -0.12, 0.12), ease: .snap),
+        Key(0.5, P([(.spine, 0.45, -0.3, 0.05), (.shoulderR, -1.58, 0, -0.05)]), body: SIMD3(0, -0.14, 0.15), ease: .inOut),
+    ], hold: true)
+
     /// Support / green card power-up: crouch and clench, then flex up and out (arms spread, chest high), settle.
     static let powerUp = Clip(name: "powerUp", keys: [
         Key(0.08, P([(.spine, 0.45, 0, 0), (.head, 0.3, 0, 0), (.shoulderL, -0.4, 0, 0.3), (.elbowL, -2.2, 0, 0),

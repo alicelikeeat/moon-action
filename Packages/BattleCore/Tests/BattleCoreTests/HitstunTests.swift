@@ -24,7 +24,7 @@ final class HitstunTests: XCTestCase {
     func testFrameDurations() {
         XCTAssertEqual(Hitstun.light.duration, 0.30, accuracy: 1e-9)
         XCTAssertEqual(Hitstun.combo.duration, 28.0 / 60, accuracy: 1e-9)
-        XCTAssertEqual(Hitstun.heavy.duration, 40.0 / 60, accuracy: 1e-9)
+        XCTAssertEqual(Hitstun.heavy.duration, 0.5, accuracy: 1e-9, "0.5 s chain window after a card")
         XCTAssertTrue(Hitstun.stun.isAilment)
         XCTAssertFalse(Hitstun.heavy.isAilment)
     }

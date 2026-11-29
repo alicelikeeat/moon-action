@@ -118,3 +118,58 @@ final class ComboTrackerTests: XCTestCase {
         XCTAssertTrue(sw.contains { if case .tagged(1, 1, false, false) = $0 { return true }; return false })
     }
 }
+
+/// DBL combo rule: a card ends with the fighters knocked apart; the next card within 0.5 s dashes back in and
+/// continues the combo, later it starts a new one.
+final class ChainWindowTests: XCTestCase {
+    private let strike = ArtsCard(id: "t.s", en: "S", zh: "S", kind: .strike, power: 1, hits: 6)
+
+    private func engine() -> BattleEngine {
+        var b = BattleEngine(player: [FighterRoster.sera], enemy: [FighterRoster.lan], seed: 2)
+        b.sides[0].ki = 100
+        b.timerPaused = true
+        return b
+    }
+
+    private func toLastHit(_ b: inout BattleEngine) {
+        let last = b.sides[0].current.action!.lastHitTime
+        while b.time < last + 1.0 / 60 { b.advance(1.0 / 60) }
+    }
+
+    func testCardEndsWithFightersApart() {
+        var b = engine()
+        b.setHand(side: 0, slot: 0, card: strike)
+        XCTAssertTrue(b.apply(.play(0), side: 0))
+        toLastHit(&b)
+        var t = 0.0
+        while t < 0.4 { b.advance(1.0 / 60); t += 1.0 / 60 }
+        XCTAssertEqual(b.zone, .mid, "knocked apart to mid range after the last hit")
+    }
+
+    func testNextCardWithinHalfSecondContinuesCombo() {
+        var b = engine()
+        b.setHand(side: 0, slot: 0, card: strike)
+        XCTAssertTrue(b.apply(.play(0), side: 0))
+        toLastHit(&b)
+        var t = 0.0
+        while t < 0.4 { b.advance(1.0 / 60); t += 1.0 / 60 }
+        b.setHand(side: 0, slot: 1, card: strike)
+        var ev: [BattleEvent] = []
+        XCTAssertTrue(b.apply(.play(1), side: 0, events: &ev))
+        XCTAssertTrue(ev.contains(.cardPlayed(side: 0, card: strike, comboIndex: 2)), "2nd card of the same combo")
+        XCTAssertTrue(ev.contains { if case .dash = $0 { return true }; return false }, "dashes back in")
+    }
+
+    func testNextCardAfterWindowStartsNewCombo() {
+        var b = engine()
+        b.setHand(side: 0, slot: 0, card: strike)
+        XCTAssertTrue(b.apply(.play(0), side: 0))
+        toLastHit(&b)
+        var t = 0.0
+        while t < 0.6 { b.advance(1.0 / 60); t += 1.0 / 60 }
+        b.setHand(side: 0, slot: 1, card: strike)
+        var ev: [BattleEvent] = []
+        XCTAssertTrue(b.apply(.play(1), side: 0, events: &ev))
+        XCTAssertTrue(ev.contains(.cardPlayed(side: 0, card: strike, comboIndex: 1)), "combo broke: starts over")
+    }
+}

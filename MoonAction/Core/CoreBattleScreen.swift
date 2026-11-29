@@ -46,6 +46,8 @@ final class CoreBattleScreen: Screen {
     private var liveTouches: [Int: UITouch] = [:]
     private var warnUntil: Double = 0
     private let warnLabel = UILabel()
+    private let warnEdge = UIView()
+    private let warnHint = UILabel()
     private let comboLabel = UILabel()
     private var shownCombo = 0
     private var shownScale = 100
@@ -172,7 +174,7 @@ final class CoreBattleScreen: Screen {
         ])
 
         warnLabel.text = "!"
-        warnLabel.font = .systemFont(ofSize: 40, weight: .black)
+        warnLabel.font = .systemFont(ofSize: 58, weight: .black)
         warnLabel.textColor = UIColor(hex: 0xFF5A4A)
         warnLabel.layer.shadowColor = UIColor.black.cgColor
         warnLabel.layer.shadowOpacity = 0.8
@@ -181,6 +183,23 @@ final class CoreBattleScreen: Screen {
         warnLabel.isHidden = true
         warnLabel.isUserInteractionEnabled = false
         ui.addSubview(warnLabel)
+        // Incoming-attack alert: pulsing red screen edges + what to do.
+        warnEdge.isUserInteractionEnabled = false
+        warnEdge.layer.borderColor = UIColor(hex: 0xFF3B30).cgColor
+        warnEdge.layer.borderWidth = 9
+        warnEdge.alpha = 0
+        warnEdge.translatesAutoresizingMaskIntoConstraints = false
+        ui.insertSubview(warnEdge, at: 0)
+        pin(warnEdge, edges: ui)
+        warnHint.font = Glass.font(15, .bold)
+        warnHint.textColor = .white
+        warnHint.textAlignment = .center
+        warnHint.layer.shadowColor = UIColor.black.cgColor
+        warnHint.layer.shadowOpacity = 0.9
+        warnHint.layer.shadowRadius = 3
+        warnHint.isHidden = true
+        warnHint.isUserInteractionEnabled = false
+        ui.addSubview(warnHint)
 
         resignObserver = NotificationCenter.default.addObserver(forName: UIApplication.willResignActiveNotification,
                                                                 object: nil, queue: .main) { [weak self] _ in
@@ -272,6 +291,7 @@ final class CoreBattleScreen: Screen {
         handle(ev)
         scheduleNewActions()
         runPending()
+        tickRushFlurry()
         syncCharging()
         placeModels(dt: Float(dt))
         updateCamera(dt: Float(dt))
@@ -530,6 +550,167 @@ final class CoreBattleScreen: Screen {
         if Haptics.enabled { Haptics.heavy.impactOccurred() }
     }
 
+    // MARK: - Strike clash show
+
+    private var clashOrb: SCNNode?
+
+    /// Both fighters brace with fists locked; an energy sphere grows at the contact point with repeating shock rings.
+    private func startClashShow() {
+        banner(L10n.isZH ? "炸裂冲击！" : "CLASH!", size: 32, color: Theme.accent)
+        for s in 0..<2 {
+            let m = model(s)
+            m.play(Moves.clashBrace)
+            m.setAura(3)
+        }
+        let center = (model(0).chestWorld + model(1).chestWorld) / 2
+        let orb = SCNNode(geometry: SCNSphere(radius: 0.35))
+        orb.geometry?.materials = [VFX.beamMaterial(UIColor(hex: 0xFFE08A), intensity: 2.6)]
+        orb.simdPosition = center
+        orb.simdScale = SIMD3(repeating: 0.2)
+        fx.addChildNode(orb)
+        orb.runAction(.scale(to: 1.0, duration: 0.3))
+        orb.runAction(.repeatForever(.sequence([.scale(by: 1.12, duration: 0.07), .scale(by: 1 / 1.12, duration: 0.07)])), forKey: "pulse")
+        // Shock rings pumping out of the collision.
+        orb.runAction(.repeatForever(.sequence([.wait(duration: 0.28), .run { [weak self] n in
+            Task { @MainActor in
+                guard let self else { return }
+                let ring = SCNNode(geometry: SCNTorus(ringRadius: 0.5, pipeRadius: 0.03))
+                ring.geometry?.materials = [Toon.energy(UIColor(hex: 0xFFF2C0), alpha: 0.9)]
+                ring.simdPosition = n.simdPosition
+                ring.simdOrientation = simd_quatf(angle: .pi / 2, axis: SIMD3(0, 0, 1))
+                self.fx.addChildNode(ring)
+                ring.runAction(.sequence([.group([.scale(to: 3.0, duration: 0.3), .fadeOut(duration: 0.3)]), .removeFromParentNode()]))
+                self.cam.shake = max(self.cam.shake, 0.03)
+            }
+        }])), forKey: "rings")
+        clashOrb = orb
+        cam.shake = max(cam.shake, 0.12)
+        Sound.play(.heavy, pitch: 0.8)
+        if Haptics.enabled { Haptics.heavy.impactOccurred() }
+    }
+
+    /// The sphere detonates; the winner drives through with a finisher and the loser is blown away.
+    private func endClashShow(winner: Int?) {
+        if let orb = clashOrb {
+            VFX.explosion(at: orb.simdPosition, color: UIColor(hex: 0xFFE08A), in: fx)
+            orb.removeAllActions()
+            orb.runAction(.sequence([.group([.scale(to: 2.4, duration: 0.15), .fadeOut(duration: 0.15)]), .removeFromParentNode()]))
+        }
+        clashOrb = nil
+        for s in 0..<2 { model(s).setAura(0) }
+        hitStop = max(hitStop, 0.14)
+        cam.shake = max(cam.shake, 0.16)
+        Sound.play(.explode)
+        if let w = winner {
+            model(w).play(Moves.uppercut)
+            model(1 - w).react(.launch, heavy: true)
+        } else {
+            for s in 0..<2 { model(s).play(Moves.backflip) }
+        }
+    }
+
+    // MARK: - Rising Rush show
+
+    private var rushFlurryUntil: Double = -1
+    private var rushFlurrySide = 0
+    private var rushNextHit: Double = 0
+    private var rushHitN = 0
+    private var rushCamUntil: Double = 0
+
+    /// While the defender guesses, the attacker keeps pummelling (visual only): fast strikes, smears, sparks.
+    private func startRushFlurry(attacker a: Int, until: Double) {
+        rushFlurrySide = a
+        rushFlurryUntil = until
+        rushNextHit = engine.time
+        rushHitN = 0
+        rushUntil[a] = until + 0.2
+        cam.shake = max(cam.shake, 0.08)
+        if a == 1 { banner(L10n.isZH ? "猜中对手的卡就能弹反！" : "Guess the card to parry!", size: 16, color: Theme.accent) }
+    }
+
+    private func stopRushFlurry() { rushFlurryUntil = -1 }
+
+    private func tickRushFlurry() {
+        guard engine.time < rushFlurryUntil, engine.time >= rushNextHit else { return }
+        let a = rushFlurrySide, d = 1 - a
+        let m = model(a)
+        let pool = Moves.string + Moves.finishers
+        let clip = pool[rushHitN % pool.count]
+        rushHitN += 1
+        rushNextHit = engine.time + 0.16
+        m.play(clip, speed: max(1, clip.impact / 0.12))
+        realDelay(0.12) { [weak self] in
+            guard let self else { return }
+            let dm = self.model(d)
+            dm.react(self.rushHitN % 3 == 0 ? .spin : .head, heavy: false)
+            let fw = m.root.simdWorldFront
+            VFX.swingArc(at: m.chestWorld + fw * 0.55, forward: fw, color: self.visual(a).aura, size: 1.5,
+                         roll: self.rushHitN % 2 == 0 ? 0.5 : -2.3, in: self.fx)
+            VFX.impact(at: dm.chestWorld, color: self.visual(a).aura, heavy: self.rushHitN % 4 == 0, in: self.fx, scale: 0.8)
+            Sound.play(.hit, pitch: 0.9 + Float(self.rushHitN % 3) * 0.1)
+            self.cam.shake = max(self.cam.shake, 0.03)
+        }
+    }
+
+    /// Finale: the attacker's two teammates appear beside them and all three fire together.
+    private func rushFinale(_ s: Int) {
+        let d = 1 - s
+        rushCamUntil = realTime + 2.2
+        slowUntil = realTime + 1.6
+        banner(L10n.isZH ? "升龙冲击 · 合体终结" : "RISING RUSH · TEAM FINISH", size: 24, color: Theme.accent)
+        let lead = model(s)
+        lead.setAura(3)
+        var shooters: [FighterModel] = [lead]
+        let mates = models[s].indices.filter { $0 != shown[s] }
+        for (k, i) in mates.enumerated() {
+            let mm = models[s][i]
+            guard !engine.sides[s].team[i].isKO else { continue }
+            mm.revive()
+            mm.root.opacity = 0
+            arena.world.addChildNode(mm.root)
+            let side: Float = k == 0 ? -1.3 : 1.3
+            mm.root.simdPosition = lead.root.simdWorldPosition + SIMD3(side, 0, -0.6)
+            mm.root.simdOrientation = lead.root.simdWorldOrientation
+            mm.root.runAction(.fadeIn(duration: 0.15))
+            mm.afterimage(in: fx)
+            mm.play(Moves.specialCharge)
+            mm.setAura(3)
+            shooters.append(mm)
+        }
+        lead.play(Moves.specialCharge)
+        Sound.play(.charge, pitch: 1.1)
+        realDelay(0.55) { [weak self] in
+            guard let self else { return }
+            let target = self.model(d).chestWorld
+            for (k, m) in shooters.enumerated() {
+                m.play(Moves.specialFire)
+                let start = m.handWorld
+                let dir = simd_normalize(target - start)
+                let beam = VFX.beam(color: k == 0 ? self.visual(s).aura : m.def.look.aura, radius: 0.38, length: simd_length(target - start) + 1)
+                beam.simdPosition = start
+                beam.simdOrientation = simd_quatf(from: SIMD3(0, 1, 0), to: dir)
+                self.fx.addChildNode(beam)
+                beam.runAction(.sequence([.wait(duration: 0.7), .fadeOut(duration: 0.2), .removeFromParentNode()]))
+            }
+            Sound.play(.beam)
+            self.cam.shake = max(self.cam.shake, 0.12)
+        }
+        realDelay(1.25) { [weak self] in
+            guard let self else { return }
+            VFX.explosion(at: self.model(d).chestWorld, color: self.visual(s).aura, in: self.fx)
+            self.model(d).react(.launch, heavy: true)
+            self.hitStop = max(self.hitStop, 0.22)
+            self.cam.shake = max(self.cam.shake, 0.25)
+            Sound.play(.explode)
+            if Haptics.enabled { Haptics.heavy.impactOccurred() }
+            for m in shooters.dropFirst() {
+                m.setAura(0)
+                m.root.runAction(.sequence([.wait(duration: 0.3), .fadeOut(duration: 0.25), .removeFromParentNode(), .run { $0.opacity = 1 }]))
+            }
+            lead.setAura(0)
+        }
+    }
+
     /// Two expanding shock rings on the ground under a charging fighter.
     private func groundShock(_ s: Int, big: Bool) {
         let m = model(s)
@@ -746,15 +927,13 @@ final class CoreBattleScreen: Screen {
             popup(L10n.isZH ? "自动闪避" : "AUTO EVADE", over: s, color: UIColor(hex: 0xDDE6FF), size: 18)
             Sound.play(.dodge)
         case .clashStarted:
-            banner(L10n.isZH ? "拼招对决！" : "CLASH!", size: 30, color: Theme.accent)
-            for s in 0..<2 { model(s).play(Moves.coverGuard) }
-            cam.shake = max(cam.shake, 0.14)
-            Sound.play(.heavy, pitch: 0.8)
-            if Haptics.enabled { Haptics.heavy.impactOccurred() }
+            startClashShow()
         case .clashLocked(let s, let score):
             popup("\(score)", over: s, color: s == 0 ? Theme.accent : Theme.hpEnemy, size: 22)
             Sound.play(.ui, pitch: 1.2)
+            model(s).impactStretch()
         case .clashResolved(let w, let scores):
+            endClashShow(winner: w)
             if let w {
                 banner((w == 0 ? (L10n.isZH ? "拼招胜利 " : "CLASH WON ") : (L10n.isZH ? "拼招落败 " : "CLASH LOST ")) + "\(scores[0]) : \(scores[1])",
                        size: 22, color: w == 0 ? Theme.accent : Theme.hpEnemy)
@@ -763,25 +942,43 @@ final class CoreBattleScreen: Screen {
             }
         case .rushStarted(let s):
             banner(L10n.isZH ? "升龙冲击！" : "RISING RUSH!", size: 30, color: Theme.accent)
-            model(s).setAura(3)
-            model(s).play(Moves.charge)
+            let m = model(s)
+            m.setAura(3)
+            m.play(Moves.powerUp)
+            VFX.pillar(at: m.root.simdWorldPosition, color: visual(s).aura, in: fx)
+            groundShock(s, big: true)
+            realDelay(0.35) { [weak self] in
+                guard let self else { return }
+                m.afterimage(in: self.fx)
+                self.ghostTrail(m)
+                self.rushUntil[s] = self.engine.time + 0.5
+                m.play(Moves.flyingKick)
+                Sound.play(.dodge, pitch: 0.8)
+            }
             Sound.play(.charge)
         case .rushMissed(let s):
             model(s).setAura(0)
             popup(L10n.isZH ? "落空" : "MISS", over: s, color: Theme.text2, size: 16)
-        case .rushGuessing:
-            cam.shake = max(cam.shake, 0.08)
+        case .rushGuessing(let d, let until):
+            startRushFlurry(attacker: 1 - d, until: until)
         case .rushParried(let s):
-            model(1 - s).setAura(0)
+            stopRushFlurry()
+            let a = 1 - s
+            model(a).setAura(0)
+            // Read correctly: the defender catches the rush and hurls the attacker away.
+            model(s).play(Moves.coverGuard)
+            realDelay(0.12) { [weak self] in
+                guard let self else { return }
+                self.model(s).play(Moves.doublePalm)
+                self.model(a).react(.launch, heavy: true)
+                VFX.impact(at: self.model(a).chestWorld, color: Theme.energy, heavy: true, in: self.fx)
+                self.cam.shake = max(self.cam.shake, 0.12)
+                Sound.play(.heavy)
+            }
             banner(L10n.isZH ? "看破！升龙被弹反" : "READ! RUSH PARRIED", size: 24, color: Theme.energy)
-            model(1 - s).react(.head, heavy: true)
         case .rushFinish(let s):
-            model(s).setAura(0)
-            banner(L10n.isZH ? "升龙冲击 · 终结" : "RISING RUSH · FINISH", size: 26, color: Theme.accent)
-            VFX.explosion(at: model(1 - s).chestWorld, color: visual(s).aura, in: fx)
-            cam.shake = max(cam.shake, 0.25)
-            hitStop = max(hitStop, 0.2)
-            if Haptics.enabled { Haptics.heavy.impactOccurred() }
+            stopRushFlurry()
+            rushFinale(s)
         case .mainAbility(let s):
             let m = model(s)
             m.setAura(3)
@@ -1123,8 +1320,12 @@ final class CoreBattleScreen: Screen {
                 }
             }
         }
-        return .init(player: worldPos(0), enemy: worldPos(1), gap: visualGap, comboW: comboW, guardW: guardW,
-                     closeUpSide: closeUp, closeUpChest: chest, now: engine.time, playerScale: model(0).def.look.height)
+        var ctx = BattleCameraController.Context(player: worldPos(0), enemy: worldPos(1), gap: visualGap, comboW: comboW, guardW: guardW,
+                                                 closeUpSide: closeUp, closeUpChest: chest, now: engine.time,
+                                                 playerScale: model(0).def.look.height)
+        if engine.clash != nil { ctx.clashCenter = (model(0).chestWorld + model(1).chestWorld) / 2 }
+        ctx.rush = engine.rush?.landed == true || realTime < rushCamUntil
+        return ctx
     }
 
     private func snapCamera() {
@@ -1143,14 +1344,24 @@ final class CoreBattleScreen: Screen {
     private func updateWarning() {
         guard engine.time < warnUntil, let v = host?.scnView else {
             warnLabel.isHidden = true
+            warnHint.isHidden = true
+            warnEdge.alpha = 0
             return
         }
-        let head = model(0).root.simdWorldPosition + SIMD3(0, 2.6, 0)
+        let head = model(0).root.simdWorldPosition + SIMD3(0, 2.7, 0)
         let sp = v.projectPoint(SCNVector3(head.x, head.y, head.z))
         warnLabel.isHidden = false
         warnLabel.center = CGPoint(x: CGFloat(sp.x), y: CGFloat(sp.y))
-        let pulse = 1 + 0.15 * CGFloat(sin(realTime * 30))
+        let pulse = 1 + 0.2 * CGFloat(sin(realTime * 30))
         warnLabel.transform = CGAffineTransform(scaleX: pulse, y: pulse)
+        warnEdge.alpha = 0.35 + 0.35 * CGFloat(abs(sin(realTime * 18)))
+        // What to do: vanish if the gauge is full, otherwise cover-change / brace.
+        let canVanish = engine.sides[0].current.vanish >= BattleCore.Tune.vanishCost
+        warnHint.text = canVanish ? (L10n.isZH ? "← 左右滑动 瞬移闪避 →" : "← SWIPE to VANISH →")
+                                  : (L10n.isZH ? "闪避槽不足 · 点头像援护" : "No vanish · tap a teammate to cover")
+        warnHint.sizeToFit()
+        warnHint.isHidden = false
+        warnHint.center = CGPoint(x: CGFloat(sp.x), y: CGFloat(sp.y) + 44)
     }
 
     // MARK: - Text

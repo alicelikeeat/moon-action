@@ -1,3 +1,17 @@
+## 连招节奏（按原作）· Combo rhythm (as in the source game)
+- 打击卡每张 6 / 7 / 8 段不等；每张卡打完双方被击退分开到中距离
+  Strike cards are 6, 7 or 8 hits; every card ends with the fighters knocked apart to mid range
+- 0.5 秒内按下一张卡：冲刺回去继续连击（连击修正累计）；超过 0.5 秒对手恢复，算新连招
+  Press the next card within 0.5 s to dash back in and continue the combo; later it starts a new combo
+
+## 炸裂冲击 · 升龙冲击 · 进攻提示 · Clash, Rising Rush, attack warning
+- 炸裂冲击：双方拳头相抵、低角度环绕镜头，撞击点能量球脉动并不断扩散冲击环；结算时能量球爆炸，胜者上勾拳击飞败者
+  Clash: fists locked, low orbiting camera, a pulsing energy sphere pumping shock rings; it detonates and the winner uppercuts the loser away
+- 升龙冲击：蓄力光柱 → 飞踢突进 → 猜卡期间持续乱打（残影弧 + 火花）→ 两名队友现身三人齐射光束 → 爆炸；猜中则防守方架住并双掌弹飞对手
+  Rising Rush: power-up pillar → flying-kick dash → nonstop flurry while guessing → both teammates appear and all three fire → explosion; a correct guess catches and palms the attacker away
+- 敌方进攻提示：更大的「!」、屏幕边缘红色闪烁，并提示「左右滑动 瞬移闪避」或「闪避槽不足 · 点头像援护」
+  Incoming attack: bigger "!", pulsing red screen edges and a hint (swipe to vanish / tap a teammate to cover)
+
 ## 必杀技连击修正 · Specials in combo scaling
 - 必杀技、究极技在连招中使用时同样按卡序 + 连击数修正（已加测试验证）；升龙冲击的终结一击现在也算作连招的下一张卡
   Specials and ultimates used mid-combo take both scaling layers (now covered by tests); the Rising Rush finish also counts as the combo's next card

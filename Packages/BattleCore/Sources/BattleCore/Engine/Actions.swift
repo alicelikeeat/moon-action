@@ -430,8 +430,10 @@ extension BattleEngine {
             stun(side: d, until: time + stunType.duration, type: stunType)
             shots.removeAll { $0.owner == d }
             if heavy {
+                // Finisher knockback: a strike / blast rush ends with the fighters clearly apart at mid range
+                // (as in the source game); specials / ultimates blow the opponent to long range.
                 let far = kind == .special || kind == .ultimate
-                moveGap(to: far ? (Tune.zoneGap[.long] ?? 11) : (Tune.zoneGap[.mid] ?? 6.2) - 1.5, over: 0.3)
+                moveGap(to: far ? (Tune.zoneGap[.long] ?? 12) : (Tune.zoneGap[.mid] ?? 6.5), over: 0.35)
             }
         }
         gaugeOnHitTaken(d, &events)
