@@ -1,3 +1,9 @@
+## 支持 FBX 模型导入 · FBX model import
+- 新增 FBX（二进制 / ASCII）导入：骨骼层级、蒙皮权重、材质与贴图（内嵌或放在同目录）都会转换，Mixamo / AccuRIG 骨骼自动套用全部招式
+  FBX (binary / ASCII) import: hierarchy, skin weights, materials and textures (embedded or next to the file); Mixamo / AccuRIG rigs get every move automatically
+- 「角色」页导入模型时可直接选 .fbx；随包模型也可以放 `<角色id>.fbx` / In-app import accepts .fbx; bundled models can be `<fighter id>.fbx`
+- 使用开源 ufbx 库（MIT）在手机上直接解析，无需联网转换 / Parsed on device by the open-source ufbx library (MIT), no conversion service
+
 ## iOS 原生液态玻璃 · Native Liquid Glass HUD
 - 战斗 HUD 全部改用 iOS 26 原生液态玻璃：卡牌（按卡种着色、按下有原生回弹）、血条面板、气力环、暂停菜单、视角面板、养成界面；iOS 26 以下自动用毛玻璃
   The whole battle HUD now uses native iOS 26 Liquid Glass (cards tinted by kind with native press response, panels, Ki ring, pause menu, camera panel, progression); frosted glass below iOS 26

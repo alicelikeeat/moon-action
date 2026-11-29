@@ -9,6 +9,8 @@ packages:
     exactVersion: 0.5.9
   BattleCore:
     path: Packages/BattleCore
+  UFBX:
+    path: Packages/UFBX
 schemes:
   MoonAction:
     build:
@@ -36,6 +38,8 @@ targets:
     dependencies:
       - package: GLTFKit2
       - package: BattleCore
+      - package: UFBX
+        product: CUFBX
     settings:
       base:
         PRODUCT_NAME: MoonAction

@@ -1,0 +1,4 @@
+module CUFBX {
+    header "ufbx.h"
+    export *
+}

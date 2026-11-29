@@ -11,7 +11,7 @@ import GLTFKit2
 ///   2. App bundle  Models/<id>.<ext> (shipped with the build)
 @MainActor
 enum ModelLibrary {
-    static let extensions = ["usdz", "glb", "gltf", "scn", "usda", "usdc"]
+    static let extensions = ["usdz", "glb", "gltf", "fbx", "scn", "usda", "usdc"]
     private static var gltfCache: [URL: GLTFAsset] = [:]
 
     static var userDir: URL {
@@ -60,6 +60,9 @@ enum ModelLibrary {
             guard let asset else { return nil }
             let source = GLTFSCNSceneSource(asset: asset)
             sceneRoot = source.defaultScene?.rootNode ?? source.scenes.first?.rootNode
+        } else if ext == "fbx" {
+            // FBX (binary / ASCII) through ufbx; the converter already returns a fresh container.
+            sceneRoot = FBXLoader.load(url)
         } else {
             sceneRoot = (try? SCNScene(url: url, options: [.checkConsistency: false]))?.rootNode
         }
@@ -102,7 +105,7 @@ enum ModelLibrary {
 
     static var contentTypes: [UTType] {
         var t: [UTType] = [.usdz, .sceneKitScene]
-        for ext in ["glb", "gltf", "usda", "usdc"] {
+        for ext in ["glb", "gltf", "fbx", "usda", "usdc"] {
             if let u = UTType(filenameExtension: ext) { t.append(u) }
         }
         return t
