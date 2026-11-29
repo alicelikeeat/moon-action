@@ -98,3 +98,35 @@ final class ComboHitScalingTests: XCTestCase {
         XCTAssertLessThan(late / first, 0.08)
     }
 }
+
+final class SpecialComboScalingTests: XCTestCase {
+    private let special = ArtsCard(id: "t.sp", en: "SP", zh: "SP", kind: .special, power: 3, hits: 6)
+
+    private func specialDamage(comboCards: Int, comboHits: Int) -> Double {
+        var b = BattleEngine(player: [FighterRoster.sera], enemy: [FighterRoster.lan], seed: 4)
+        b.sides[0].ki = 100
+        if comboCards > 0 {
+            // Mid-combo: the defender is locked and the attacker already landed cards / hits.
+            b.stun(side: 1, until: b.time + 3)
+            b.sides[0].comboCards = comboCards
+            b.sides[0].comboHits = comboHits
+        }
+        b.setHand(side: 0, slot: 0, card: special)
+        var ev: [BattleEvent] = []
+        XCTAssertTrue(b.apply(.play(0), side: 0, events: &ev))
+        var t = 0.0
+        while t < 2.5 { ev += b.advance(1.0 / 60); t += 1.0 / 60 }
+        return ev.compactMap { if case .hit(let h) = $0, h.attacker == 0, h.kind == .special { return h.damage } else { return nil } }
+            .reduce(0, +)
+    }
+
+    func testSpecialsTakeComboCompensation() {
+        let fresh = specialDamage(comboCards: 0, comboHits: 0)
+        let late = specialDamage(comboCards: 6, comboHits: 60)
+        XCTAssertGreaterThan(fresh, 0)
+        // 7th card (50 %) × hits 61–66 (≈ 0.975^51…56 ≈ 0.25) → well under a fifth of a fresh special.
+        XCTAssertLessThan(late / fresh, 0.2, "late-combo special scaled down (got \(late / fresh))")
+        let second = specialDamage(comboCards: 1, comboHits: 6)
+        XCTAssertEqual(second / fresh, 0.95, accuracy: 0.05, "special as the 2nd card ≈ 95 %")
+    }
+}

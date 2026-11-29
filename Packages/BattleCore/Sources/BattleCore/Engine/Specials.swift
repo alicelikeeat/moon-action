@@ -286,7 +286,8 @@ extension BattleEngine {
             events.append(.rushParried(side: d))
         } else {
             events.append(.rushFinish(side: a))
-            landHit(attacker: a, kind: .ultimate, power: Tune.rushPower, heavy: true, index: 0, comboIndex: 1,
+            // The rush finish counts as the next card of the attacker's combo (combo compensation applies).
+            landHit(attacker: a, kind: .ultimate, power: Tune.rushPower, heavy: true, index: 0, comboIndex: sides[a].comboCards + 1,
                     bonus: 0, cardTotal: Tune.rushPower, &events)
         }
     }

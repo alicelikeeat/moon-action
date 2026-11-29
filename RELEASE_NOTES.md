@@ -1,3 +1,7 @@
+## 必杀技连击修正 · Specials in combo scaling
+- 必杀技、究极技在连招中使用时同样按卡序 + 连击数修正（已加测试验证）；升龙冲击的终结一击现在也算作连招的下一张卡
+  Specials and ultimates used mid-combo take both scaling layers (now covered by tests); the Rising Rush finish also counts as the combo's next card
+
 ## 长连击伤害衰减 · Long-combo falloff
 - 第二层修正：连击前 10 击不衰减，之后每多 1 击伤害再 ×0.975（最低 3%），与卡序修正叠加：99 连击时每击只剩约 5% 伤害
   Second layer: after 10 hits each extra hit deals ×0.975 more (floor 3%), on top of the card table — about 5% per hit at 99 hits
