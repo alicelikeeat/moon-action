@@ -189,6 +189,18 @@ enum Moves {
         Key(0.6, P([(.spine, -0.12, 0, 0)]), body: SIMD3(0, -0.12, 0), ease: .linear),
     ], loop: true)
 
+    /// Support / green card power-up: crouch and clench, then flex up and out (arms spread, chest high), settle.
+    static let powerUp = Clip(name: "powerUp", keys: [
+        Key(0.08, P([(.spine, 0.45, 0, 0), (.head, 0.3, 0, 0), (.shoulderL, -0.4, 0, 0.3), (.elbowL, -2.2, 0, 0),
+                     (.shoulderR, -0.4, 0, -0.3), (.elbowR, -2.2, 0, 0), (.kneeL, 1.1, 0, 0), (.kneeR, 1.1, 0, 0),
+                     (.hipL, -0.8, 0, 0.15), (.hipR, -0.8, 0, -0.15)]), body: SIMD3(0, -0.18, 0)),
+        Key(0.16, P([(.spine, -0.3, 0, 0), (.head, -0.35, 0, 0), (.shoulderL, 0.1, 0, 1.25), (.elbowL, -1.4, 0, 0),
+                     (.shoulderR, 0.1, 0, -1.25), (.elbowR, -1.4, 0, 0), (.kneeL, 0.3, 0, 0), (.kneeR, 0.3, 0, 0),
+                     (.hipL, -0.2, 0, 0.25), (.hipR, -0.2, 0, -0.25)]), body: SIMD3(0, 0.1, 0), ease: .snap),
+        Key(0.42, P([(.spine, -0.2, 0, 0), (.head, -0.2, 0, 0), (.shoulderL, 0.05, 0, 1.15), (.shoulderR, 0.05, 0, -1.15)]),
+            body: SIMD3(0, 0.06, 0)),
+    ], impact: 0.16, blendOut: 0.22)
+
     /// Special charge-up (two stages): sink and pull both hands to the hip, then coil tighter with the body rising.
     static let specialCharge = Clip(name: "specialCharge", keys: [
         Key(0.12, P([(.spine, 0.15, 0.9, 0), (.head, 0, -0.75, 0), (.shoulderL, 0.55, 0, 0.15), (.elbowL, -1.7, 0, 0),

@@ -38,6 +38,9 @@ final class CoreBattleScreen: Screen {
     private var finished = false
     private var paralysisUntil: [Double] = [0, 0]
     private var rushUntil: [Double] = [0, 0]
+    /// Render-only momentum: + pushes a fighter back (defender) / − steps it in; decays every frame.
+    private var push: [Float] = [0, 0]
+    private var shotCount = [0, 0]
     private let speedLineView = SpeedLinesView()
     private var gesture = ArenaGesture()
     private var liveTouches: [Int: UITouch] = [:]
@@ -402,8 +405,15 @@ final class CoreBattleScreen: Screen {
                 pending.append(Pending(at: first + duration + 0.2, side: s, start: nil) { orb.removeFromParentNode() })
             default:
                 if act.isProjectile {
-                    for t in act.times {
-                        pending.append(Pending(at: t - 0.11, side: s, start: act.start) { _ = m.shoot(sig.shot) })
+                    let n = act.times.count
+                    for (i, t) in act.times.enumerated() {
+                        // Blast cards: alternate right / left hand volleys, a two-handed heavy shot to finish.
+                        let clip: Clip = act.kind == .blast && n > 1
+                            ? (i == n - 1 ? Moves.shotBig : (i % 2 == 0 ? Moves.shotR : Moves.shotL))
+                            : sig.shot
+                        let gapToPrev = i > 0 ? t - act.times[i - 1] : 1
+                        let speed = max(1, clip.impact / max(0.06, gapToPrev * 0.85))
+                        pending.append(Pending(at: t - clip.impact / speed, side: s, start: act.start) { _ = m.shoot(clip, speed: speed) })
                     }
                 } else {
                     let n = act.times.count
@@ -415,10 +425,30 @@ final class CoreBattleScreen: Screen {
                         // (the previous strike always reaches its contact pose before the next one starts).
                         let gapToPrev = i > 0 ? t - act.times[i - 1] : 1
                         let speed = max(1, clip.impact / max(0.06, gapToPrev * 0.85))
-                        pending.append(Pending(at: t - clip.impact / speed, side: s, start: act.start) {
+                        let strike = act.kind == .strike
+                        pending.append(Pending(at: t - clip.impact / speed, side: s, start: act.start) { [weak self] in
+                            // Mid-rush relocation (DBL-style): vanish to the other side before hit 4.
+                            if strike, i == 3, n >= 6, let self {
+                                m.afterimage(in: self.fx)
+                                self.ghostTrail(m)
+                                self.lateral[s] = (self.lateral[s] >= 0 ? -1 : 1) * 0.9
+                                Sound.play(.dodge, pitch: 1.4)
+                            }
                             m.play(clip, speed: speed)
                             Sound.play(.whoosh, pitch: sig.pitch * (last ? 0.85 : 1.1))
                         })
+                        if strike {
+                            // Impact frame: swing smear + both fighters drift with the blow (momentum).
+                            pending.append(Pending(at: t, side: s, start: act.start) { [weak self] in
+                                guard let self else { return }
+                                let fw = m.root.simdWorldFront
+                                let roll: Float = i % 2 == 0 ? 0.5 : -2.3
+                                VFX.swingArc(at: m.chestWorld + fw * 0.55, forward: fw, color: def.aura,
+                                             size: last ? 2.2 : 1.4, roll: last ? 1.4 : roll, in: self.fx)
+                                self.push[1 - s] += last ? 0.45 : 0.1
+                                self.push[s] += last ? 0.15 : 0.08
+                            })
+                        }
                     }
                 }
             }
@@ -594,10 +624,17 @@ final class CoreBattleScreen: Screen {
             Sound.play(.dodge, pitch: 1.3)
         case .support(let s, let effect):
             let m = model(s)
-            m.apply(FighterModel.chargePose, duration: 0.12)
-            realDelay(0.4) { m.stance() }
+            // Power-up: coil, then flex with a light pillar, ground ring and burst.
+            m.play(Moves.powerUp)
             m.setAura(3)
             realDelay(0.9) { m.setAura(0) }
+            realDelay(0.12) { [weak self] in
+                guard let self else { return }
+                VFX.pillar(at: m.root.simdWorldPosition, color: self.visual(s).aura, in: self.fx)
+                self.groundShock(s, big: true)
+                m.impactStretch()
+                self.cam.shake = max(self.cam.shake, 0.04)
+            }
             callout((s == 0 ? "" : (L10n.isZH ? "对手 · " : "Foe · ")) + supportText(effect), color: Theme.effect, symbol: "arrow.up.circle.fill")
             Sound.play(.charge)
         case .armorBreak(let s):
@@ -944,7 +981,20 @@ final class CoreBattleScreen: Screen {
         fx.addChildNode(n)
         VFX.muzzle(at: start, color: visual(s).aura, size: 0.8 * camScale(start), in: fx)
         let end = t.chestWorld + SIMD3(0, 0.1, 0)
-        n.runAction(.group([.scale(to: 1, duration: 0.12), .move(to: SCNVector3(end.x, end.y, end.z), duration: max(0.05, travel))]))
+        // Homing ki blast: curves out to alternating sides and homes in (bezier), heavy shots fly straight.
+        shotCount[s] += 1
+        let sideSign: Float = shotCount[s] % 2 == 0 ? 1 : -1
+        var fw = end - start
+        fw.y = 0
+        let sideVec = simd_length(fw) > 1e-3 ? simd_normalize(SIMD3(fw.z, 0, -fw.x)) : SIMD3(1, 0, 0)
+        let ctrl = (start + end) / 2 + sideVec * (big ? 0 : sideSign * 1.1) + SIMD3(0, big ? 0.2 : 0.6, 0)
+        let dur = max(0.05, travel)
+        n.runAction(.scale(to: 1, duration: 0.12))
+        n.runAction(.customAction(duration: dur) { node, e in
+            let u = Float(e / dur)
+            let a = start * ((1 - u) * (1 - u)) + ctrl * (2 * (1 - u) * u) + end * (u * u)
+            node.simdPosition = a
+        })
         n.runAction(.sequence([.wait(duration: max(0.05, travel) + 0.02), .removeFromParentNode()]))
         if let sig = currentSig[s] { Sound.play(sig.fire, pitch: sig.pitch) } else { Sound.play(.blast) }
     }
@@ -1018,6 +1068,9 @@ final class CoreBattleScreen: Screen {
     private func worldPos(_ s: Int) -> SIMD3<Float> {
         let half = visualGap / 2
         var z = s == 0 ? -half : half
+        // Momentum: the defender is driven back by each blow, the attacker steps in behind it.
+        let back = s == 0 ? -1 : 1 as Float
+        z += back * push[s] * (engine.sides[s].current.action?.kind == .strike ? -1 : 1)
         // Rush special: the attacker visually closes to striking range.
         if engine.time < rushUntil[s] {
             let reach = max(0, visualGap - 1.4)
@@ -1029,6 +1082,7 @@ final class CoreBattleScreen: Screen {
     private func placeModels(dt: Float) {
         for s in 0..<2 {
             lateral[s] *= max(0, 1 - dt * 3)
+            push[s] *= max(0, 1 - dt * 5)
             let m = model(s)
             let p = worldPos(s)
             let o = worldPos(1 - s)

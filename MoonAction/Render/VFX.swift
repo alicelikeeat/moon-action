@@ -457,6 +457,64 @@ enum VFX {
         dust(at: SIMD3(p.x, 0.1, p.z), scale: 2.2, in: parent)
     }
 
+    /// Crescent smear texture for swing arcs (white, fading toward the tail).
+    static let crescent: UIImage = UIGraphicsImageRenderer(size: CGSize(width: 256, height: 256)).image { ctx in
+        let c = ctx.cgContext
+        c.setLineCap(.round)
+        for i in 0..<24 {
+            let t = CGFloat(i) / 24
+            c.setStrokeColor(UIColor(white: 1, alpha: 0.9 * (1 - t)).cgColor)
+            c.setLineWidth(26 * (1 - t) + 2)
+            let a0 = -CGFloat.pi * 0.15 - t * 0.9, a1 = a0 - 0.08
+            c.addArc(center: CGPoint(x: 128, y: 128), radius: 100, startAngle: a1, endAngle: a0, clockwise: false)
+            c.strokePath()
+        }
+    }
+
+    /// Swing smear: a crescent arc flashed in front of the striker on the impact frame (punch / kick trail).
+    static func swingArc(at p: SIMD3<Float>, forward: SIMD3<Float>, color: UIColor, size: Float, roll: Float, in parent: SCNNode) {
+        let plane = SCNPlane(width: CGFloat(size), height: CGFloat(size))
+        let m = SCNMaterial()
+        m.diffuse.contents = crescent
+        m.multiply.contents = color.lighter(0.5)
+        m.emission.contents = crescent
+        m.emission.intensity = 2
+        m.lightingModel = .constant
+        m.blendMode = .add
+        m.writesToDepthBuffer = false
+        m.isDoubleSided = true
+        plane.materials = [m]
+        let n = SCNNode(geometry: plane)
+        var f = forward
+        f.y = 0
+        f = simd_length(f) > 1e-3 ? simd_normalize(f) : SIMD3(0, 0, 1)
+        // Plane faces sideways (perpendicular to the strike) so the arc sweeps across the strike direction.
+        n.simdOrientation = simd_quatf(from: SIMD3(0, 0, 1), to: simd_normalize(SIMD3(f.z, 0, -f.x))) * simd_quatf(angle: roll, axis: SIMD3(0, 0, 1))
+        n.runAction(.group([.scale(to: 1.25, duration: 0.14), .fadeOut(duration: 0.14)]))
+        spawn(n, at: p, in: parent, life: 0.16)
+    }
+
+    /// Power-up: vertical light pillar + rising sparks around a fighter.
+    static func pillar(at base: SIMD3<Float>, color: UIColor, in parent: SCNNode) {
+        let cyl = SCNNode(geometry: SCNCylinder(radius: 0.55, height: 3.2))
+        let m = beamMaterial(color.lighter(0.3), intensity: 1.6)
+        m.shaderModifiers = [.fragment: """
+        float f = abs(dot(normalize(_surface.normal), normalize(_surface.view)));
+        _output.color.rgb *= pow(1.0 - f, 1.8);
+        """]
+        cyl.geometry?.materials = [m]
+        cyl.simdScale = SIMD3(0.4, 0.05, 0.4)
+        cyl.runAction(.sequence([.group([.customAction(duration: 0.18) { n, e in
+            let x = Float(e / 0.18)
+            n.simdScale = SIMD3(0.4 + 0.7 * x, max(0.05, x), 0.4 + 0.7 * x)
+        }]), .wait(duration: 0.25), .group([.fadeOut(duration: 0.3), .scale(to: 1.4, duration: 0.3)])]))
+        spawn(cyl, at: base + SIMD3(0, 1.6, 0), in: parent, life: 0.8)
+        let up = sparks(color.lighter(0.4), count: 40, speed: 6, size: 0.08, life: 0.5)
+        up.emittingDirection = SCNVector3(0, 1, 0)
+        up.spreadingAngle = 25
+        emitter(up, at: base + SIMD3(0, 0.2, 0), in: parent)
+    }
+
     /// Forward dash: white cone shock wave behind the feet plus a short trail.
     static func dashBurst(at base: SIMD3<Float>, forward: SIMD3<Float>, color: UIColor, in parent: SCNNode) {
         var back = -forward

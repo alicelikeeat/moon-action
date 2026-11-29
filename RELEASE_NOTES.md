@@ -1,3 +1,11 @@
+## 卡牌动作再升级 · Card moves, round 2
+- **打击卡**：每一击都有挥击残影弧，对手被一拳拳打退、己方步步逼近；第 3 击后瞬身换到对手另一侧继续连打；最后一击残影更大并把对手打飞
+  Strike cards: swing smear on every hit, momentum (defender driven back, attacker steps in), a vanish to the other side mid-rush, bigger finisher smear
+- **射击卡**：左右手交替连射，最后双手重炮；气弹向两侧划弧再追踪命中，不再直线飞
+  Blast cards: alternating left/right volleys with a two-handed heavy finale; ki blasts curve out to the sides and home in
+- **特殊卡（绿卡）**：下蹲握拳→展臂爆发的蓄力动作，配光柱、地面冲击环和拉伸
+  Support cards: crouch-and-flex power-up with a light pillar, ground ring and stretch
+
 ## 自定义视角 · Custom camera view
 - 战斗中点「暂停 → 自定义视角」：距离、高度、左右、视野四个滑杆，拖动时实时预览战斗画面 / Pause → Camera view: distance, height, side and FOV sliders with live preview
 - 预设：默认 / 近景 / 远景 / 越肩 / 俯视，一键恢复默认；可关闭命中震屏；设置自动保存 / Presets (Default, Close, Wide, Shoulder, High), reset, screen-shake toggle; saved automatically
