@@ -564,13 +564,16 @@ final class CoreBattleScreen: Screen {
     private func runPending() {
         guard !pending.isEmpty else { return }
         let now = engine.time
+        // Callbacks may schedule more (e.g. a teleport's arrival): take the list, then keep anything they added.
+        let due = pending
+        pending = []
         var keep: [Pending] = []
-        for p in pending {
+        for p in due {
             if p.at > now { keep.append(p); continue }
             if let start = p.start, engine.sides[p.side].current.action?.start != start { continue }   // interrupted
             p.fn()
         }
-        pending = keep
+        pending = keep + pending
     }
 
     /// Per-model battle scale (visual only): the imported chibi model is drawn smaller.
@@ -907,6 +910,7 @@ final class CoreBattleScreen: Screen {
         pending.append(Pending(at: first - 0.25, side: s, start: act.start) { [weak self] in
             guard let self else { return }
             self.slowUntil = max(self.slowUntil, self.realTime + (lastT - first + 0.45) / Self.slowRate)
+            self.rushCamUntil = max(self.rushCamUntil, self.slowUntil + 0.3)
         })
         var blinkCount = 0
         for (i, t) in act.times.enumerated() {
@@ -984,6 +988,7 @@ final class CoreBattleScreen: Screen {
             VFX.pillar(at: base, color: def.aura, in: self.fx)
             VFX.dust(at: base + SIMD3(0, 0.1, 0), scale: 1.4, in: self.fx)
             m.play(Moves.uppercut)
+            self.rushCamUntil = max(self.rushCamUntil, self.realTime + (end - self.engine.time) + 0.2)
             self.liftTarget[s] = ultimate ? 13 : 10
             self.liftRate[s] = 5
             self.liftUntil[s] = end
@@ -1738,7 +1743,8 @@ final class CoreBattleScreen: Screen {
     private func cameraContext() -> BattleCameraController.Context {
         var closeUp: Int?
         var chest = SIMD3<Float>(repeating: 0)
-        if engine.inCinematic {
+        // Specials staged with the wide shot (meteor leap, phantom flurry) skip the close-up.
+        if engine.inCinematic && realTime >= rushCamUntil {
             for s in 0..<2 {
                 if let k = engine.sides[s].current.action?.kind, k == .special || k == .ultimate {
                     closeUp = s
