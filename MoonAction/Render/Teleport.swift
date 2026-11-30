@@ -103,6 +103,7 @@ enum Teleport {
         let chest = base + SIMD3(0, h * 0.55, 0)
 
         slit(at: base, height: h, color: color, opening: true, in: fx)
+        FXLight.flash(in: fx, at: chest, color: FXLight.hot(color), intensity: 900, range: 3.5, duration: 0.18)
 
         // Flash: a bright glow that pops and fades.
         // Kept small and tinted: it accents the arrival without hiding the body.

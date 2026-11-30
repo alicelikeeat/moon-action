@@ -163,9 +163,12 @@ enum VFX {
         p.blendMode = .additive
         p.isLightingEnabled = false
         p.particleColor = .white
-        p.dampingFactor = 2.5
+        p.dampingFactor = 1.6
+        // Real sparks fall and cool: white-hot → colour → dull ember.
+        p.acceleration = SCNVector3(0, -7, 0)
+        p.particleIntensity = 2.2
         p.propertyControllers = [
-            .color: colorRamp([.white, color.lighter(0.3), color], [0, 0.35, 1]),
+            .color: colorRamp([.white, color.lighter(0.3), color, color.darker(0.5)], [0, 0.25, 0.7, 1]),
             .opacity: ramp([1, 1, 0], [0, 0.6, 1]),
         ]
         return p
@@ -225,6 +228,10 @@ enum VFX {
     /// Hit spark in the arcade-fighter style: a tiny white core and short sparks along the hit. Nothing lingers.
     static func impact(at p: SIMD3<Float>, color: UIColor, heavy: Bool, in parent: SCNNode, dir: SIMD3<Float>? = nil, scale k: CGFloat = 1) {
         if let dir { directional(at: p, dir: dir, color: color, heavy: heavy, in: parent, scale: k) }
+        // The hit lights up both fighters for an instant.
+        FXLight.flash(in: parent, at: p, color: FXLight.hot(color), intensity: (heavy ? 1100 : 450) * k, range: (heavy ? 3.6 : 2.4) * k,
+                      duration: heavy ? 0.16 : 0.09)
+        if heavy { smokePuff(at: p, size: 0.5 * k, in: parent) }
         let core = billboard(Toon.glowImage, color: .white, size: (heavy ? 0.55 : 0.35) * k, intensity: 1.2)
         core.runAction(.group([.scale(to: 1.3, duration: 0.07), .fadeOut(duration: 0.07)]))
         spawn(core, at: p, in: parent, life: 0.12)
@@ -256,8 +263,13 @@ enum VFX {
         s.stretchFactor = 0.07
         s.blendMode = .additive
         s.isLightingEnabled = false
-        s.propertyControllers = [.color: colorRamp([.white, color.lighter(0.4), color], [0, 0.35, 1]), .opacity: ramp([1, 0])]
-        emitter(s, at: p, in: parent, life: 0.5)
+        s.particleLifeSpan *= 1.6
+        s.dampingFactor = 2
+        s.acceleration = SCNVector3(0, -9, 0)
+        s.particleIntensity = 2.4
+        s.propertyControllers = [.color: colorRamp([.white, color.lighter(0.4), color, color.darker(0.5)], [0, 0.25, 0.7, 1]),
+                                 .opacity: ramp([1, 1, 0], [0, 0.55, 1])]
+        emitter(s, at: p, in: parent, life: 0.7)
     }
 
     static func muzzleSparks(at p: SIMD3<Float>, dir: SIMD3<Float>, color: UIColor, in parent: SCNNode) {
@@ -340,10 +352,23 @@ enum VFX {
         outer.geometry?.materials = [beamMaterial(color, intensity: 2)]
         outer.simdPosition = SIMD3(0, length / 2, 0)
         let mid = SCNNode(geometry: SCNCylinder(radius: CGFloat(radius * 0.75), height: CGFloat(length)))
-        mid.geometry?.materials = [beamMaterial(color.lighter(0.5), intensity: 2.5)]
+        // Energy flowing along the beam (scrolling turbulent stripes) instead of a flat tube.
+        let flowMat = beamMaterial(color.lighter(0.5), intensity: 3)
+        flowMat.diffuse.contents = FXTex.flow
+        flowMat.multiply.contents = color.lighter(0.5)
+        flowMat.emission.contents = FXTex.flow
+        for prop in [flowMat.diffuse, flowMat.emission] { prop.wrapS = .repeat; prop.wrapT = .repeat }
+        mid.geometry?.materials = [flowMat]
+        let reps = Float(max(1, length / 1.2))
+        mid.runAction(.repeatForever(.customAction(duration: 1) { _, e in
+            let t = SCNMatrix4MakeTranslation(0, -Float(e) * 2.5, 0)
+            let m = SCNMatrix4Mult(SCNMatrix4MakeScale(1, reps, 1), t)
+            flowMat.diffuse.contentsTransform = m
+            flowMat.emission.contentsTransform = m
+        }))
         mid.simdPosition = SIMD3(0, length / 2, 0)
         let core = SCNNode(geometry: SCNCylinder(radius: CGFloat(radius * 0.32), height: CGFloat(length)))
-        core.geometry?.materials = [beamMaterial(.white, intensity: 4)]
+        core.geometry?.materials = [beamMaterial(.white, intensity: 6)]       // white-hot, over-exposed core
         core.simdPosition = SIMD3(0, length / 2, 0)
         for n in [outer, mid, core] { holder.addChildNode(n) }
         outer.runAction(.repeatForever(.sequence([.scale(to: 1.1, duration: 0.04), .scale(to: 0.94, duration: 0.04)])))
@@ -399,71 +424,118 @@ enum VFX {
 
     /// Big explosion: flash, fireball, smoke, ground shockwave, debris. No full-screen whiteout.
     static func explosion(at p: SIMD3<Float>, color: UIColor, in parent: SCNNode) {
-        let flash = billboard(Toon.glowImage, color: .white, size: 1.6, intensity: 1.2)
-        flash.runAction(.group([.scale(to: 1.4, duration: 0.1), .fadeOut(duration: 0.1)]))
-        spawn(flash, at: p, in: parent, life: 0.16)
+        // 1. Light: a hot burst that lights fighters and ground, flickering like fire as it dies.
+        FXLight.flash(in: parent, at: p + SIMD3(0, 0.3, 0), color: FXLight.hot(color), intensity: 3400, range: 9,
+                      duration: 0.65, attack: 0.03, flicker: 0.3)
 
+        // 2. White-hot core: tiny and very short (over-exposed, so the bloom does the glowing).
+        let flash = billboard(Toon.glowImage, color: .white, size: 1.1, intensity: 4)
+        flash.runAction(.group([.scale(to: 1.7, duration: 0.07), .fadeOut(duration: 0.08)]))
+        spawn(flash, at: p, in: parent, life: 0.12)
+
+        // 3. Fireball: turbulent fire flipbook, boiling outward and rising while it cools.
         let fire = SCNParticleSystem()
-        fire.particleImage = smoke
-        fire.birthRate = 600
-        fire.emissionDuration = 0.08
+        FXTex.useFlipbook(fire, FXTex.fire, life: 0.75)
+        fire.birthRate = 900
+        fire.emissionDuration = 0.07
         fire.loops = false
-        fire.particleLifeSpan = 0.8
-        fire.particleLifeSpanVariation = 0.3
-        fire.particleVelocity = 5
-        fire.particleVelocityVariation = 3
+        fire.particleLifeSpan = 0.75
+        fire.particleLifeSpanVariation = 0.25
+        fire.particleVelocity = 4.2
+        fire.particleVelocityVariation = 2.5
         fire.spreadingAngle = 180
-        fire.particleSize = 0.7
+        fire.emitterShape = SCNSphere(radius: 0.35)
+        fire.birthLocation = .volume
+        fire.particleSize = 0.75
         fire.particleSizeVariation = 0.3
         fire.particleAngleVariation = 180
-        fire.particleAngularVelocityVariation = 90
-        fire.dampingFactor = 3
+        fire.particleAngularVelocityVariation = 120
+        fire.dampingFactor = 3.2
+        fire.acceleration = SCNVector3(0, 2.6, 0)                 // hot gas rises
         fire.blendMode = .additive
         fire.isLightingEnabled = false
+        fire.particleIntensity = 2.6
         fire.propertyControllers = [
-            .color: colorRamp([UIColor(hex: 0xFFE7A0), color, color.darker(0.6)], [0, 0.35, 1]),
-            .size: ramp([0.4, 1.3, 1.6], [0, 0.5, 1]),
-            .opacity: ramp([0.75, 0.5, 0], [0, 0.4, 1]),
+            .color: colorRamp([.white, UIColor(hex: 0xFFE3A0), color.lighter(0.15), color.darker(0.45), UIColor(white: 0.05, alpha: 1)],
+                              [0, 0.12, 0.35, 0.7, 1]),
+            .size: ramp([0.5, 1.4, 1.9], [0, 0.4, 1]),
+            .opacity: ramp([1, 0.85, 0], [0, 0.5, 1]),
         ]
-        emitter(fire, at: p, in: parent, life: 1.5)
+        emitter(fire, at: p, in: parent, life: 1.4)
 
+        // 4. Smoke: lit (the burst and the scene light it), dark, rolling upward and lingering.
         let smk = SCNParticleSystem()
-        smk.particleImage = smoke
-        smk.birthRate = 300
-        smk.emissionDuration = 0.12
+        FXTex.useFlipbook(smk, FXTex.smoke, life: 2.4)
+        smk.birthRate = 140
+        smk.emissionDuration = 0.18
         smk.loops = false
-        smk.particleLifeSpan = 1.6
-        smk.particleVelocity = 2.5
-        smk.particleVelocityVariation = 1.5
-        smk.spreadingAngle = 90
+        smk.particleLifeSpan = 2.4
+        smk.particleLifeSpanVariation = 0.6
+        smk.particleVelocity = 1.8
+        smk.particleVelocityVariation = 1.2
+        smk.spreadingAngle = 70
         smk.emittingDirection = SCNVector3(0, 1, 0)
-        smk.particleSize = 1.4
-        smk.particleSizeVariation = 0.6
+        smk.emitterShape = SCNSphere(radius: 0.5)
+        smk.birthLocation = .volume
+        smk.particleSize = 1.3
+        smk.particleSizeVariation = 0.5
         smk.particleAngleVariation = 180
-        smk.dampingFactor = 1.5
+        smk.particleAngularVelocityVariation = 25
+        smk.dampingFactor = 1.2
+        smk.acceleration = SCNVector3(0, 0.7, 0)
         smk.blendMode = .alpha
-        smk.isLightingEnabled = false
-        smk.particleColor = UIColor(white: 0.15, alpha: 1)
-        smk.propertyControllers = [.opacity: ramp([0, 0.55, 0], [0, 0.2, 1]), .size: ramp([0.6, 2.2])]
-        emitter(smk, at: p, in: parent, life: 2.2)
+        smk.isLightingEnabled = true
+        smk.particleColor = UIColor(white: 0.2, alpha: 1)
+        smk.propertyControllers = [.opacity: ramp([0, 0.7, 0.45, 0], [0, 0.12, 0.5, 1]), .size: ramp([0.7, 1.8, 2.8], [0, 0.4, 1])]
+        emitter(smk, at: p + SIMD3(0, 0.2, 0), in: parent, life: 3.2)
 
+        // 5. Shock ring hugging the ground (fast, thin).
         let shock = SCNNode(geometry: SCNPlane(width: 2, height: 2))
         let sm = SCNMaterial()
         sm.diffuse.contents = ring
         sm.multiply.contents = color.lighter(0.3)
         sm.emission.contents = ring
-        sm.emission.intensity = 1.3
+        sm.emission.intensity = 1.6
         sm.lightingModel = .constant
         sm.blendMode = .add
         sm.writesToDepthBuffer = false
         sm.isDoubleSided = true
         shock.geometry?.materials = [sm]
         shock.simdEulerAngles = SIMD3(-.pi / 2, 0, 0)
-        shock.runAction(.group([.scale(to: 5, duration: 0.4), .fadeOut(duration: 0.4)]))
-        spawn(shock, at: SIMD3(p.x, 0.06, p.z), in: parent, life: 0.6)
+        shock.runAction(.group([.scale(to: 6, duration: 0.3), .fadeOut(duration: 0.3)]))
+        spawn(shock, at: SIMD3(p.x, 0.06, p.z), in: parent, life: 0.4)
 
-        emitter(sparks(color, count: 30, speed: 12, size: 0.09, life: 0.3), at: p, in: parent)
+        // 6. Sparks and embers under gravity, rock debris, ground dust and a scorch mark left behind.
+        emitter(sparks(color, count: 40, speed: 13, size: 0.08, life: 0.55), at: p, in: parent, life: 1.2)
+        let embers = sparks(UIColor(hex: 0xFFB35A), count: 22, speed: 5, size: 0.05, life: 1.3)
+        embers.acceleration = SCNVector3(0, -2.5, 0)
+        embers.stretchFactor = 0
+        emitter(embers, at: p, in: parent, life: 2)
+        FXDebris.rocks(at: SIMD3(p.x, 0.1, p.z), count: 10, speed: 5.5, color: UIColor(white: 0.32, alpha: 1), in: parent)
         dust(at: SIMD3(p.x, 0.1, p.z), scale: 2.2, in: parent)
+        FXDebris.scorch(at: p, size: 2.6, in: parent)
+    }
+
+    /// Small lit smoke puff (heavy hits, landings).
+    static func smokePuff(at p: SIMD3<Float>, size: CGFloat, in parent: SCNNode) {
+        let d = SCNParticleSystem()
+        FXTex.useFlipbook(d, FXTex.smoke, life: 0.9)
+        d.birthRate = 160
+        d.emissionDuration = 0.05
+        d.loops = false
+        d.particleLifeSpan = 0.9
+        d.particleVelocity = 1.2
+        d.particleVelocityVariation = 0.8
+        d.spreadingAngle = 180
+        d.particleSize = size
+        d.particleAngleVariation = 180
+        d.dampingFactor = 2.5
+        d.acceleration = SCNVector3(0, 0.5, 0)
+        d.blendMode = .alpha
+        d.isLightingEnabled = true
+        d.particleColor = UIColor(white: 0.55, alpha: 1)
+        d.propertyControllers = [.opacity: ramp([0, 0.45, 0], [0, 0.15, 1]), .size: ramp([0.6, 1.8])]
+        emitter(d, at: p, in: parent, life: 1.3)
     }
 
     /// Crescent smear texture for swing arcs (white, fading toward the tail).
@@ -505,6 +577,7 @@ enum VFX {
 
     /// Power-up: vertical light pillar + rising sparks around a fighter.
     static func pillar(at base: SIMD3<Float>, color: UIColor, in parent: SCNNode) {
+        FXLight.flash(in: parent, at: base + SIMD3(0, 1.4, 0), color: FXLight.hot(color), intensity: 1600, range: 6, duration: 0.5)
         let cyl = SCNNode(geometry: SCNCylinder(radius: 0.55, height: 3.2))
         let m = beamMaterial(color.lighter(0.3), intensity: 1.6)
         m.shaderModifiers = [.fragment: """
@@ -546,7 +619,7 @@ enum VFX {
     /// Ground dust puff (dashes, knockdowns, landings).
     static func dust(at p: SIMD3<Float>, scale: CGFloat = 1, in parent: SCNNode) {
         let d = SCNParticleSystem()
-        d.particleImage = smoke
+        FXTex.useFlipbook(d, FXTex.smoke, life: 0.7)
         d.birthRate = 260 * scale
         d.emissionDuration = 0.06
         d.loops = false
@@ -559,9 +632,9 @@ enum VFX {
         d.particleAngleVariation = 180
         d.dampingFactor = 3
         d.blendMode = .alpha
-        d.isLightingEnabled = false
-        d.particleColor = UIColor(white: 0.85, alpha: 1)
-        d.propertyControllers = [.opacity: ramp([0.5, 0]), .size: ramp([0.6, 1.6])]
+        d.isLightingEnabled = true                                   // lit by the scene and effect lights
+        d.particleColor = UIColor(white: 0.75, alpha: 1)
+        d.propertyControllers = [.opacity: ramp([0, 0.55, 0], [0, 0.15, 1]), .size: ramp([0.6, 1.8])]
         emitter(d, at: p, in: parent)
     }
 

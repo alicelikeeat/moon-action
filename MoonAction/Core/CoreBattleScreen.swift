@@ -108,9 +108,12 @@ final class CoreBattleScreen: Screen {
         pointOfView = arena.camera
         if let cam = arena.camera.camera {
             cam.fieldOfView = CGFloat(BattleCameraController.FOV.neutral)
-            cam.bloomIntensity = 0.25
-            cam.bloomThreshold = 1.2
-            cam.bloomBlurRadius = 5
+            // HDR bloom only on over-exposed light (energy cores, sparks, effect-lit highlights), not on bright
+            // clothing; slight motion blur on fast moves and shakes.
+            cam.bloomIntensity = 0.9
+            cam.bloomThreshold = 1.5
+            cam.bloomBlurRadius = 10
+            cam.motionBlurIntensity = 0.22
         }
         arena.world.addChildNode(fx)
         for s in 0..<2 {
@@ -615,6 +618,31 @@ final class CoreBattleScreen: Screen {
             },
             .repeat(.sequence([.scale(to: 1.08, duration: 0.05), .scale(to: 0.96, duration: 0.05)]), count: max(1, Int(duration / 0.1))),
             .group([.fadeOut(duration: 0.22), .scale(to: 0.1, duration: 0.22)]),
+            .removeFromParentNode(),
+        ]))
+        // Light at both ends for as long as it fires (lights the shooter's face and the target), and the contact
+        // point sprays sparks and smoke the whole time.
+        let color = visual(s).aura
+        FXLight.follow(beam, in: fx, color: FXLight.hot(color), intensity: ultimate ? 1800 : 1300, range: 4.5, duration: duration)
+        let contact = SCNNode()
+        contact.simdPosition = target
+        fx.addChildNode(contact)
+        FXLight.follow(contact, in: fx, color: FXLight.hot(color), intensity: ultimate ? 2600 : 1900, range: 6, duration: duration)
+        contact.runAction(.sequence([
+            .repeat(.sequence([
+                .run { [weak self] node in
+                    guard let self else { return }
+                    let p = self.model(1 - s).chestWorld
+                    node.simdPosition = p
+                    VFX.directional(at: p, dir: SIMD3(-dir.x, 0.35, -dir.z), color: color, heavy: true, in: self.fx, scale: 0.8)
+                },
+                .wait(duration: 0.07),
+            ]), count: max(1, Int(duration / 0.07))),
+            .run { [weak self] node in
+                guard let self else { return }
+                VFX.smokePuff(at: node.simdPosition, size: 0.9, in: self.fx)
+            },
+            .wait(duration: 0.3),
             .removeFromParentNode(),
         ]))
         // Muzzle burst + recoil dust.
@@ -1143,6 +1171,8 @@ final class CoreBattleScreen: Screen {
         sphere.simdPosition = m.root.simdWorldPosition + SIMD3(0, 2.9 * m.def.look.height, 0)
         sphere.simdScale = SIMD3(repeating: 0.2)
         fx.addChildNode(sphere)
+        FXLight.follow(sphere, in: fx, color: FXLight.hot(def.aura), intensity: ultimate ? 2200 : 1600, range: 5.5,
+                       duration: (act.times.last ?? first) - engine.time + 0.1, pulse: 0.25)
         let grow = max(0.2, first - engine.time - travel)
         sphere.runAction(.scale(to: ultimate ? 2.6 : 1.9, duration: grow))
         pending.append(Pending(at: first - travel, side: s, start: act.start) { [weak self] in
@@ -1632,6 +1662,9 @@ final class CoreBattleScreen: Screen {
             node.simdPosition = a
         })
         n.runAction(.sequence([.wait(duration: max(0.05, travel) + 0.02), .removeFromParentNode()]))
+        if big || shotCount[s] % 2 == 0 {
+            FXLight.follow(n, in: fx, color: FXLight.hot(visual(s).aura), intensity: big ? 900 : 450, range: big ? 3.2 : 2.2, duration: dur)
+        }
         if let sig = currentSig[s] { Sound.play(sig.fire, pitch: sig.pitch) } else { Sound.play(.blast) }
     }
 

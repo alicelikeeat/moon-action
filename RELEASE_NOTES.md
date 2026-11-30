@@ -1,3 +1,15 @@
+## 更真实的特效与光效 · More realistic effects and lighting
+- 特效会照亮世界：爆炸、命中、光束、能量弹、瞬移、必杀终结都会用自身颜色短暂照亮角色和地面，火光会闪烁着熄灭；光束持续照亮发射者和目标
+  Effects light the world: explosions, hits, beams, ki blasts, teleports and special finishers briefly light the fighters and the ground in their colour (fire flickers as it dies); beams keep lighting the shooter and the target
+- 真实的火与烟：程序生成的湍流噪声序列帧代替平滑光球——火球翻滚上升、由白热冷却成颜色再到暗红；烟雾受光照、缓慢翻卷上升并滞留
+  Real fire and smoke: procedurally generated turbulent noise flipbooks instead of smooth glow balls — fireballs boil and rise, cooling from white-hot to colour to dark red; lit smoke rolls up and lingers
+- 物理感：火花受重力下落并由白热冷却成余烬，爆炸抛出会弹跳的碎石，地面留下逐渐消退的焦痕
+  Physicality: sparks fall under gravity and cool into embers, explosions throw bouncing rock debris and leave a fading scorch mark
+- 光束内部能量沿光束流动，白热核心；接触点持续喷溅火花并冒烟
+  Beams have energy flowing along them and a white-hot core; the contact point keeps spraying sparks and smoke
+- 镜头：HDR 泛光只作用于真正过曝的光（能量核心、火花、被特效照亮的高光），不再让衣服发光；快速动作带轻微动态模糊
+  Camera: HDR bloom only on truly over-exposed light (energy cores, sparks, effect-lit highlights), not on bright clothing; light motion blur on fast moves
+
 ## 新角色 ×4 与全新必杀演出 · 4 new fighters with brand-new specials
 - 虚空·尼克斯（LL·紫）瞬影刺客：必杀「幻影镇魂曲」——在对手身边瞬移闪现，每一击都从不同方向（侧面、背后）切入，最后从空中踵落；成功瞬移后必定暴击，特殊量表自动闪避
   Void Nyx (LL · PUR), teleporting assassin: "Phantom Requiem" blinks around the opponent and strikes from a new angle every hit (side, behind), finishing with a heel drop from above; a successful vanish guarantees a crit, auto-evade gauge
