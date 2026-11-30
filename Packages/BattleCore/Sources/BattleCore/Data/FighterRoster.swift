@@ -66,9 +66,9 @@ public struct FighterDef: Sendable, Equatable, Identifiable {
     public var maxHP: Double { benchmark.hp }
 }
 
-/// Six original fighters: 2 UL, 2 LL (Legendary Finish), 2 SP — one per element.
+/// Ten original fighters: 3 UL, 4 LL (Legendary Finish), 3 SP across the six elements.
 public enum FighterRoster {
-    public static let all: [FighterDef] = [kross, sephi, kai, nova, lan, sera]
+    public static let all: [FighterDef] = [kross, sephi, kai, nova, lan, sera, nyx, rook, orion, ivy]
 
     public static func byID(_ id: String) -> FighterDef? { everyone.first { $0.id == id } }
 
@@ -161,4 +161,58 @@ public enum FighterRoster {
         ability: ability(15) { $0.transformStats = 0.2; $0.heal = 0.3; $0.ki = 40 },
         cover: .strike, gauge: nil, zAbility: ZAbility(tag: .starWarrior, tiers: [0.14, 0.17, 0.20, 0.22]),
         passives: [.tenacity(heal: 0.25)])
+
+    // MARK: - Wave 2
+
+    /// Teleporting assassin: vanishing is her game (the gauge auto-evades, a successful vanish guarantees a crit).
+    public static let nyx = FighterDef(
+        id: "nyx", nameEN: "Void Nyx", nameZH: "虚空·尼克斯", roleZH: "瞬影刺客", rarity: .ll, element: .pur,
+        tags: [.psychic, .melee],
+        benchmark: StatBlock(hp: 2_430_000, strikeAtk: 270_000, blastAtk: 228_000, defense: 160_000), drawSpeed: 0.85,
+        deck: [strike("nyx.s1", "Shadow Step Barrage", "影步连斩", 1.1, 8), strike("nyx.s2", "Void Fang", "虚空獠牙", 1.25, 6),
+               blast("nyx.b1", "Dark Needles", "暗影针"), special("nyx.sp", "Phantom Requiem", "幻影镇魂曲", 3.2),
+               green("nyx.g", "Vanish Veil", "隐匿帷幕", .vanishRefill(1.0), cost: 15)],
+        ultimate: ult("nyx.ult", "Abyssal Eclipse", "深渊日蚀", 5.5),
+        ability: ability(20) { $0.drawUltimate = true; $0.ki = 40; $0.enemySwitchDelay = 2 },
+        cover: .strike, gauge: .autoEvade, zAbility: ZAbility(tag: .psychic, tiers: [0.18, 0.22, 0.25, 0.28]),
+        passives: [.vanishCrit])
+
+    /// Super-armoured brawler: shrugs off hits, counters, and refuses to go down once.
+    public static let rook = FighterDef(
+        id: "rook", nameEN: "Storm Rook", nameZH: "风暴·洛克", roleZH: "雷霆重拳", rarity: .ul, element: .yel,
+        tags: [.thunder, .ultimateForm, .melee],
+        benchmark: StatBlock(hp: 2_720_000, strikeAtk: 280_000, blastAtk: 220_000, defense: 180_000), drawSpeed: 0.9,
+        deck: [strike("rook.s1", "Storm Knuckle", "风暴铁拳", 1.15, 6, armor: true), strike("rook.s2", "Thunder Hammer", "雷霆重锤", 1.3, 5, armor: true),
+               blast("rook.b1", "Spark Burst", "电光爆", 1.1), special("rook.sp", "Meteor Drop", "陨星坠击", 3.3),
+               green("rook.g", "Iron Wall", "钢铁壁垒", .shield(reduction: 0.4, duration: 6))],
+        ultimate: ult("rook.ult", "Heaven-Falling Thunder", "天坠雷霆", 5.7),
+        ability: ability(25) { $0.drawUltimate = true; $0.heal = 0.25; $0.transformStats = 0.15 },
+        cover: .strike, gauge: .counter, zAbility: ZAbility(tag: .thunder, tiers: [0.20, 0.24, 0.27, 0.30]),
+        passives: [.tenacity(heal: 0.2)])
+
+    /// Long-range lancer: cheap blasts, a hand full of them on demand, and an overload form.
+    public static let orion = FighterDef(
+        id: "orion", nameEN: "Star Lancer Orion", nameZH: "星枪·奥利安", roleZH: "星辰远射", rarity: .ll, element: .blu,
+        tags: [.starWarrior, .ranged],
+        benchmark: StatBlock(hp: 2_460_000, strikeAtk: 236_000, blastAtk: 272_000, defense: 166_000), drawSpeed: 0.85,
+        deck: [strike("orion.s1", "Lance Thrust", "星枪突刺", 1.0, 6), blast("orion.b1", "Star Javelins", "星辰标枪", 1.25),
+               blast("orion.b2", "Comet Lance", "彗星投枪", 1.35, 4), special("orion.sp", "Starfall Lances", "星陨枪雨", 3.1),
+               green("orion.g", "Astral Guard", "星界守护", .kiCoverNull(ki: 25, duration: 8))],
+        ultimate: ult("orion.ult", "Celestial Spear Rain", "天穹神枪雨", 5.4),
+        ability: ability(20) { $0.drawUltimate = true; $0.blastHand = true; $0.fasterDraw = true },
+        cover: .blast, gauge: .release, zAbility: ZAbility(tag: .starWarrior, tiers: [0.18, 0.22, 0.25, 0.28]),
+        passives: [.blastDiscount(5)])
+
+    /// Healer: team heals, a team-wide damage boost, and soft landings for whoever switches in.
+    public static let ivy = FighterDef(
+        id: "ivy", nameEN: "Verdant Ivy", nameZH: "翠林·艾薇", roleZH: "森灵治愈", rarity: .sp, element: .grn,
+        tags: [.support, .ranged],
+        benchmark: StatBlock(hp: 2_500_000, strikeAtk: 226_000, blastAtk: 240_000, defense: 172_000), drawSpeed: 0.85,
+        deck: [strike("ivy.s1", "Vine Lash", "藤鞭", 1.0, 6), blast("ivy.b1", "Petal Storm", "花瓣风暴", 1.2, 7),
+               blast("ivy.b2", "Seed Bullets", "种子弹", 1.1), special("ivy.sp", "Bloom Sphere", "繁花灵球", 2.9),
+               green("ivy.g", "Verdant Blessing", "翠林祝福", .teamHeal(0.18), cost: 25)],
+        ultimate: ult("ivy.ult", "World Tree Genesis", "世界树创生", 4.9),
+        ability: ability(15) { $0.heal = 0.35; $0.teamDamageUp = 0.2; $0.teamDamageDuration = 20 },
+        cover: .none, gauge: nil, zAbility: ZAbility(tag: .support, tiers: [0.14, 0.17, 0.20, 0.22]),
+        passives: [.switchOutKi(25), .coverDamageCut(0.3)])
 }

@@ -33,7 +33,7 @@ final class CustomFighterTests: XCTestCase {
         FighterRoster.registerCustom([spec])
         XCTAssertEqual(FighterRoster.byID("custom.test1")?.nameZH, "自建")
         XCTAssertEqual(FighterRoster.everyone.count, FighterRoster.all.count + 1)
-        XCTAssertEqual(FighterRoster.all.count, 6, "built-in roster unchanged")
+        XCTAssertEqual(FighterRoster.all.count, 10, "built-in roster unchanged")
 
         let mine = [FighterLoadout(def: FighterRoster.byID("custom.test1")!), FighterLoadout(def: FighterRoster.lan)]
         var b = BattleEngine(player: mine, enemy: [FighterLoadout(def: FighterRoster.nova)], seed: 8)

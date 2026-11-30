@@ -18,6 +18,10 @@ enum MoveSets {
         "aria": .dancer,   // 星辉·塞拉 Sera
         "luna": .dancer,   // 疾风·岚 Lan
         "mira": .dancer,   // 极光·瑟菲 Sephi
+        "nyx": .dancer,    // 虚空·尼克斯 Nyx — acrobatic, never still
+        "rook": .brawler,  // 风暴·洛克 Rook — heavy, body-driven blows
+        "orion": .artist,  // 星枪·奥利安 Orion — lance-like thrusts and kicks
+        "ivy": .dancer,    // 翠林·艾薇 Ivy
     ]
 
     static func style(for modelID: String) -> FightStyle? { customStyles[modelID] ?? assignments[modelID] }
@@ -34,6 +38,10 @@ enum MoveSets {
         "nova": "point",       // 雷霆·诺瓦 Nova
         "luna": "twirl",       // 疾风·岚 Lan
         "aria": "hairFlip",    // 星辉·塞拉 Sera
+        "nyx": "turnAway",     // 虚空·尼克斯 Nyx
+        "rook": "crossArms",   // 风暴·洛克 Rook
+        "orion": "salute",     // 星枪·奥利安 Orion
+        "ivy": "kick",         // 翠林·艾薇 Ivy
     ]
 
     /// Victory choices of player-created fighters (set by CustomFighterStore).

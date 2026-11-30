@@ -84,7 +84,7 @@ final class ProgressionTests: XCTestCase {
 
     func testSaveRoundTripAndProgressionActions() throws {
         var s = UserSaveData.newGame()
-        XCTAssertEqual(s.fighters.count, 6)
+        XCTAssertEqual(s.fighters.count, FighterRoster.all.count)
         XCTAssertEqual(s.levelUp("kai", by: 999), 999)
         XCTAssertEqual(s.progress("kai").level, 1000)
         XCTAssertTrue(s.starUp("kai"))

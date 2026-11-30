@@ -105,6 +105,11 @@ enum Demo {
         case "hub": return ProgressionScreen()
         case "ul": return CoreBattleScreen(player: ["kross", "kai", "lan"], enemy: ["nova", "sephi", "sera"], seed: 9)
         case "coreresult": return CoreResultScreen(won: true, legendary: true, damage: 4_812_345)
+        case "wave2": return CoreBattleScreen(player: ["nyx", "orion", "rook"], enemy: ["ivy", "kross", "sephi"], seed: 5)
+        case let m? where m.hasPrefix("sp-"):
+            // "sp-<fighter>" / "sp-<fighter>-ult": that fighter leads and fires its special / ultimate (see CoreBattleScreen).
+            let id = m.split(separator: "-")[1]
+            return CoreBattleScreen(player: [String(id), "sera", "kai"], enemy: ["sephi", "nova", "kross"], difficulty: .novice, seed: 11)
         case "cheats": return HomeScreen()
         case "battle", "ultimate", "special":
             let ids = ["aria", "kai", "luna"]

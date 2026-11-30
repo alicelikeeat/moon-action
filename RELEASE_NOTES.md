@@ -1,3 +1,16 @@
+## 新角色 ×4 与全新必杀演出 · 4 new fighters with brand-new specials
+- 虚空·尼克斯（LL·紫）瞬影刺客：必杀「幻影镇魂曲」——在对手身边瞬移闪现，每一击都从不同方向（侧面、背后）切入，最后从空中踵落；成功瞬移后必定暴击，特殊量表自动闪避
+  Void Nyx (LL · PUR), teleporting assassin: "Phantom Requiem" blinks around the opponent and strikes from a new angle every hit (side, behind), finishing with a heel drop from above; a successful vanish guarantees a crit, auto-evade gauge
+- 风暴·洛克（UL·黄）雷霆重拳：必杀「陨星坠击」——蓄力后一跃冲出画面，如陨石般拳头朝下砸回对手，地面炸出陨坑与冲击环，随后连续重锤；霸体打击、反击量表、首次致命伤保留 1 HP
+  Storm Rook (UL · YEL), thunder brawler: "Meteor Drop" leaps out of the arena and crashes back fist-first like a meteor (crater, shock rings), then hammers the opponent into the ground; super-armour strikes, counter gauge, survives one lethal hit
+- 星枪·奥利安（LL·蓝）星辰远射：必杀「星陨枪雨」——举手召唤光之长枪环绕在对手上空，一挥手长枪依次坠落，最后一支巨枪终结；射击卡减耗、主能力把手牌全部变为射击卡
+  Star Lancer Orion (LL · BLU), ranged: "Starfall Lances" raises a hand to summon a ring of light lances above the opponent; on the command they dive one per hit and a giant lance finishes; cheaper blasts, main ability turns the hand into blasts
+- 翠林·艾薇（SP·绿）森灵治愈：必杀「繁花灵球」——双手高举凝聚越来越大的花之灵球，掷出后吞没对手连续爆发，最后绽放成大爆炸；全队治疗、全队增伤、换下时给队友气
+  Verdant Ivy (SP · GRN), healer: "Bloom Sphere" gathers a swelling sphere of light and petals overhead, hurls it to engulf the opponent and blooms into an explosion; team heal, team damage boost, gives Ki when switching out
+- 每人都有专属究极技演出（同风格加强版）、动作风格与胜利动作；已有存档会自动解锁新角色，关卡敌人也会出现他们
+  Each has an ultimate in the same style (bigger), their own move style and victory pose; existing saves unlock them automatically and they appear as stage enemies
+- 新增 6 个动作：召唤举手、挥手号令、举球、掷球、陨石俯冲、陨坑重拳 / 6 new moves: sky summon, command, sphere lift, sphere throw, meteor dive, crater punch
+
 ## 打击卡：一击一个动作 · Strike cards: one move per hit
 - 新增 5 个打击动作：锤拳、转身肘击、飞膝、转身后踢、低扫踢；每种动作风格都有 8 个以上不同招式，一张 6–8 段的打击卡每一击都是不同动作、绝不重复，最后一击为终结技
   5 new strikes (hammer fist, spinning elbow, jumping knee, spinning back kick, low kick); every style has 8+ distinct blows, so each hit of a 6–8 hit card is a different move, ending in a finisher

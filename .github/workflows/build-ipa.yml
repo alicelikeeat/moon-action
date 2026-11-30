@@ -192,6 +192,13 @@ jobs:
           run hub;      sleep 6;  shot 23-hub
           run ul;       sleep 2.2; shot 24-ul-intro; sleep 3; shot 25-ul-fight
           run coreresult; sleep 5; shot 26-core-result
+          # Wave-2 fighters: a battle, then each one's special (rook is UL: +2.5 s entrance first)
+          run wave2;    sleep 6;  shot 27-wave2-a; sleep 4; shot 28-wave2-b
+          run sp-nyx;   sleep 3.4; shot 29-nyx-a; sleep 0.7; shot 30-nyx-b; sleep 0.8; shot 31-nyx-c
+          run sp-rook;  sleep 5.6; shot 32-rook-a; sleep 0.8; shot 33-rook-b; sleep 0.8; shot 34-rook-c
+          run sp-orion; sleep 3.2; shot 35-orion-a; sleep 0.8; shot 36-orion-b; sleep 0.8; shot 37-orion-c
+          run sp-ivy;   sleep 3.2; shot 38-ivy-a; sleep 0.8; shot 39-ivy-b; sleep 0.8; shot 40-ivy-c
+          run sp-orion-ult; sleep 5; shot 41-orion-ult
           ls -la shots
 
       - name: Crash reports

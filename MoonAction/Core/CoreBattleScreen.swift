@@ -38,6 +38,14 @@ final class CoreBattleScreen: Screen {
     private var finished = false
     private var paralysisUntil: [Double] = [0, 0]
     private var rushUntil: [Double] = [0, 0]
+    /// Render-only height above the arena (Rook's meteor leap, Nyx's dive); eases toward `liftTarget`.
+    private var lift: [Float] = [0, 0]
+    private var liftTarget: [Float] = [0, 0]
+    private var liftRate: [Float] = [6, 6]
+    private var liftUntil: [Double] = [0, 0]
+    /// Nyx's phantom rush: until this time the fighter is placed around the opponent at `blinkAngle`.
+    private var blinkUntil: [Double] = [0, 0]
+    private var blinkAngle: [Float] = [0, 0]
     /// Render-only momentum: + pushes a fighter back (defender) / − steps it in; decays every frame.
     private var push: [Float] = [0, 0]
     private var shotCount = [0, 0]
@@ -89,6 +97,8 @@ final class CoreBattleScreen: Screen {
     private var legendary = false
     /// UL intro: real seconds left of the 2.5 s entrance (engine frozen meanwhile).
     private var introLeft: Double = 0
+    /// Demo "sp-<id>" / "sp-<id>-ult" (CI screenshots): the player's lead fires its special / ultimate once.
+    private var demoSpecialPlayed = false
 
     // MARK: - Build
 
@@ -142,7 +152,7 @@ final class CoreBattleScreen: Screen {
             self.hud.auto.toggle()
             self.gesture.reset()
         }
-        if Demo.mode == "core" { hud.auto = true }
+        if Demo.mode == "core" || Demo.mode == "wave2" { hud.auto = true }
         hud.sync(engine)
         addHUD(CoreTopHUD(m: hud), top: true)
         addHUD(CoreBottomHUD(m: hud), top: false)
@@ -329,6 +339,7 @@ final class CoreBattleScreen: Screen {
             perform(a)
         }
         handle(ev)
+        demoSpecial()
         scheduleNewActions()
         runPending()
         tickRushFlurry()
@@ -418,6 +429,17 @@ final class CoreBattleScreen: Screen {
         UIView.animate(withDuration: 0.3, delay: 1.6, options: [], animations: { box.alpha = 0 }) { _ in box.removeFromSuperview() }
     }
 
+    private func demoSpecial() {
+        guard let mode = Demo.mode, mode.hasPrefix("sp-"), !demoSpecialPlayed, engine.time > 1.2,
+              engine.sides[0].current.action == nil, engine.sides[1].current.action == nil else { return }
+        demoSpecialPlayed = true
+        let def = engine.sides[0].current.def
+        guard let card = mode.hasSuffix("-ult") ? def.ultimate : def.deck.first(where: { $0.kind == .special }) else { return }
+        engine.sides[0].ki = Tune.kiMax
+        engine.setHand(side: 0, slot: 0, card: card)
+        input(.play(0))
+    }
+
     /// Tests / demos: let the AI play the player's side.
     func setAuto(_ on: Bool) { hud.auto = on }
     var isFinished: Bool { finished }
@@ -456,10 +478,15 @@ final class CoreBattleScreen: Screen {
             case .special, .ultimate:
                 let ult = act.kind == .ultimate
                 let first = act.times.first ?? engine.time
-                if Self.rushSpecialists.contains(engine.sides[s].current.def.id) {
-                    scheduleRushSpecial(s, act: act, sig: sig, ultimate: ult)
-                    break
+                switch Self.specialStyle[engine.sides[s].current.def.id] ?? .beam {
+                case .beam: break
+                case .rush: scheduleRushSpecial(s, act: act, sig: sig, ultimate: ult)
+                case .phantom: schedulePhantomSpecial(s, act: act, sig: sig, ultimate: ult)
+                case .meteor: scheduleMeteorSpecial(s, act: act, sig: sig, ultimate: ult)
+                case .starRain: scheduleStarRainSpecial(s, act: act, ultimate: ult)
+                case .bloom: scheduleBloomSpecial(s, act: act, ultimate: ult)
                 }
+                if (Self.specialStyle[engine.sides[s].current.def.id] ?? .beam) != .beam { break }
                 // Beam special: staged charge (sink → coil, aura swell, ground shock rings) → thrust + recoil → beam.
                 m.play(Moves.specialCharge)
                 m.setAura(3)
@@ -550,8 +577,12 @@ final class CoreBattleScreen: Screen {
     /// Per-model battle scale (visual only): the imported chibi model is drawn smaller.
     static let battleScale: [String: Float] = ["luna": 0.72]
 
-    /// Melee fighters' specials are rush attacks instead of beams.
-    static let rushSpecialists: Set<String> = ["kross", "kai", "lan"]
+    /// How each fighter's special / ultimate is staged (anyone not listed fires a beam).
+    enum SpecialStyle { case beam, rush, phantom, meteor, starRain, bloom }
+    static let specialStyle: [String: SpecialStyle] = [
+        "kross": .rush, "kai": .rush, "lan": .rush,
+        "nyx": .phantom, "rook": .meteor, "orion": .starRain, "ivy": .bloom,
+    ]
 
     private func fireBeam(_ s: Int, duration: Double, ultimate: Bool = false) {
         let m = model(s)
@@ -827,6 +858,271 @@ final class CoreBattleScreen: Screen {
             self.hitStop = max(self.hitStop, 0.1)
             Sound.play(.explode)
         })
+    }
+
+    // MARK: - Wave-2 specials
+
+    /// Nyx — phantom rush: she blinks around the opponent between hits (side, other side, behind, …), each strike from
+    /// a new angle with a vanish streak at both ends, and finishes with a heel drop from above.
+    private func schedulePhantomSpecial(_ s: Int, act: BattleCore.Action, sig: CardSig, ultimate: Bool) {
+        let m = model(s)
+        let def = visual(s)
+        m.play(Moves.specialCharge)
+        m.setAura(3)
+        groundShock(s, big: ultimate)
+        let first = act.times.first ?? engine.time
+        let end = (act.times.last ?? first) + 0.3
+        let n = act.times.count
+        let angles: [Float] = [1.6, -1.6, 3.1, 0.8, -2.4, 2.4, -0.8, 0.4]
+        let pool = sig.strikes + Moves.string
+        for (i, t) in act.times.enumerated() {
+            let last = i == n - 1
+            let clip = last ? Moves.heelDrop : pool[i % pool.count]
+            hitClips[s][i] = clip
+            let gap = i > 0 ? t - act.times[i - 1] : 0.2
+            let speed = max(1, clip.impact / max(0.05, gap * 0.8))
+            pending.append(Pending(at: t - clip.impact / speed - 0.02, side: s, start: act.start) { [weak self] in
+                guard let self else { return }
+                let h = 2.1 * m.def.look.height
+                VFX.vanish(at: m.root.simdWorldPosition, height: h, color: def.aura, in: self.fx)
+                self.blinkUntil[s] = max(self.engine.time + 0.2, end)
+                self.blinkAngle[s] = last ? 0.15 : angles[i % angles.count]
+                if last {
+                    // Reappear high above for the falling heel drop.
+                    self.lift[s] = 1.7
+                    self.liftTarget[s] = 0
+                    self.liftRate[s] = 10
+                    self.liftUntil[s] = end
+                }
+                self.placeModels(dt: 0)
+                VFX.vanish(at: m.root.simdWorldPosition, height: h, color: def.aura, in: self.fx)
+                m.play(clip, speed: speed)
+                if i % 2 == 0 { m.afterimage(in: self.fx) }
+                Sound.play(.dodge, pitch: last ? 0.9 : 1.35)
+            })
+            pending.append(Pending(at: t, side: s, start: act.start) { [weak self] in
+                guard let self else { return }
+                let fw = m.root.simdWorldFront
+                VFX.swingArc(at: m.chestWorld + fw * 0.55, forward: fw, color: def.aura, size: last ? 2.2 : 1.3,
+                             roll: i % 2 == 0 ? 0.5 : -2.3, in: self.fx)
+                self.cam.shake = max(self.cam.shake, last ? 0.1 : 0.03)
+            })
+        }
+        pending.append(Pending(at: (act.times.last ?? first) + 0.02, side: s, start: act.start) { [weak self] in
+            guard let self else { return }
+            VFX.explosion(at: self.model(1 - s).chestWorld, color: def.aura, in: self.fx)
+            self.hitStop = max(self.hitStop, 0.1)
+            Sound.play(.explode)
+        })
+        // Blink home when it's over (also after an interruption).
+        pending.append(Pending(at: end, side: s, start: nil) { [weak self] in
+            guard let self else { return }
+            VFX.vanish(at: m.root.simdWorldPosition, height: 2.1 * m.def.look.height, color: def.aura, in: self.fx)
+            self.blinkUntil[s] = 0
+        })
+    }
+
+    /// Rook — meteor drop: charge, leap out of the arena, dive back down fist-first onto the opponent (crater, shock
+    /// rings, debris), then hammer them into the ground; the last blow is a double-handed smash.
+    private func scheduleMeteorSpecial(_ s: Int, act: BattleCore.Action, sig: CardSig, ultimate: Bool) {
+        let m = model(s)
+        let def = visual(s)
+        m.play(Moves.specialCharge)
+        m.setAura(3)
+        groundShock(s, big: true)
+        let first = act.times.first ?? engine.time
+        let end = (act.times.last ?? first) + 0.4
+        let n = act.times.count
+        let leapAt = engine.time + max(0.05, (first - engine.time) * 0.3)
+        pending.append(Pending(at: leapAt, side: s, start: act.start) { [weak self] in
+            guard let self else { return }
+            let base = m.root.simdWorldPosition
+            VFX.pillar(at: base, color: def.aura, in: self.fx)
+            VFX.dust(at: base + SIMD3(0, 0.1, 0), scale: 1.4, in: self.fx)
+            m.play(Moves.uppercut)
+            self.liftTarget[s] = ultimate ? 13 : 10
+            self.liftRate[s] = 5
+            self.liftUntil[s] = end
+            self.cam.shake = max(self.cam.shake, 0.06)
+            Sound.play(.whoosh, pitch: 0.6)
+        })
+        // Dive: close in over the opponent and fall fast, fist glowing.
+        let fist = VFX.chargeIn(color: def.aura, radius: 0.6)
+        pending.append(Pending(at: first - 0.3, side: s, start: act.start) { [weak self] in
+            guard let self else { return }
+            self.rushUntil[s] = end
+            self.liftTarget[s] = 0
+            self.liftRate[s] = 9
+            m.play(Moves.meteorDive)
+            m.fistR.addChildNode(fist)
+            Sound.play(.whoosh, pitch: 0.5)
+        })
+        let pool = sig.strikes
+        for (i, t) in act.times.enumerated() {
+            let last = i == n - 1
+            let clip = i == 0 ? Moves.craterPunch : (last ? Moves.smash : pool[i % pool.count])
+            hitClips[s][i] = clip
+            let gap = i > 0 ? t - act.times[i - 1] : 0.3
+            let speed = max(1, clip.impact / max(0.05, gap * 0.85))
+            if i > 0 {
+                pending.append(Pending(at: t - clip.impact / speed, side: s, start: act.start) {
+                    m.play(clip, speed: speed)
+                    Sound.play(.whoosh, pitch: last ? 0.7 : 1.0)
+                })
+            }
+            pending.append(Pending(at: t, side: s, start: act.start) { [weak self] in
+                guard let self else { return }
+                let ground = self.model(1 - s).root.simdWorldPosition
+                if i == 0 {
+                    // Landing: snap to the ground, crater + double shock ring + debris.
+                    self.lift[s] = 0
+                    m.play(Moves.craterPunch)
+                    fist.removeFromParentNode()
+                    self.groundShock(s, big: true)
+                    self.groundShock(1 - s, big: true)
+                    VFX.explosion(at: ground + SIMD3(0, 0.3, 0), color: def.aura, in: self.fx)
+                    VFX.dust(at: ground + SIMD3(0, 0.1, 0), scale: 1.6, in: self.fx)
+                    self.cam.shake = max(self.cam.shake, ultimate ? 0.16 : 0.13)
+                    self.hitStop = max(self.hitStop, 0.09)
+                    Sound.play(.boom)
+                } else {
+                    VFX.dust(at: ground + SIMD3(0, 0.1, 0), scale: last ? 1.3 : 0.6, in: self.fx)
+                    self.cam.shake = max(self.cam.shake, last ? 0.12 : 0.04)
+                }
+            })
+        }
+        pending.append(Pending(at: (act.times.last ?? first) + 0.02, side: s, start: act.start) { [weak self] in
+            guard let self else { return }
+            VFX.explosion(at: self.model(1 - s).chestWorld, color: def.aura, in: self.fx)
+            self.hitStop = max(self.hitStop, 0.1)
+            Sound.play(.explode)
+        })
+        pending.append(Pending(at: end, side: s, start: nil) { fist.removeFromParentNode() })
+    }
+
+    /// Orion — star rain: an arm raised to the sky calls a ring of light lances above the opponent; on the
+    /// command each lance dives onto them (one per hit), and a giant lance finishes.
+    private func scheduleStarRainSpecial(_ s: Int, act: BattleCore.Action, ultimate: Bool) {
+        let m = model(s)
+        let def = visual(s)
+        m.play(Moves.skySummon)
+        m.setAura(3)
+        groundShock(s, big: ultimate)
+        Sound.play(.charge, pitch: 1.1)
+        let first = act.times.first ?? engine.time
+        let n = max(1, act.times.count)
+        let center = model(1 - s).root.simdWorldPosition
+        var lances: [SCNNode] = []
+        for i in 0..<n {
+            let last = i == n - 1
+            let r: Float = last ? (ultimate ? 0.42 : 0.32) : 0.09
+            let len: Float = last ? 4.2 : 2.2
+            let lance = VFX.beam(color: def.aura, radius: r, length: len)
+            let a = Float(i) / Float(max(1, n - 1)) * 2 * .pi
+            let ring: Float = last ? 0 : 2.2
+            lance.simdPosition = center + SIMD3(cos(a) * ring, 8.5 + len, sin(a) * ring)
+            // Point at the opponent from the start (the beam extends along +Y of its holder).
+            let d = simd_normalize(center + SIMD3(0, 1.3, 0) - lance.simdPosition)
+            lance.simdOrientation = simd_quatf(from: SIMD3(0, 1, 0), to: d)
+            lance.opacity = 0
+            lance.simdScale = SIMD3(repeating: 0.3)
+            fx.addChildNode(lance)
+            lance.runAction(.sequence([.wait(duration: Double(i) * 0.05),
+                                       .group([.fadeIn(duration: 0.25), .scale(to: 1, duration: 0.25)])]))
+            lances.append(lance)
+        }
+        let lanceNodes = lances
+        pending.append(Pending(at: first - 0.3, side: s, start: act.start) {
+            m.play(Moves.skyCommand)
+            Sound.play(.zap, pitch: 0.8)
+        })
+        for (i, t) in act.times.enumerated() where i < lanceNodes.count {
+            let last = i == n - 1
+            let lance = lanceNodes[i]
+            let fall = last ? 0.22 : 0.16
+            pending.append(Pending(at: t - fall, side: s, start: act.start) { [weak self] in
+                guard let self else { return }
+                var target = self.model(1 - s).chestWorld
+                if !last { target += SIMD3(Float.random(in: -0.25...0.25), Float.random(in: -0.3...0.2), Float.random(in: -0.25...0.25)) }
+                let d = simd_normalize(target - lance.simdPosition)
+                let len: Float = last ? 4.2 : 2.2
+                lance.removeAllActions()
+                lance.opacity = 1
+                lance.simdScale = SIMD3(repeating: 1)
+                lance.simdOrientation = simd_quatf(from: SIMD3(0, 1, 0), to: d)
+                let end = target - d * len
+                lance.runAction(.move(to: SCNVector3(end.x, end.y, end.z), duration: fall))
+            })
+            pending.append(Pending(at: t, side: s, start: act.start) { [weak self] in
+                guard let self else { return }
+                let p = self.model(1 - s).chestWorld
+                VFX.impact(at: p, color: def.aura, heavy: last, in: self.fx, dir: SIMD3(0, -1, 0), scale: last ? 1.4 : 0.8)
+                lance.runAction(.sequence([.group([.fadeOut(duration: 0.15), .scale(to: 0.2, duration: 0.15)]), .removeFromParentNode()]))
+                self.cam.shake = max(self.cam.shake, last ? 0.12 : 0.03)
+                if last {
+                    VFX.pillar(at: self.model(1 - s).root.simdWorldPosition, color: def.aura, in: self.fx)
+                    VFX.explosion(at: p, color: def.aura, in: self.fx)
+                    self.hitStop = max(self.hitStop, 0.1)
+                    Sound.play(.explode)
+                } else {
+                    Sound.play(.zap, pitch: 1.2 + 0.05 * Float(i))
+                }
+            })
+        }
+        // Clean up lances that never fell (interrupted).
+        pending.append(Pending(at: (act.times.last ?? first) + 0.5, side: s, start: nil) {
+            for l in lanceNodes { l.removeFromParentNode() }
+        })
+    }
+
+    /// Ivy — bloom sphere: both arms overhead gather a swelling sphere of light and petals, then she hurls it; it
+    /// engulfs the opponent (one burst per hit) and blooms into an explosion.
+    private func scheduleBloomSpecial(_ s: Int, act: BattleCore.Action, ultimate: Bool) {
+        let m = model(s)
+        let def = visual(s)
+        m.play(Moves.sphereLift)
+        m.setAura(3)
+        groundShock(s, big: ultimate)
+        Sound.play(.charge, pitch: 0.9)
+        let first = act.times.first ?? engine.time
+        let travel = 0.32
+        let sphere = SCNNode()
+        sphere.addChildNode(VFX.projectile(color: def.aura, radius: 0.55))
+        sphere.addChildNode(VFX.chargeIn(color: def.aura, radius: 1.1))
+        sphere.simdPosition = m.root.simdWorldPosition + SIMD3(0, 2.9 * m.def.look.height, 0)
+        sphere.simdScale = SIMD3(repeating: 0.2)
+        fx.addChildNode(sphere)
+        let grow = max(0.2, first - engine.time - travel)
+        sphere.runAction(.scale(to: ultimate ? 2.6 : 1.9, duration: grow))
+        pending.append(Pending(at: first - travel, side: s, start: act.start) { [weak self] in
+            guard let self else { return }
+            m.play(Moves.sphereThrow)
+            let target = self.model(1 - s).chestWorld
+            sphere.removeAllActions()
+            sphere.runAction(.move(to: SCNVector3(target.x, target.y, target.z), duration: travel))
+            Sound.play(.whoosh, pitch: 0.6)
+        })
+        let n = act.times.count
+        for (i, t) in act.times.enumerated() {
+            let last = i == n - 1
+            pending.append(Pending(at: t, side: s, start: act.start) { [weak self] in
+                guard let self else { return }
+                let p = self.model(1 - s).chestWorld
+                sphere.simdPosition = p
+                sphere.runAction(.sequence([.scale(by: 1.12, duration: 0.04), .scale(by: 1 / 1.12, duration: 0.06)]))
+                VFX.impact(at: p + SIMD3(Float.random(in: -0.4...0.4), Float.random(in: -0.4...0.4), Float.random(in: -0.4...0.4)),
+                           color: def.aura, heavy: last, in: self.fx, scale: 0.7)
+                self.cam.shake = max(self.cam.shake, last ? 0.12 : 0.02)
+                if last {
+                    VFX.explosion(at: p, color: def.aura, in: self.fx)
+                    VFX.pillar(at: self.model(1 - s).root.simdWorldPosition, color: def.aura, in: self.fx)
+                    sphere.runAction(.sequence([.group([.scale(to: 0.1, duration: 0.2), .fadeOut(duration: 0.2)]), .removeFromParentNode()]))
+                    self.hitStop = max(self.hitStop, 0.1)
+                    Sound.play(.explode)
+                }
+            })
+        }
+        pending.append(Pending(at: (act.times.last ?? first) + 0.5, side: s, start: nil) { sphere.removeFromParentNode() })
     }
 
     // MARK: - Engine events → presentation
@@ -1356,7 +1652,14 @@ final class CoreBattleScreen: Screen {
     /// On-screen distance is compressed (DBL keeps both fighters large); rules use the real gap.
     private var visualGap: Float { 1.6 + max(0, Float(engine.gap) - 1.6) * 0.5 }
 
-    private func worldPos(_ s: Int) -> SIMD3<Float> {
+    private func worldPos(_ s: Int, blink: Bool = true) -> SIMD3<Float> {
+        // Phantom rush: appear around the opponent (side, behind, above) instead of on our own side.
+        if blink, engine.time < blinkUntil[s] {
+            let o = worldPos(1 - s, blink: false)
+            let home: Float = s == 0 ? -1 : 1
+            let a = blinkAngle[s]
+            return o + SIMD3(home * sin(a), 0, home * cos(a)) * 1.25
+        }
         let half = visualGap / 2
         var z = s == 0 ? -half : half
         // Momentum: the defender is driven back by each blow, the attacker steps in behind it.
@@ -1379,7 +1682,9 @@ final class CoreBattleScreen: Screen {
             let o = worldPos(1 - s)
             // Hover idle: ±0.08 m slow sine float (airborne arena).
             let bob = engine.sides[s].current.isKO ? 0 : 0.08 * Float(sin(realTime * 1.8 + Double(s) * 1.3))
-            m.root.simdPosition = p + SIMD3(0, bob, 0)
+            if engine.time > liftUntil[s] { liftTarget[s] = 0 }
+            lift[s] += (liftTarget[s] - lift[s]) * min(1, dt * liftRate[s])
+            m.root.simdPosition = p + SIMD3(0, bob + lift[s], 0)
             m.root.simdEulerAngles = SIMD3(0, atan2(o.x - p.x, o.z - p.z), 0)
         }
     }

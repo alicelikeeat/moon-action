@@ -7,6 +7,7 @@ enum CoreVisuals {
     /// Visual roster entry (keeps the id so imported models and portraits resolve).
     private static let modelID: [String: String] = [
         "kross": "drake", "sephi": "mira", "kai": "kai", "nova": "nova", "lan": "luna", "sera": "aria",
+        "nyx": "nyx", "rook": "rook", "orion": "orion", "ivy": "ivy",
     ]
 
     static func color(_ e: BattleCore.Element) -> UIColor {
