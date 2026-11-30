@@ -23,6 +23,8 @@ final class BattleCameraController {
         var clashCenter: SIMD3<Float>? = nil
         /// Rising Rush in progress (wide side shot of the exchange).
         var rush = false
+        /// Staged specials that move fighters around (meteor leap, phantom flurry): high, far side view of both.
+        var wide = false
     }
 
     private(set) var pos = SIMD3<Float>(0, 3, -9)
@@ -102,6 +104,11 @@ final class BattleCameraController {
             let a = Float(c.now * 0.35)
             let dir = SIMD3<Float>(cos(a) * 0.95 + 0.05, 0, sin(a) * 0.3)
             return (cc + simd_normalize(dir) * 5.2 + SIMD3(0, 0.6, 0), cc + SIMD3(0, -0.1, 0), 44)
+        }
+        // Staged-special wide shot: far enough that both fighters stay whole in portrait while they leap / blink.
+        if c.wide {
+            let mid = (p + e) / 2
+            return (mid + SIMD3(6.5, 3.6, -3.0), mid + SIMD3(0, 0.9, 0), 52)
         }
         // Rising Rush: wide side view of the whole exchange.
         if c.rush {

@@ -716,6 +716,8 @@ final class CoreBattleScreen: Screen {
     private var rushNextHit: Double = 0
     private var rushHitN = 0
     private var rushCamUntil: Double = 0
+    /// Staged-special wide shot (meteor drop, phantom flurry) until this real time.
+    private var wideCamUntil: Double = 0
 
     /// While the defender guesses, the attacker keeps pummelling (visual only): fast strikes, smears, sparks.
     private func startRushFlurry(attacker a: Int, until: Double) {
@@ -910,7 +912,7 @@ final class CoreBattleScreen: Screen {
         pending.append(Pending(at: first - 0.25, side: s, start: act.start) { [weak self] in
             guard let self else { return }
             self.slowUntil = max(self.slowUntil, self.realTime + (lastT - first + 0.45) / Self.slowRate)
-            self.rushCamUntil = max(self.rushCamUntil, self.slowUntil + 0.3)
+            self.wideCamUntil = max(self.wideCamUntil, self.slowUntil + 0.3)
         })
         var blinkCount = 0
         for (i, t) in act.times.enumerated() {
@@ -988,7 +990,7 @@ final class CoreBattleScreen: Screen {
             VFX.pillar(at: base, color: def.aura, in: self.fx)
             VFX.dust(at: base + SIMD3(0, 0.1, 0), scale: 1.4, in: self.fx)
             m.play(Moves.uppercut)
-            self.rushCamUntil = max(self.rushCamUntil, self.realTime + (end - self.engine.time) + 0.2)
+            self.wideCamUntil = max(self.wideCamUntil, self.realTime + (end - self.engine.time) + 0.2)
             self.liftTarget[s] = ultimate ? 13 : 10
             self.liftRate[s] = 5
             self.liftUntil[s] = end
@@ -1744,7 +1746,7 @@ final class CoreBattleScreen: Screen {
         var closeUp: Int?
         var chest = SIMD3<Float>(repeating: 0)
         // Specials staged with the wide shot (meteor leap, phantom flurry) skip the close-up.
-        if engine.inCinematic && realTime >= rushCamUntil {
+        if engine.inCinematic && realTime >= wideCamUntil {
             for s in 0..<2 {
                 if let k = engine.sides[s].current.action?.kind, k == .special || k == .ultimate {
                     closeUp = s
@@ -1759,6 +1761,7 @@ final class CoreBattleScreen: Screen {
                                                  playerScale: model(0).def.look.height)
         if engine.clash != nil { ctx.clashCenter = (model(0).chestWorld + model(1).chestWorld) / 2 }
         ctx.rush = engine.rush?.landed == true || realTime < rushCamUntil
+        ctx.wide = realTime < wideCamUntil
         return ctx
     }
 
