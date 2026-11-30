@@ -179,6 +179,10 @@ final class ViewerScreen: Screen {
             if move.hasPrefix("clip:"), let c = ViewerMoves.clips[String(move.dropFirst(5))] {
                 m.play(c)
                 if c.hold { timeline.after(1.4) { [weak m] in m?.stance() } }
+            } else if move.hasPrefix("custom:"), let c = CustomMoves.clip(String(move.dropFirst(7))) {
+                // Moves made in Moon Studio (.moonmove)
+                m.play(c)
+                if c.hold || c.loop { timeline.after(max(1.4, c.duration + 0.6)) { [weak m] in m?.stance() } }
             } else if move.hasPrefix("shot:"), let c = ViewerMoves.clips[String(move.dropFirst(5))] {
                 m.play(c)
                 timeline.after(c.impact) { [weak self] in self?.shoot(color) }

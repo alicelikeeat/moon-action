@@ -73,6 +73,23 @@ targets:
           - UIInterfaceOrientationPortrait
         UISupportedInterfaceOrientations~ipad:
           - UIInterfaceOrientationPortrait
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: com.moonaction.move
+            UTTypeDescription: Moon Action Move
+            UTTypeConformsTo: [public.json, public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [moonmove]
+          - UTTypeIdentifier: com.moonaction.moves
+            UTTypeDescription: Moon Action Move Pack
+            UTTypeConformsTo: [public.json, public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [moonmoves]
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Moon Action Move
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Owner
+            LSItemContentTypes: [com.moonaction.move, com.moonaction.moves]
+        LSSupportsOpeningDocumentsInPlace: false
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
           UISceneConfigurations:

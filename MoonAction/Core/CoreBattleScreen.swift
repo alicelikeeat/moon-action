@@ -1256,8 +1256,11 @@ final class CoreBattleScreen: Screen {
             color = Theme.accent
         }
         popup(text, at: p + SIMD3(Float.random(in: -0.3...0.3), 0.5, 0), color: color, size: size)
-        hitStop = max(hitStop, min(0.14, (h.heavy ? 0.1 : (h.kind == .basic ? 0.04 : 0.06)) + (h.crit ? 0.03 : 0)))
-        cam.shake = max(cam.shake, h.heavy ? 0.09 : 0.025)
+        // Custom moves (.moonmove) may set their own hit-stop / shake.
+        let moveClip: Clip? = (h.kind == .strike || h.kind == .basic) ? hitClips[a][h.hitIndex] : nil
+        let defaultStop = min(0.14, (h.heavy ? 0.1 : (h.kind == .basic ? 0.04 : 0.06)) + (h.crit ? 0.03 : 0))
+        hitStop = max(hitStop, moveClip?.hitStop.map { $0 + (h.crit ? 0.03 : 0) } ?? defaultStop)
+        cam.shake = max(cam.shake, moveClip?.shake ?? (h.heavy ? 0.09 : 0.025))
         if h.heavy { cam.kick += SIMD3(dir.x, -0.1, dir.z) * 0.15 }
         Haptics.impact(heavy: h.heavy, crit: h.crit)
     }

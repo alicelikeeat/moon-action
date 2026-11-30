@@ -1,3 +1,15 @@
+## 自定义打击动作（Moon Studio）· Custom strike moves from Moon Studio
+- 支持导入 Moon Studio 设计的招式：单个 `.moonmove` 或招式包 `.moonmoves`；在「文件」App 里用 Moon Action 打开，或在「模型鉴赏 › 自定义」里点「导入招式」
+  Import moves designed in Moon Studio (`.moonmove` / `.moonmoves`): open them with Moon Action from Files, or use Viewer › Custom › Import
+- 招式用同一套 10 关节动作系统播放，所有角色（含导入的 Mixamo / AccuRIG 模型）都能用；自动加上与内置招式相同的蓄力、过冲和收势
+  Moves play through the same 10-joint animator as built-in moves, on every fighter (including imported rigs), with the same wind-up, overshoot and settle
+- 招式包可以指定哪些角色使用：分配的打击招式排在打击卡最前面，角色原有招式补齐，终结技从分配的终结招式里选；也可以在「自定义」里打开「用于战斗」让所有角色使用
+  Packs assign moves to fighters: assigned strikes lead each strike card, the fighter's own moves fill the rest, finishers come from the assigned ones; or switch on "Use in battle" in Viewer › Custom
+- 招式文件可以设定受击反应（头 / 腹 / 旋转 / 绊倒 / 砸地 / 击飞）、顿帧和震屏强度
+  Move files set their hit reaction (head / gut / spin / trip / slam / launch), hit-stop and shake
+- 无效文件会说明原因并被拒绝，不影响已有招式；格式说明见 docs/moonmove-format.md
+  Invalid files are rejected with a reason; format spec in docs/moonmove-format.md
+
 ## 打击卡：一击一个动作 · Strike cards: one move per hit
 - 新增 5 个打击动作：锤拳、转身肘击、飞膝、转身后踢、低扫踢；每种动作风格都有 8 个以上不同招式，一张 6–8 段的打击卡每一击都是不同动作、绝不重复，最后一击为终结技
   5 new strikes (hammer fist, spinning elbow, jumping knee, spinning back kick, low kick); every style has 8+ distinct blows, so each hit of a 6–8 hit card is a different move, ending in a finisher
