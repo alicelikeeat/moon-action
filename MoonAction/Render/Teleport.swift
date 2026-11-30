@@ -105,12 +105,14 @@ enum Teleport {
         slit(at: base, height: h, color: color, opening: true, in: fx)
 
         // Flash: a bright glow that pops and fades.
-        let flash = VFX.billboard(Toon.glowImage, color: color.lighter(0.55), size: 2.4, intensity: 3)
+        // Kept small and tinted: it accents the arrival without hiding the body.
+        let flash = VFX.billboard(Toon.glowImage, color: color.lighter(0.3), size: 1.3, intensity: 1.4)
         flash.simdPosition = chest
-        flash.simdScale = SIMD3(repeating: 0.35)
+        flash.simdScale = SIMD3(repeating: 0.3)
+        flash.opacity = 0.8
         fx.addChildNode(flash)
         flash.runAction(.sequence([
-            .group([.scale(to: 1.3, duration: 0.14), .fadeOut(duration: 0.14)]),
+            .group([.scale(to: 1.0, duration: 0.1), .fadeOut(duration: 0.1)]),
             .removeFromParentNode(),
         ]))
 

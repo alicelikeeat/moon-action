@@ -333,7 +333,8 @@ final class CoreBattleScreen: Screen {
         let scale = realTime < slowUntil ? Self.slowRate : 1.0
         setRates(scale)
         var ev = engine.advance(dt * scale)
-        ai.update(&engine, &ev)
+        // Special demos (CI screenshots): the opponent stands still so the special plays out unbroken.
+        if !(Demo.mode?.hasPrefix("sp-") ?? false) { ai.update(&engine, &ev) }
         if hud.auto { autoAI.update(&engine, &ev) }
         if !hud.auto, let a = gesture.tick(time: realTime, location: { [weak self] id in self?.liveTouches[id]?.location(in: self?.ui) }) {
             perform(a)
@@ -1741,7 +1742,9 @@ final class CoreBattleScreen: Screen {
             for s in 0..<2 {
                 if let k = engine.sides[s].current.action?.kind, k == .special || k == .ultimate {
                     closeUp = s
-                    chest = model(s).chestWorld
+                    // Ignore the render-only lift (meteor leap): the camera keeps the ground framing and the
+                    // fighter leaves the top of the screen, then dives back into it.
+                    chest = model(s).chestWorld - SIMD3(0, lift[s], 0)
                 }
             }
         }

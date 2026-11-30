@@ -194,10 +194,10 @@ jobs:
           run coreresult; sleep 5; shot 26-core-result
           # Wave-2 fighters: a battle, then each one's special (rook is UL: +2.5 s entrance first)
           run wave2;    sleep 6;  shot 27-wave2-a; sleep 4; shot 28-wave2-b
-          run sp-nyx;   sleep 3.0; shot 29-nyx-a; sleep 0.45; shot 30-nyx-b; sleep 0.45; shot 31-nyx-c; sleep 0.45; shot 31b-nyx-d; sleep 0.5; shot 31c-nyx-e
-          run sp-rook;  sleep 5.6; shot 32-rook-a; sleep 0.8; shot 33-rook-b; sleep 0.8; shot 34-rook-c
-          run sp-orion; sleep 3.2; shot 35-orion-a; sleep 0.8; shot 36-orion-b; sleep 0.8; shot 37-orion-c
-          run sp-ivy;   sleep 3.2; shot 38-ivy-a; sleep 0.8; shot 39-ivy-b; sleep 0.8; shot 40-ivy-c
+          run sp-nyx;   sleep 2.8; for k in a b c d e f g; do shot 29-nyx-$k; sleep 0.25; done
+          run sp-rook;  sleep 5.2; for k in a b c d e f; do shot 32-rook-$k; sleep 0.25; done
+          run sp-orion; sleep 2.8; for k in a b c d e f; do shot 35-orion-$k; sleep 0.25; done
+          run sp-ivy;   sleep 2.8; for k in a b c d e f; do shot 38-ivy-$k; sleep 0.25; done
           run sp-orion-ult; sleep 5; shot 41-orion-ult
           ls -la shots
 
