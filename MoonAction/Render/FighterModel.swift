@@ -800,3 +800,79 @@ final class FighterModel {
     var isImported: Bool { importedHolder != nil }
     var chestWorld: SIMD3<Float> { root.simdWorldPosition + SIMD3(0, 1.35 * def.look.height, 0) }
 }
+
+// MARK: - Teleport (瞬移)
+
+extension FighterModel {
+    /// Departure: the body pinches into a thin vertical line, flashes white and is gone (`duration` ≈ 0.07 s).
+    func teleportOut(duration d: Double) {
+        body.removeAction(forKey: "stretch")
+        body.removeAction(forKey: "teleport")
+        root.removeAction(forKey: "teleportFade")
+        for m in materials { m.emission.contents = UIColor(white: 0.9, alpha: 1) }
+        body.runAction(.customAction(duration: d) { n, e in
+            let x = Float(min(1, e / d))
+            let k = x * x                                   // accelerate into the pinch
+            n.simdScale = SIMD3(1 - 0.85 * k, 1 + 0.45 * k, 1 - 0.85 * k)
+        }, forKey: "teleport")
+        root.runAction(.sequence([.wait(duration: d * 0.55), .fadeOut(duration: d * 0.45)]), forKey: "teleportFade")
+    }
+
+    /// Arrival: springs out of a slit of light — thin line → overshoot → settle, white flash fading to normal.
+    func teleportIn(duration d: Double) {
+        body.removeAction(forKey: "teleport")
+        root.removeAction(forKey: "teleportFade")
+        root.opacity = 0
+        root.runAction(.fadeIn(duration: d * 0.3), forKey: "teleportFade")
+        for m in materials { m.emission.contents = UIColor(white: 0.85, alpha: 1) }
+        body.simdScale = SIMD3(0.15, 1.45, 0.15)
+        body.runAction(.sequence([
+            .customAction(duration: d) { n, e in
+                let x = Float(min(1, e / d))
+                // 0 → 0.55: open from the line to a 12 % overshoot; 0.55 → 1: settle (damped).
+                let w: Float, h: Float
+                if x < 0.55 {
+                    let u = x / 0.55
+                    let eased = 1 - (1 - u) * (1 - u)
+                    w = 0.15 + (1.12 - 0.15) * eased
+                    h = 1.45 + (0.92 - 1.45) * eased
+                } else {
+                    let u = (x - 0.55) / 0.45
+                    let eased = u * u * (3 - 2 * u)
+                    w = 1.12 + (1 - 1.12) * eased
+                    h = 0.92 + (1 - 0.92) * eased
+                }
+                n.simdScale = SIMD3(w, h, w)
+            },
+            .run { $0.simdScale = SIMD3(repeating: 1) },
+        ]), forKey: "teleport")
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(d * 0.8 * 1_000_000_000))
+            self?.materials.forEach { $0.emission.contents = UIColor.black }
+        }
+    }
+
+    /// Glowing additive copy of the current pose (departure silhouette).
+    func silhouette(color: UIColor) -> SCNNode {
+        let g = root.clone()
+        g.removeAllActions()
+        g.opacity = 1
+        g.enumerateHierarchy { n, _ in
+            n.removeAllParticleSystems()
+            n.removeAllActions()
+            guard let geo = n.geometry?.copy() as? SCNGeometry else { return }
+            let m = SCNMaterial()
+            m.diffuse.contents = UIColor.black
+            m.emission.contents = color.lighter(0.25)
+            m.emission.intensity = 1.6
+            m.lightingModel = .constant
+            m.blendMode = .add
+            m.writesToDepthBuffer = false
+            m.isDoubleSided = true
+            geo.materials = [m]
+            n.geometry = geo
+        }
+        g.simdTransform = root.simdWorldTransform
+        return g
+    }
+}

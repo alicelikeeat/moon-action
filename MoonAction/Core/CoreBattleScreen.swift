@@ -330,7 +330,7 @@ final class CoreBattleScreen: Screen {
             updateCamera(dt: Float(dt))
             return
         }
-        let scale = realTime < slowUntil ? 0.35 : 1.0
+        let scale = realTime < slowUntil ? Self.slowRate : 1.0
         setRates(scale)
         var ev = engine.advance(dt * scale)
         ai.update(&engine, &ev)
@@ -532,10 +532,8 @@ final class CoreBattleScreen: Screen {
                         pending.append(Pending(at: t - clip.impact / speed, side: s, start: act.start) { [weak self] in
                             // Mid-rush relocation (DBL-style): vanish to the other side before hit 4.
                             if strike, i == 3, n >= 6, let self {
-                                m.afterimage(in: self.fx)
-                                self.ghostTrail(m)
-                                self.lateral[s] = (self.lateral[s] >= 0 ? -1 : 1) * 0.9
-                                Sound.play(.dodge, pitch: 1.4)
+                                let side: Float = self.lateral[s] >= 0 ? -1 : 1
+                                self.teleport(s, k: 0.5) { [weak self] in self?.lateral[s] = side * 0.9 }
                             }
                             m.play(clip, speed: speed)
                             Sound.play(.whoosh, pitch: sig.pitch * (last ? 0.85 : 1.1))
@@ -576,6 +574,9 @@ final class CoreBattleScreen: Screen {
 
     /// Per-model battle scale (visual only): the imported chibi model is drawn smaller.
     static let battleScale: [String: Float] = ["luna": 0.72]
+
+    /// Game speed during slow motion (legendary finish, Nyx's phantom flurry).
+    static let slowRate = 0.35
 
     /// How each fighter's special / ultimate is staged (anyone not listed fires a beam).
     enum SpecialStyle { case beam, rush, phantom, meteor, starRain, bloom }
@@ -860,6 +861,31 @@ final class CoreBattleScreen: Screen {
         })
     }
 
+    // MARK: - Teleport (瞬移)
+
+    /// Teleport fighter `s`: departs now, `move` repositions it while it's gone, then it springs in (see `Teleport`).
+    /// `k` < 1 compresses the beats for fast rushes. The arrival always runs (even if the action is interrupted), so a
+    /// fighter can never be left invisible.
+    private func teleport(_ s: Int, k: Double = 1, move: @escaping () -> Void) {
+        let m = model(s)
+        let color = visual(s).aura
+        let from = m.chestWorld
+        // Body animations are SceneKit actions (real time): stretch them while the game runs in slow motion.
+        let real = realTime < slowUntil ? 1 / Self.slowRate : 1
+        Teleport.departFX(m, color: color, in: fx)
+        m.teleportOut(duration: Teleport.outTime * k * real)
+        pending.append(Pending(at: engine.time + Teleport.leadTime * k, side: s, start: nil) { [weak self] in
+            guard let self else { return }
+            move()
+            self.placeModels(dt: 0)
+            Teleport.trail(from: from, to: m.chestWorld, color: color, in: self.fx)
+            Teleport.arriveFX(m, color: color, in: self.fx)
+            m.teleportIn(duration: Teleport.inTime * k * (self.realTime < self.slowUntil ? 1 / Self.slowRate : 1))
+            self.cam.shake = max(self.cam.shake, 0.035)
+            if s == 0, Haptics.enabled { Haptics.light.impactOccurred() }
+        })
+    }
+
     // MARK: - Wave-2 specials
 
     /// Nyx — phantom rush: she blinks around the opponent between hits (side, other side, behind, …), each strike from
@@ -875,30 +901,47 @@ final class CoreBattleScreen: Screen {
         let n = act.times.count
         let angles: [Float] = [1.6, -1.6, 3.1, 0.8, -2.4, 2.4, -0.8, 0.4]
         let pool = sig.strikes + Moves.string
+        // Special hits come every 0.07 s: the flurry plays in slow motion so every teleport reads.
+        let lastT = act.times.last ?? first
+        pending.append(Pending(at: first - 0.25, side: s, start: act.start) { [weak self] in
+            guard let self else { return }
+            self.slowUntil = max(self.slowUntil, self.realTime + (lastT - first + 0.45) / Self.slowRate)
+        })
+        var blinkCount = 0
         for (i, t) in act.times.enumerated() {
             let last = i == n - 1
             let clip = last ? Moves.heelDrop : pool[i % pool.count]
             hitClips[s][i] = clip
-            let gap = i > 0 ? t - act.times[i - 1] : 0.2
-            let speed = max(1, clip.impact / max(0.05, gap * 0.8))
-            pending.append(Pending(at: t - clip.impact / speed - 0.02, side: s, start: act.start) { [weak self] in
-                guard let self else { return }
-                let h = 2.1 * m.def.look.height
-                VFX.vanish(at: m.root.simdWorldPosition, height: h, color: def.aura, in: self.fx)
-                self.blinkUntil[s] = max(self.engine.time + 0.2, end)
-                self.blinkAngle[s] = last ? 0.15 : angles[i % angles.count]
-                if last {
-                    // Reappear high above for the falling heel drop.
-                    self.lift[s] = 1.7
-                    self.liftTarget[s] = 0
-                    self.liftRate[s] = 10
-                    self.liftUntil[s] = end
-                }
-                self.placeModels(dt: 0)
-                VFX.vanish(at: m.root.simdWorldPosition, height: h, color: def.aura, in: self.fx)
+            let gap = i > 0 ? t - act.times[i - 1] : 0.25
+            // Teleports: into the first blow (from home, during the startup), every third blow, and the finisher
+            // (from above). Mid-flurry ones leave right as the previous blow lands — hit, vanish, reappear, hit.
+            let blink = i == 0 || last || i % 3 == 0
+            var windUp = min(clip.impact, gap * 0.8)
+            if blink {
+                let k: Double = i == 0 ? 1 : 0.45
+                let departAt = i == 0 ? t - 0.06 - Teleport.leadTime - 0.02 : act.times[i - 1] + 0.005
+                if i > 0 { windUp = max(0.012, t - (departAt + Teleport.leadTime * k)) } else { windUp = 0.06 }
+                let angle = last ? Float(0.15) : angles[blinkCount % angles.count]
+                blinkCount += 1
+                pending.append(Pending(at: departAt, side: s, start: act.start) { [weak self] in
+                    guard let self else { return }
+                    self.teleport(s, k: k) {
+                        self.blinkUntil[s] = max(self.engine.time + 0.2, end)
+                        self.blinkAngle[s] = angle
+                        if last {
+                            // Reappear high above for the falling heel drop.
+                            self.lift[s] = 1.7
+                            self.liftTarget[s] = 0
+                            self.liftRate[s] = 14
+                            self.liftUntil[s] = end
+                        }
+                    }
+                })
+            }
+            let speed = max(1, clip.impact / max(0.012, windUp))
+            pending.append(Pending(at: t - clip.impact / speed, side: s, start: act.start) {
                 m.play(clip, speed: speed)
-                if i % 2 == 0 { m.afterimage(in: self.fx) }
-                Sound.play(.dodge, pitch: last ? 0.9 : 1.35)
+                Sound.play(.whoosh, pitch: last ? 0.85 : 1.3)
             })
             pending.append(Pending(at: t, side: s, start: act.start) { [weak self] in
                 guard let self else { return }
@@ -914,11 +957,11 @@ final class CoreBattleScreen: Screen {
             self.hitStop = max(self.hitStop, 0.1)
             Sound.play(.explode)
         })
-        // Blink home when it's over (also after an interruption).
+        // Teleport home when it's over (also after an interruption).
         pending.append(Pending(at: end, side: s, start: nil) { [weak self] in
-            guard let self else { return }
-            VFX.vanish(at: m.root.simdWorldPosition, height: 2.1 * m.def.look.height, color: def.aura, in: self.fx)
-            self.blinkUntil[s] = 0
+            guard let self, self.blinkUntil[s] > 0 else { return }
+            self.blinkUntil[s] = self.engine.time + Teleport.leadTime + 0.05
+            self.teleport(s, k: 0.9) { self.blinkUntil[s] = 0 }
         })
     }
 
@@ -1156,8 +1199,6 @@ final class CoreBattleScreen: Screen {
             }
         case .vanished(let s):
             let m = model(s)
-            m.afterimage(in: fx)
-            ghostTrail(m)
             if s == 0 { cam.vanishCut(cameraContext(), vanisher: m.root.simdWorldPosition) }
             // Cyan vanish vortex around the fighter.
             let ring = SCNNode(geometry: SCNTorus(ringRadius: 0.7, pipeRadius: 0.035))
@@ -1167,9 +1208,9 @@ final class CoreBattleScreen: Screen {
             fx.addChildNode(ring)
             ring.runAction(.sequence([.group([.scale(to: 2.0, duration: 0.28), .rotateBy(x: 0, y: 3, z: 0, duration: 0.28),
                                               .fadeOut(duration: 0.28)]), .removeFromParentNode()]))
-            lateral[s] = (lateral[s] >= 0 ? -1 : 1) * 1.5
-            m.setVisible(false)
-            realDelay(0.16) { m.setVisible(true) }
+            // Teleport out of the line of attack to the side.
+            let side: Float = lateral[s] >= 0 ? -1 : 1
+            teleport(s, k: 0.85) { [weak self] in self?.lateral[s] = side * 1.5 }
             popup(L10n.isZH ? "瞬身！" : "VANISH!", over: s, color: Theme.energy, size: 20)
             Sound.play(.dodge)
             if s == 0 { Haptics.heavy.impactOccurred(intensity: 0.6) }

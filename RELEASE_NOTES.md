@@ -7,6 +7,8 @@
   Star Lancer Orion (LL · BLU), ranged: "Starfall Lances" raises a hand to summon a ring of light lances above the opponent; on the command they dive one per hit and a giant lance finishes; cheaper blasts, main ability turns the hand into blasts
 - 翠林·艾薇（SP·绿）森灵治愈：必杀「繁花灵球」——双手高举凝聚越来越大的花之灵球，掷出后吞没对手连续爆发，最后绽放成大爆炸；全队治疗、全队增伤、换下时给队友气
   Verdant Ivy (SP · GRN), healer: "Bloom Sphere" gathers a swelling sphere of light and petals overhead, hurls it to engulf the opponent and blooms into an explosion; team heal, team damage boost, gives Ki when switching out
+- 瞬移动画重做（尼克斯必杀、瞬身闪避、连打中段换位共用）：身体先收缩成一道竖线并闪白消失，原地留下发光残影向上拉伸消散，伴随内收光环与吸入火花；移动途中一道能量轨迹划过；在目标处光缝张开，身体从光缝中弹出（细线 → 过冲 → 回弹），同时闪光、地面冲击环、放射火花与轻微震屏。尼克斯的必杀连打改为慢动作，每一次瞬移都看得清
+  Teleport animation rebuilt (shared by Nyx's special, the vanish dodge and mid-combo relocations): the body pinches into a vertical line and flashes out, leaving a glowing silhouette that stretches up and fades with an imploding ring and inward sparks; an energy trail flashes along the path; at the destination a slit of light opens and the body springs out (line → overshoot → settle) with a flash, ground shock ring, radial sparks and a small camera kick. Nyx's flurry now plays in slow motion so every teleport reads
 - 每人都有专属究极技演出（同风格加强版）、动作风格与胜利动作；已有存档会自动解锁新角色，关卡敌人也会出现他们
   Each has an ultimate in the same style (bigger), their own move style and victory pose; existing saves unlock them automatically and they appear as stage enemies
 - 新增 6 个动作：召唤举手、挥手号令、举球、掷球、陨石俯冲、陨坑重拳 / 6 new moves: sky summon, command, sphere lift, sphere throw, meteor dive, crater punch
