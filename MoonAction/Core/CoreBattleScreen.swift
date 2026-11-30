@@ -435,7 +435,7 @@ final class CoreBattleScreen: Screen {
         demoSpecialPlayed = true
         let def = engine.sides[0].current.def
         guard let card = mode.hasSuffix("-ult") ? def.ultimate : def.deck.first(where: { $0.kind == .special }) else { return }
-        engine.sides[0].ki = Tune.kiMax
+        engine.sides[0].ki = BattleCore.Tune.kiMax
         engine.setHand(side: 0, slot: 0, card: card)
         input(.play(0))
     }

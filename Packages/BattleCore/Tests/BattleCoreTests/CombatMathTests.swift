@@ -50,10 +50,10 @@ final class CombatMathTests: XCTestCase {
 
     func testRosterTwoULTwoLLTwoSPEveryElementAndCardCosts() {
         let r = FighterRoster.all
-        XCTAssertEqual(r.count, 6)
-        XCTAssertEqual(r.filter { $0.rarity == .ul }.map(\.id), ["kross", "sephi"])
-        XCTAssertEqual(r.filter { $0.rarity == .ll }.map(\.id), ["kai", "nova"])
-        XCTAssertEqual(r.filter { $0.rarity == .sp }.map(\.id), ["lan", "sera"])
+        XCTAssertEqual(r.count, 10)
+        XCTAssertEqual(r.filter { $0.rarity == .ul }.map(\.id), ["kross", "sephi", "rook"])
+        XCTAssertEqual(r.filter { $0.rarity == .ll }.map(\.id), ["kai", "nova", "nyx", "orion"])
+        XCTAssertEqual(r.filter { $0.rarity == .sp }.map(\.id), ["lan", "sera", "ivy"])
         XCTAssertEqual(Set(r.map(\.element)), Set(Element.allCases))
         XCTAssertEqual(FighterRoster.kai.element, .pur)
         for f in r {
