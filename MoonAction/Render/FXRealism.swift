@@ -31,9 +31,12 @@ enum FXLight {
         return holder.childNodes
     }
 
+    /// How many pool lights may be used at once (lowered by `PerfGovernor` when the phone runs hot).
+    static var activeLimit = poolSize
+
     /// A free pool light; else the dimmest short flash; sustained (follow) lights are only taken as a last resort.
     private static func pick(in parent: SCNNode) -> SCNNode? {
-        let all = pool(in: parent)
+        let all = Array(pool(in: parent).prefix(max(1, min(poolSize, activeLimit))))
         if let free = all.first(where: { !$0.hasActions }) { return free }
         let flashes = all.filter { $0.name != "follow" }
         return (flashes.isEmpty ? all : flashes).min { ($0.light?.intensity ?? 0) < ($1.light?.intensity ?? 0) }

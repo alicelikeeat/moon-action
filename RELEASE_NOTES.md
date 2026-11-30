@@ -1,3 +1,12 @@
+## 发热优化 · Keeping the phone cool
+- 3D 渲染分辨率上限 2 倍（3 倍屏上像素减少约 55%，配合抗锯齿肉眼无差别）
+  3D render resolution capped at 2× (about 55% fewer pixels on 3× screens, visually identical with anti-aliasing)
+- 菜单界面（主页、编队、养成、编辑器）的 3D 背景改为 30 帧、轻量抗锯齿；战斗保持 60 帧
+  Menus (home, team, hub, editor) render their 3D backdrop at 30 fps with lighter anti-aliasing; battles stay at 60
+- 温控分级：根据系统温度状态和低电量模式自动降级——依次降低分辨率、抗锯齿、帧率（60→45→30）、动态模糊与泛光、天气粒子密度、特效光源数量；手机降温后自动恢复
+  Thermal tiers: from the system thermal state and Low Power Mode, quality steps down automatically — resolution, anti-aliasing, frame rate (60→45→30), motion blur and bloom, weather particle density, number of effect lights — and recovers when the phone cools
+- 天气粒子更省：雪、雨、火山灰、水花数量下调 / Leaner weather: fewer snow, rain, ash and splash particles
+
 ## 8 个战斗场景与更真实的背景 · 8 battle stages, more realistic backgrounds
 - 新增 4 个场景：熔岩火山（发光熔岩裂缝、冒烟火山口、余烬与火山灰）、雪原山峰（雪松、雪顶山脉、飘雪）、雨夜废都（亮窗高楼、霓虹灯带、湿地面霓虹倒影、雨丝与地面水花）、云海神殿（大理石平台、云海、浮空岛、晨光与花瓣）
   4 new stages: Volcano (glowing lava cracks, smoking crater, embers and ash), Snowfield (pines, snow-capped peaks, snowfall), Rainy Neon City (towers with lit windows, neon strips, neon reflections on the wet ground, rain and splashes), Sky Temple (marble platform, sea of clouds, floating islands, sunrise and petals)

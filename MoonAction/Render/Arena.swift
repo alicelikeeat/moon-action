@@ -121,6 +121,28 @@ final class Arena {
         return UIImage(cgImage: ctx.makeImage()!)
     }
 
+    /// Weather / ambient particle systems of live arenas with their base birth rates (scaled by `PerfGovernor`).
+    private final class WeatherRef {
+        weak var node: SCNNode?
+        let system: SCNParticleSystem
+        let base: CGFloat
+        init(node: SCNNode, system: SCNParticleSystem, base: CGFloat) { self.node = node; self.system = system; self.base = base }
+    }
+    private static var weather: [WeatherRef] = []
+    private static var weatherScale: CGFloat = 1
+
+    static func applyWeatherScale(_ k: CGFloat) {
+        weatherScale = k
+        weather.removeAll { $0.node == nil }
+        for w in weather { w.system.birthRate = w.base * k }
+    }
+
+    private static func registerWeather(_ ps: SCNParticleSystem, on node: SCNNode) {
+        weather.removeAll { $0.node == nil }
+        weather.append(WeatherRef(node: node, system: ps, base: ps.birthRate))
+        ps.birthRate *= weatherScale
+    }
+
     private static var skyCache: [Int: UIImage] = [:]
     private static var groundCache: [Int: (UIImage, UIImage?)] = [:]
     private var index: Int { Arena.themes.firstIndex { $0.nameEN == theme.nameEN } ?? 0 }
@@ -596,6 +618,7 @@ final class Arena {
         let pn = SCNNode()
         pn.simdPosition = crater.simdPosition
         pn.addFXParticles(plume)
+        Arena.registerWeather(plume, on: pn)
         world.addChildNode(pn)
         let glow = Toon.glowSprite(UIColor(hex: 0xFF5A20), size: 40)
         glow.opacity = 0.55
@@ -680,8 +703,8 @@ final class Arena {
         case .snow:
             ps.particleImage = Toon.glowImage                              // snowfall
             ps.blendMode = .alpha
-            ps.birthRate = 320
-            ps.particleLifeSpan = 9
+            ps.birthRate = 170
+            ps.particleLifeSpan = 8
             ps.emitterShape = SCNBox(width: 60, height: 1, length: 60, chamferRadius: 0)
             ps.particleVelocity = 1.4
             ps.particleVelocityVariation = 0.5
@@ -694,7 +717,7 @@ final class Arena {
         case .city:
             ps.particleImage = Toon.sparkImage                             // rain
             ps.blendMode = .additive
-            ps.birthRate = 900
+            ps.birthRate = 520
             ps.particleLifeSpan = 0.9
             ps.emitterShape = SCNBox(width: 46, height: 1, length: 46, chamferRadius: 0)
             ps.particleVelocity = 20
@@ -722,6 +745,7 @@ final class Arena {
         let n = SCNNode()
         n.simdPosition = at
         n.addFXParticles(ps)
+        Arena.registerWeather(ps, on: n)
         world.addChildNode(n)
     }
 
@@ -745,13 +769,14 @@ final class Arena {
         let n = SCNNode()
         n.simdPosition = SIMD3(0, 0.6, 0)
         n.addFXParticles(mist)
+        Arena.registerWeather(mist, on: n)
         world.addChildNode(n)
     }
 
     private func addAsh() {
         let ash = SCNParticleSystem()
         ash.particleImage = Toon.glowImage
-        ash.birthRate = 90
+        ash.birthRate = 55
         ash.particleLifeSpan = 8
         ash.emitterShape = SCNBox(width: 50, height: 1, length: 50, chamferRadius: 0)
         ash.birthLocation = .volume
@@ -766,13 +791,14 @@ final class Arena {
         let n = SCNNode()
         n.simdPosition = SIMD3(0, 12, 0)
         n.addFXParticles(ash)
+        Arena.registerWeather(ash, on: n)
         world.addChildNode(n)
     }
 
     private func addSplashes() {
         let sp = SCNParticleSystem()
         sp.particleImage = Toon.sparkImage
-        sp.birthRate = 260
+        sp.birthRate = 150
         sp.particleLifeSpan = 0.22
         sp.emitterShape = SCNBox(width: 30, height: 0.05, length: 30, chamferRadius: 0)
         sp.birthLocation = .volume
@@ -788,6 +814,7 @@ final class Arena {
         let n = SCNNode()
         n.simdPosition = SIMD3(0, 0.05, 0)
         n.addFXParticles(sp)
+        Arena.registerWeather(sp, on: n)
         world.addChildNode(n)
     }
 }

@@ -19,11 +19,12 @@ final class GameViewController: UIViewController {
         scnView.frame = view.bounds
         scnView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         scnView.backgroundColor = .black
-        scnView.antialiasingMode = .multisampling4X
+        scnView.antialiasingMode = .multisampling4X       // adjusted per screen / thermal tier by PerfGovernor
         scnView.preferredFramesPerSecond = 60
         scnView.rendersContinuously = true
         scnView.isUserInteractionEnabled = false
         view.addSubview(scnView)
+        PerfGovernor.shared.attach(scnView)
         touchLayer.frame = view.bounds
         touchLayer.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         touchLayer.host = self
@@ -63,6 +64,9 @@ final class GameViewController: UIViewController {
         scnView.scene = next.scene
         scnView.pointOfView = next.pointOfView
         current = next
+        // Battles render at 60 fps with full effects; menus at 30 (see PerfGovernor for the thermal tiers).
+        PerfGovernor.shared.inBattle = next is CoreBattleScreen || next is BattleScreen
+        PerfGovernor.shared.apply()
         next.ui.alpha = 0
         UIView.animate(withDuration: 0.35, delay: 0.05, options: [.curveEaseOut]) {
             next.ui.alpha = 1
