@@ -532,8 +532,8 @@ enum VFX {
         d.dampingFactor = 2.5
         d.acceleration = SCNVector3(0, 0.5, 0)
         d.blendMode = .alpha
-        d.isLightingEnabled = true
-        d.particleColor = UIColor(white: 0.55, alpha: 1)
+        d.isLightingEnabled = false
+        d.particleColor = UIColor(white: 0.62, alpha: 1)
         d.propertyControllers = [.opacity: ramp([0, 0.45, 0], [0, 0.15, 1]), .size: ramp([0.6, 1.8])]
         emitter(d, at: p, in: parent, life: 1.3)
     }
@@ -632,8 +632,8 @@ enum VFX {
         d.particleAngleVariation = 180
         d.dampingFactor = 3
         d.blendMode = .alpha
-        d.isLightingEnabled = true                                   // lit by the scene and effect lights
-        d.particleColor = UIColor(white: 0.75, alpha: 1)
+        d.isLightingEnabled = false                                  // light dust (lit dust went black in shadow)
+        d.particleColor = UIColor(white: 0.82, alpha: 1)
         d.propertyControllers = [.opacity: ramp([0, 0.55, 0], [0, 0.15, 1]), .size: ramp([0.6, 1.8])]
         emitter(d, at: p, in: parent)
     }
