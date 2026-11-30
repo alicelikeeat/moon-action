@@ -1,4 +1,6 @@
 import SwiftUI
+import UIKit
+import UniformTypeIdentifiers
 
 /// Every move the model viewer can play, grouped by category (Liquid Glass panel).
 struct ViewerMove: Identifiable, Hashable {
@@ -21,7 +23,15 @@ struct ViewerCategory: Identifiable, Hashable {
 enum ViewerMoves {
     private static func m(_ id: String, _ zh: String, _ en: String) -> ViewerMove { ViewerMove(id: id, zh: zh, en: en) }
 
-    static let categories: [ViewerCategory] = [
+    /// Built-in categories plus «Custom» (moves imported from Moon Studio) when there are any.
+    static var categories: [ViewerCategory] {
+        let custom = CustomMoves.entries.map { e in
+            ViewerMove(id: "custom:" + e.file.id, zh: e.file.name, en: e.file.name)
+        }
+        return builtIn + [ViewerCategory(id: "custom", zh: "自定义", en: "Custom", symbol: "wand.and.stars", moves: custom)]
+    }
+
+    static let builtIn: [ViewerCategory] = [
         ViewerCategory(id: "basic", zh: "基础", en: "Basics", symbol: "figure.stand", moves: [
             m("stance", "站姿", "Stance"), m("combo", "连招", "Combo"), m("charge", "聚气", "Charge"), m("beam", "光束", "Beam"),
             m("victory", "胜利", "Victory"), m("ko", "倒地", "KO"),
@@ -96,6 +106,9 @@ struct ViewerMovePanel: View {
     var onPlay: (String) -> Void
     @State private var category = ViewerMoves.categories[0].id
     @State private var last: String?
+    @State private var importing = false
+    @State private var message: String?
+    @State private var revision = 0
 
     var body: some View {
         VStack(spacing: 10) {
@@ -118,6 +131,8 @@ struct ViewerMovePanel: View {
                 }
                 .padding(.horizontal, 14)
             }
+            let _ = revision
+            if category == "custom" { customBar }
             let moves = ViewerMoves.categories.first { $0.id == category }?.moves ?? []
             ScrollView {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
@@ -145,5 +160,94 @@ struct ViewerMovePanel: View {
         .lg(26)
         .padding(.horizontal, 10)
         .preferredColorScheme(.dark)
+        .sheet(isPresented: $importing) {
+            MoveDocumentPicker { urls in
+                importing = false
+                var names: [String] = []
+                var errors: [String] = []
+                for u in urls {
+                    do { names += try CustomMoves.importFile(u) } catch { errors.append("\(u.lastPathComponent)：\(error.localizedDescription)") }
+                }
+                message = errors.isEmpty
+                    ? (L10n.isZH ? "已导入 \(names.count) 个招式" : "Imported \(names.count) moves")
+                    : errors.joined(separator: "\n")
+                revision += 1
+            } onCancel: { importing = false }
+        }
+    }
+
+    /// «Custom» tab: import, use in battle, delete.
+    @ViewBuilder private var customBar: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                Button {
+                    importing = true
+                } label: {
+                    Label(L10n.isZH ? "导入招式" : "Import moves", systemImage: "square.and.arrow.down")
+                        .font(.system(size: 13, weight: .semibold)).padding(.horizontal, 12).frame(height: 34)
+                        .foregroundStyle(.white).lgCapsule(interactive: true)
+                }
+                .buttonStyle(.plain)
+                if let id = last, id.hasPrefix("custom:"), let e = CustomMoves.entry(String(id.dropFirst(7))) {
+                    let moveID = e.file.id
+                    let usable = e.file.category == "strike" || e.file.category == "finisher"
+                    if usable {
+                        Button {
+                            var on = CustomMoves.battleIDs
+                            if on.contains(moveID) { on.remove(moveID) } else { on.insert(moveID) }
+                            CustomMoves.battleIDs = on
+                            revision += 1
+                        } label: {
+                            Label(L10n.isZH ? "用于战斗" : "Use in battle",
+                                  systemImage: CustomMoves.battleIDs.contains(moveID) ? "checkmark.circle.fill" : "circle")
+                                .font(.system(size: 13, weight: .semibold)).padding(.horizontal, 12).frame(height: 34)
+                                .foregroundStyle(.white).lgCapsule(interactive: true)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    Button(role: .destructive) {
+                        CustomMoves.remove(moveID)
+                        last = nil
+                        revision += 1
+                    } label: {
+                        Image(systemName: "trash").font(.system(size: 13, weight: .semibold))
+                            .frame(width: 34, height: 34).foregroundStyle(.white).lgCapsule(interactive: true)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            if let message {
+                SwiftUI.Text(message).font(.system(size: 11)).foregroundStyle(.white.opacity(0.8)).lineLimit(3)
+            } else if CustomMoves.entries.isEmpty {
+                SwiftUI.Text(L10n.isZH ? "在 Moon Studio 里设计打击动作，导出 .moonmove 后在这里导入，或在「文件」App 里用 Moon Action 打开。"
+                                       : "Design strikes in Moon Studio, export .moonmove and import here, or open it with Moon Action from Files.")
+                    .font(.system(size: 11)).foregroundStyle(.white.opacity(0.7)).lineLimit(3)
+            }
+        }
+        .padding(.horizontal, 14)
+    }
+}
+
+/// Document picker for .moonmove / .moonmoves files (copies them in, so iCloud files are downloaded first).
+struct MoveDocumentPicker: UIViewControllerRepresentable {
+    var onPick: ([URL]) -> Void
+    var onCancel: () -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.item], asCopy: true)
+        picker.allowsMultipleSelection = true
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ controller: UIDocumentPickerViewController, context: Context) {}
+
+    final class Coordinator: NSObject, UIDocumentPickerDelegate {
+        let parent: MoveDocumentPicker
+        init(_ parent: MoveDocumentPicker) { self.parent = parent }
+        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) { parent.onPick(urls) }
+        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) { parent.onCancel() }
     }
 }

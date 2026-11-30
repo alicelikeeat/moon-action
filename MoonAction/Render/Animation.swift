@@ -44,6 +44,10 @@ struct Clip {
     var hold = false                // stay on the last key until another clip plays
     var loop = false
     var blendOut = 0.16             // time to settle back into the stance afterwards
+    /// Custom moves (.moonmove files) carry their own hit reaction and optional impact tuning.
+    var react: HitReact? = nil
+    var hitStop: Double? = nil
+    var shake: Float? = nil
     var duration: Double { keys.last?.t ?? 0 }
 }
 

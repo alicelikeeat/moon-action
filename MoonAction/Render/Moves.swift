@@ -444,11 +444,12 @@ extension Moves {
 // MARK: - Hit reactions
 
 /// How a hit lands on the defender (chosen from the attacking move).
-enum HitReact {
+enum HitReact: String, CaseIterable {
     case head, gut, spin, trip, slam, launch, blast
 
     /// Light reaction for a move, and its heavy (finisher) version.
     static func of(_ clip: Clip) -> HitReact {
+        if let r = clip.react { return r }   // custom moves say how they land
         switch clip.name {
         case "bodyBlow", "knee", "jumpKnee", "backKick": return .gut
         case "hook", "roundhouse", "sideKick", "spinKick", "backfist", "spinElbow", "crescentKick", "spinHookKick", "lowKick": return .spin

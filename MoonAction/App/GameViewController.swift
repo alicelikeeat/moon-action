@@ -37,6 +37,7 @@ final class GameViewController: UIViewController {
         guard !started else { return }
         started = true
         Sound.shared.enabled = Save.shared.data.soundOn
+        CustomMoves.reload()   // moves made in Moon Studio (Documents/Moves)
         let args = ProcessInfo.processInfo.arguments
         if let i = args.firstIndex(of: "-lang"), i + 1 < args.count { L10n.setting = args[i + 1] }
         Arena.prewarm()

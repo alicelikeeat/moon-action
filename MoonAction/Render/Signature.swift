@@ -113,15 +113,23 @@ enum Signatures {
     /// Basic (gesture) attacks: the style's first two strikes.
     static func basic(_ def: FighterDef) -> CardSig { make(key: def.id + "|basic", def: def) }
 
+    /// Forget cached signatures (custom moves changed).
+    static func invalidate() { cache.removeAll() }
+
     private static func make(key: String, def: FighterDef) -> CardSig {
         if let c = cache[key] { return c }
         let style = FightStyle.of(def)
         var r = RNG(state: hash(key))
         var pool = style.strikes
         for i in stride(from: pool.count - 1, to: 0, by: -1) { pool.swapAt(i, r.int(i + 1)) }
+        // Custom moves from Moon Studio (.moonmove): assigned strikes lead every strike card, the style fills the rest.
+        let customStrikes = CustomMoves.strikes(for: def.id)
+        if !customStrikes.isEmpty { pool = customStrikes + pool }
+        let customFinishers = CustomMoves.finishers(for: def.id)
+        let finisherPool = customFinishers.isEmpty ? style.finishers : customFinishers
         let sig = CardSig(
             strikes: key.hasSuffix("|basic") ? Array(style.strikes.prefix(2)) : pool,
-            finisher: style.finishers[r.int(style.finishers.count)],
+            finisher: finisherPool[r.int(finisherPool.count)],
             shot: style.shots[r.int(style.shots.count)],
             impact: style.impacts[r.int(style.impacts.count)],
             heavyImpact: r.int(2) == 0 ? .heavy : .thud,

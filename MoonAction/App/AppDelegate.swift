@@ -28,5 +28,34 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window.rootViewController = GameViewController()
         window.makeKeyAndVisible()
         self.window = window
+        if !connectionOptions.urlContexts.isEmpty { importMoves(connectionOptions.urlContexts.map(\.url)) }
+    }
+
+    /// «Open with Moon Action» for .moonmove / .moonmoves files from Files or Moon Studio.
+    func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+        importMoves(URLContexts.map(\.url))
+    }
+
+    private func importMoves(_ urls: [URL]) {
+        let moves = urls.filter { ["moonmove", "moonmoves"].contains($0.pathExtension.lowercased()) }
+        guard !moves.isEmpty else { return }
+        Task { @MainActor in
+            var names: [String] = []
+            var errors: [String] = []
+            for u in moves {
+                do { names += try CustomMoves.importFile(u) } catch { errors.append(error.localizedDescription) }
+            }
+            let zh = L10n.isZH
+            let title = errors.isEmpty ? (zh ? "已导入招式" : "Moves imported") : (zh ? "导入失败" : "Import failed")
+            let body = errors.isEmpty
+                ? names.joined(separator: "、") + (zh ? "\n在「模型鉴赏 › 自定义」里预览，打开「用于战斗」后出现在打击卡里。"
+                                                     : "\nPreview them in Viewer › Custom; switch on \"Use in battle\" to use them in strike cards.")
+                : errors.joined(separator: "\n")
+            let alert = UIAlertController(title: title, message: body, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "OK", style: .default))
+            var top = self.window?.rootViewController
+            while let next = top?.presentedViewController { top = next }
+            top?.present(alert, animated: true)
+        }
     }
 }
