@@ -159,7 +159,7 @@ final class CoreBattleScreen: Screen {
             self.hud.auto.toggle()
             self.gesture.reset()
         }
-        if Demo.mode == "core" || Demo.mode == "wave2" || Demo.arenaOverride != nil { hud.auto = true }
+        if Demo.mode == "core" || Demo.mode == "wave2" { hud.auto = true }
         hud.sync(engine)
         addHUD(CoreTopHUD(m: hud), top: true)
         addHUD(CoreBottomHUD(m: hud), top: false)
@@ -341,7 +341,8 @@ final class CoreBattleScreen: Screen {
         setRates(scale)
         var ev = engine.advance(dt * scale)
         // Special demos (CI screenshots): the opponent stands still so the special plays out unbroken.
-        if !(Demo.mode?.hasPrefix("sp-") ?? false) { ai.update(&engine, &ev) }
+        // Stage demos too: nobody attacks, the screenshot shows the stage itself.
+        if !(Demo.mode?.hasPrefix("sp-") ?? false) && Demo.arenaOverride == nil { ai.update(&engine, &ev) }
         if hud.auto { autoAI.update(&engine, &ev) }
         if !hud.auto, let a = gesture.tick(time: realTime, location: { [weak self] id in self?.liveTouches[id]?.location(in: self?.ui) }) {
             perform(a)

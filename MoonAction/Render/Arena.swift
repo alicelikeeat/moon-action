@@ -281,7 +281,7 @@ final class Arena {
     /// Detail texture (tiled) + optional emission mask (lava cracks, puddle reflections).
     private static func groundTextures(_ t: Theme) -> (UIImage, UIImage?) {
         let base = rgb(t.ground)
-        let n = 256
+        let n = 512
         let diffuse = rgbImage(width: n, height: n) { x, y in
             let u: Float = Float(x) / Float(n), v: Float = Float(y) / Float(n)
             let big: Float = FXTex.fbm(u * 4, v * 4, 11)
@@ -298,13 +298,13 @@ final class Arena {
                 // Wet asphalt: dark, with darker puddle patches and faded lane markings.
                 let puddle: Float = FXTex.smooth(0.55, 0.62, big)
                 c = c * (1 - puddle * 0.35)
-                if (y % 128) < 3 && (x % 32) < 18 {
+                if (y % 256) < 5 && (x % 64) < 36 {
                     let paint = SIMD3<Float>(0.75, 0.72, 0.55)
                     c = mix(c, paint, 0.45)
                 }
             case .ruins, .skyTemple:
                 // Flagstones / marble tiles with mortar lines and veins.
-                let tile = 64
+                let tile = 128
                 if x % tile < 2 || y % tile < 2 { c = c * 0.7 }
                 if t.kind == .skyTemple {
                     let vein: Float = FXTex.smooth(0.48, 0.5, FXTex.fbm(u * 9, v * 3, 19))
@@ -355,6 +355,10 @@ final class Arena {
         m.diffuse.wrapT = .repeat
         let reps: Float = theme.kind == .skyTemple ? 5 : 40
         m.diffuse.contentsTransform = SCNMatrix4MakeScale(reps, reps, 1)
+        m.diffuse.magnificationFilter = .linear
+        m.diffuse.minificationFilter = .linear
+        m.diffuse.mipFilter = .linear
+        m.diffuse.maxAnisotropy = 8
         if let e = tex.1 {
             m.emission.contents = e
             m.emission.wrapS = .repeat
@@ -439,12 +443,12 @@ final class Arena {
             addFlattened(rocks(count: 40, rMin: 16, rMax: 55, size: 0.4...1.6, color: rock))
             // Glowing crystal spires.
             let crystal = UIColor(hex: 0x7FE8FF)
-            let g = ring(count: 46, rMin: 18, rMax: 80) { _, r in
-                let h = CGFloat.random(in: 2...(r > 40 ? 14 : 6)), w = h * 0.22
+            let g = ring(count: 46, rMin: 30, rMax: 90) { _, r in
+                let h = CGFloat.random(in: 2...(r > 50 ? 14 : 7)), w = h * 0.22
                 let geo = SCNPyramid(width: w, height: h, length: w)
-                let m = Toon.material(crystal.darker(0.35))
+                let m = Toon.material(crystal.darker(0.1))
                 m.emission.contents = crystal
-                m.emission.intensity = 0.6
+                m.emission.intensity = 1.1
                 geo.materials = [m]
                 let n = SCNNode(geometry: geo)
                 n.simdEulerAngles = SIMD3(Float.random(in: -0.35...0.35), Float.random(in: 0...6), Float.random(in: -0.35...0.35))
@@ -453,8 +457,8 @@ final class Arena {
             addFlattened(g)
         case .ruins:
             addFlattened(rocks(count: 40, rMin: 16, rMax: 60, size: 0.3...1.4, color: rock))
-            addFlattened(columns(count: 30, rMin: 18, rMax: 55, color: rock.lighter(0.2), broken: true))
-            addFlattened(ring(count: 14, rMin: 25, rMax: 70) { _, _ in       // broken wall segments
+            addFlattened(columns(count: 30, rMin: 26, rMax: 60, color: rock.lighter(0.2), broken: true))
+            addFlattened(ring(count: 14, rMin: 32, rMax: 75) { _, _ in       // broken wall segments
                 let w = CGFloat.random(in: 4...10), h = CGFloat.random(in: 2...6)
                 let n = Toon.part(SCNBox(width: w, height: h, length: 1, chamferRadius: 0.1), rock.lighter(0.1), outline: 0.05, rim: false)
                 n.simdPosition = SIMD3(0, Float(h) / 2, 0)
@@ -473,7 +477,7 @@ final class Arena {
             buildVolcanoCone()
         case .snow:
             addFlattened(rocks(count: 30, rMin: 18, rMax: 60, size: 0.5...2.0, color: rock))
-            addFlattened(pines(count: 70, rMin: 20, rMax: 95))
+            addFlattened(pines(count: 70, rMin: 28, rMax: 100))
             addFlattened(ring(count: 22, rMin: 80, rMax: 140) { _, _ in       // snow-capped peaks
                 let h = CGFloat.random(in: 25...60), w = h * 0.7
                 let n = Toon.part(SCNCone(topRadius: 0, bottomRadius: w, height: h), mesa, outline: 0.25, rim: false)
