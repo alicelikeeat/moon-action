@@ -25,7 +25,7 @@ final class Arena {
         let fogStart: CGFloat, fogEnd: CGFloat
     }
 
-    static let themes: [Theme] = [
+    nonisolated static let themes: [Theme] = [
         Theme(kind: .wasteland, nameZH: "月夜荒原", nameEN: "Moonlit Wastes",
               skyTop: 0x060A22, skyMid: 0x1A1A4A, horizon: 0x5A4A9A, ground: 0x4A4560, rock: 0x3A3550, mesa: 0x2E2A48,
               key: 0xDCE3FF, keyIntensity: 1050, ambient: 0x58608F, ambientIntensity: 520, celestial: .moon, body: 0xF4F1DE,
@@ -95,17 +95,17 @@ final class Arena {
 
     // MARK: - Colour helpers
 
-    private static func rgb(_ hex: UInt32) -> SIMD3<Float> {
+    nonisolated private static func rgb(_ hex: UInt32) -> SIMD3<Float> {
         SIMD3(Float((hex >> 16) & 0xFF) / 255, Float((hex >> 8) & 0xFF) / 255, Float(hex & 0xFF) / 255)
     }
 
-    private static func mix(_ a: SIMD3<Float>, _ b: SIMD3<Float>, _ t: Float) -> SIMD3<Float> {
+    nonisolated private static func mix(_ a: SIMD3<Float>, _ b: SIMD3<Float>, _ t: Float) -> SIMD3<Float> {
         let k: Float = max(0, min(1, t))
         return a + (b - a) * k
     }
 
     /// Opaque RGB image from a per-pixel colour function.
-    private static func rgbImage(width: Int, height: Int, _ f: (Int, Int) -> SIMD3<Float>) -> UIImage {
+    nonisolated private static func rgbImage(width: Int, height: Int, _ f: (Int, Int) -> SIMD3<Float>) -> UIImage {
         var px = [UInt8](repeating: 255, count: width * height * 4)
         for y in 0..<height {
             for x in 0..<width {
@@ -143,6 +143,22 @@ final class Arena {
         ps.birthRate *= weatherScale
     }
 
+    /// Generate every stage's sky and ground textures on a background thread (call at launch), so building an
+    /// arena never stalls the main thread.
+    static func prewarm() {
+        let all = Arena.themes
+        Task.detached(priority: .utility) {
+            for (i, t) in all.enumerated() {
+                let sky = Arena.skyImage(t)
+                let ground = Arena.groundTextures(t)
+                await MainActor.run {
+                    if Arena.skyCache[i] == nil { Arena.skyCache[i] = sky }
+                    if Arena.groundCache[i] == nil { Arena.groundCache[i] = ground }
+                }
+            }
+        }
+    }
+
     private static var skyCache: [Int: UIImage] = [:]
     private static var groundCache: [Int: (UIImage, UIImage?)] = [:]
     private var index: Int { Arena.themes.firstIndex { $0.nameEN == theme.nameEN } ?? 0 }
@@ -150,8 +166,8 @@ final class Arena {
     // MARK: - Sky
 
     /// Equirectangular sky: gradient, noise clouds lit toward the sun / moon, sun glow, stars and a milky way.
-    private static func skyImage(_ t: Theme) -> UIImage {
-        let w = 1024, h = 512
+    nonisolated private static func skyImage(_ t: Theme) -> UIImage {
+        let w = 512, h = 256
         let top = rgb(t.skyTop), mid = rgb(t.skyMid), hor = rgb(t.horizon), cloudC = rgb(t.cloud), body = rgb(t.body)
         let sunU: Float = (t.azimuth / (2 * .pi)).truncatingRemainder(dividingBy: 1)
         let sunV: Float = 0.5 - t.elevation / .pi
@@ -279,9 +295,9 @@ final class Arena {
     // MARK: - Ground
 
     /// Detail texture (tiled) + optional emission mask (lava cracks, puddle reflections).
-    private static func groundTextures(_ t: Theme) -> (UIImage, UIImage?) {
+    nonisolated private static func groundTextures(_ t: Theme) -> (UIImage, UIImage?) {
         let base = rgb(t.ground)
-        let n = 512
+        let n = 256
         let diffuse = rgbImage(width: n, height: n) { x, y in
             let u: Float = Float(x) / Float(n), v: Float = Float(y) / Float(n)
             let big: Float = FXTex.fbm(u * 4, v * 4, 11)
@@ -298,13 +314,13 @@ final class Arena {
                 // Wet asphalt: dark, with darker puddle patches and faded lane markings.
                 let puddle: Float = FXTex.smooth(0.55, 0.62, big)
                 c = c * (1 - puddle * 0.35)
-                if (y % 256) < 5 && (x % 64) < 36 {
+                if (y % 128) < 3 && (x % 32) < 18 {
                     let paint = SIMD3<Float>(0.75, 0.72, 0.55)
                     c = mix(c, paint, 0.45)
                 }
             case .ruins, .skyTemple:
                 // Flagstones / marble tiles with mortar lines and veins.
-                let tile = 128
+                let tile = 64
                 if x % tile < 2 || y % tile < 2 { c = c * 0.7 }
                 if t.kind == .skyTemple {
                     let vein: Float = FXTex.smooth(0.48, 0.5, FXTex.fbm(u * 9, v * 3, 19))
@@ -392,8 +408,8 @@ final class Arena {
     // MARK: - Scenery
 
     private func addFlattened(_ group: SCNNode) {
-        // One draw call per material instead of one per prop.
-        world.addChildNode(group.flattenedClone())
+        // (Merging with flattenedClone() broke the inverted-hull outlines — black shapes — so props stay separate.)
+        world.addChildNode(group)
     }
 
     private func ring(count: Int, rMin: Float, rMax: Float, _ make: (Float, Float) -> SCNNode?) -> SCNNode {
