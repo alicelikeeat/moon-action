@@ -74,6 +74,7 @@ final class CoreBattleScreen: Screen {
         let e = enemy.compactMap { FighterRoster.byID($0) }
         engine = BattleEngine(player: p.isEmpty ? [FighterRoster.sera] : p, enemy: e.isEmpty ? [FighterRoster.nova] : e,
                               startZone: .mid, seed: seed)
+        arenaIndex = Int(seed % UInt64(Arena.themes.count))
         self.difficulty = difficulty
         ai = AIController(side: 1, difficulty: difficulty)
         autoAI = AIController(side: 0, difficulty: .standard)
@@ -86,6 +87,7 @@ final class CoreBattleScreen: Screen {
         let p = playerLoadouts.isEmpty ? [FighterLoadout(def: FighterRoster.sera)] : playerLoadouts
         let e = enemyLoadouts.isEmpty ? [FighterLoadout(def: FighterRoster.nova)] : enemyLoadouts
         engine = BattleEngine(player: p, enemy: e, startZone: .mid, seed: seed)
+        arenaIndex = Int(seed % UInt64(Arena.themes.count))
         self.difficulty = difficulty
         ai = AIController(side: 1, difficulty: difficulty)
         autoAI = AIController(side: 0, difficulty: .standard)
@@ -94,6 +96,8 @@ final class CoreBattleScreen: Screen {
     }
 
     private let progression: Bool
+    /// Stage for this battle (varies with the battle seed; demos can force one).
+    private let arenaIndex: Int
     private var legendary = false
     /// UL intro: real seconds left of the 2.5 s entrance (engine frozen meanwhile).
     private var introLeft: Double = 0
@@ -103,7 +107,7 @@ final class CoreBattleScreen: Screen {
     // MARK: - Build
 
     override func build() {
-        arena = Arena(theme: 0)
+        arena = Arena(theme: Demo.arenaOverride ?? arenaIndex)
         scene = arena.scene
         pointOfView = arena.camera
         if let cam = arena.camera.camera {
@@ -155,7 +159,7 @@ final class CoreBattleScreen: Screen {
             self.hud.auto.toggle()
             self.gesture.reset()
         }
-        if Demo.mode == "core" || Demo.mode == "wave2" { hud.auto = true }
+        if Demo.mode == "core" || Demo.mode == "wave2" || Demo.arenaOverride != nil { hud.auto = true }
         hud.sync(engine)
         addHUD(CoreTopHUD(m: hud), top: true)
         addHUD(CoreBottomHUD(m: hud), top: false)
@@ -496,7 +500,12 @@ final class CoreBattleScreen: Screen {
                 m.setAura(3)
                 let orb = VFX.chargeIn(color: def.aura, radius: ult ? 1.8 : 1.3)
                 m.fistR.addChildNode(orb)
-                orb.runAction(.scale(to: ult ? 1.8 : 1.4, duration: max(0.1, first - engine.time)))
+                let chargeTime = max(0.1, first - engine.time)
+                orb.runAction(.scale(to: ult ? 1.8 : 1.4, duration: chargeTime))
+                // The gathering energy lights the fighter; an ultimate lifts the rocks around them.
+                FXLight.follow(orb, in: fx, color: FXLight.hot(def.aura), intensity: ult ? 1400 : 800, range: ult ? 5 : 3.5,
+                               duration: chargeTime, pulse: 0.3)
+                let rocks = ult ? BeamFX.levitate(around: m.root.simdWorldPosition, count: 14, duration: chargeTime, color: def.aura, in: fx) : []
                 let duration = (act.times.last ?? first) - first + 0.3
                 let mid = engine.time + max(0, first - engine.time) * 0.45
                 pending.append(Pending(at: engine.time + 0.02, side: s, start: act.start) { [weak self] in self?.groundShock(s, big: false) })
@@ -507,7 +516,13 @@ final class CoreBattleScreen: Screen {
                 })
                 pending.append(Pending(at: first - 0.06, side: s, start: act.start) { [weak self] in
                     orb.removeFromParentNode()
+                    BeamFX.blastAway(rocks, from: m.root.simdWorldPosition, forward: m.root.simdWorldFront)
                     self?.fireBeam(s, duration: duration, ultimate: ult)
+                })
+                // Interrupted: drop the rocks.
+                pending.append(Pending(at: first + 0.05, side: s, start: nil) {
+                    let stray = rocks.filter { $0.action(forKey: "levitate") != nil }
+                    if !stray.isEmpty { BeamFX.blastAway(stray, from: m.root.simdWorldPosition, forward: SIMD3(0, 0, 0)) }
                 })
                 pending.append(Pending(at: first + duration + 0.2, side: s, start: nil) { orb.removeFromParentNode() })
             default:
@@ -623,6 +638,11 @@ final class CoreBattleScreen: Screen {
         // Light at both ends for as long as it fires (lights the shooter's face and the target), and the contact
         // point sprays sparks and smoke the whole time.
         let color = visual(s).aura
+        // Shockwave rings race down the beam, motes spiral along it, the ground under it is torn up.
+        BeamFX.travelRings(from: start, to: target, radius: radius, color: color, count: ultimate ? 4 : 2, in: fx)
+        BeamFX.spiral(from: start, to: target, radius: radius, color: color, duration: duration, in: fx)
+        BeamFX.groundWake(from: start, to: target, color: color, duration: duration, in: fx)
+        if ultimate { beam.addChildNode(BeamFX.sheath(radius: radius, length: len, color: color)) }
         FXLight.follow(beam, in: fx, color: FXLight.hot(color), intensity: ultimate ? 1800 : 1300, range: 4.5, duration: duration)
         let contact = SCNNode()
         contact.simdPosition = target
@@ -653,6 +673,16 @@ final class CoreBattleScreen: Screen {
             VFX.explosion(at: self.model(1 - s).chestWorld, color: self.visual(s).aura, in: self.fx)
             self.cam.shake = max(self.cam.shake, ultimate ? 0.12 : 0.08)
             Sound.play(.explode)
+            guard ultimate else { return }
+            // Ultimate: a second, bigger blast a beat later and a pillar of light.
+            realDelay(0.22) { [weak self] in
+                guard let self else { return }
+                let p = self.model(1 - s).chestWorld
+                VFX.explosion(at: p + SIMD3(0, 0.4, 0), color: color, in: self.fx)
+                VFX.pillar(at: self.model(1 - s).root.simdWorldPosition, color: color, in: self.fx)
+                self.cam.shake = max(self.cam.shake, 0.14)
+                Sound.play(.boom)
+            }
         }
         Sound.play(.beam)
         cam.shake = max(cam.shake, ultimate ? 0.1 : 0.07)

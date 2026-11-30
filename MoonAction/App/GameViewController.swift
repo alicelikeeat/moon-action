@@ -95,6 +95,12 @@ enum Demo {
         return nil
     }
 
+    /// "arena-<n>": a core battle on stage n (CI screenshots of every stage).
+    static var arenaOverride: Int? {
+        guard let m = mode, m.hasPrefix("arena-") else { return nil }
+        return Int(m.dropFirst(6))
+    }
+
     static func initialScreen() -> Screen {
         switch mode {
         case "team": return TeamScreen()
@@ -105,6 +111,8 @@ enum Demo {
         case "hub": return ProgressionScreen()
         case "ul": return CoreBattleScreen(player: ["kross", "kai", "lan"], enemy: ["nova", "sephi", "sera"], seed: 9)
         case "coreresult": return CoreResultScreen(won: true, legendary: true, damage: 4_812_345)
+        case let m? where m.hasPrefix("arena-"):
+            return CoreBattleScreen(player: ["kai", "sera", "rook"], enemy: ["nyx", "kross", "ivy"], seed: 21)
         case "wave2": return CoreBattleScreen(player: ["nyx", "orion", "rook"], enemy: ["ivy", "kross", "sephi"], seed: 5)
         case let m? where m.hasPrefix("sp-"):
             // "sp-<fighter>" / "sp-<fighter>-ult": that fighter leads and fires its special / ultimate (see CoreBattleScreen).

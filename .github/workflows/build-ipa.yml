@@ -199,6 +199,8 @@ jobs:
           run sp-orion; sleep 2.8; for k in a b c d e f; do shot 35-orion-$k; sleep 0.25; done
           run sp-ivy;   sleep 2.8; for k in a b c d e f; do shot 38-ivy-$k; sleep 0.25; done
           run sp-orion-ult; sleep 5; shot 41-orion-ult
+          # Every stage (sky, fog, ground, props, weather)
+          for k in 0 1 2 3 4 5 6 7; do run arena-$k; sleep 6; shot 5$k-arena-$k; done
           ls -la shots
 
       - name: Crash reports

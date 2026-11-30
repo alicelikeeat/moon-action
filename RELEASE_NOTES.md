@@ -1,3 +1,20 @@
+## 8 个战斗场景与更真实的背景 · 8 battle stages, more realistic backgrounds
+- 新增 4 个场景：熔岩火山（发光熔岩裂缝、冒烟火山口、余烬与火山灰）、雪原山峰（雪松、雪顶山脉、飘雪）、雨夜废都（亮窗高楼、霓虹灯带、湿地面霓虹倒影、雨丝与地面水花）、云海神殿（大理石平台、云海、浮空岛、晨光与花瓣）
+  4 new stages: Volcano (glowing lava cracks, smoking crater, embers and ash), Snowfield (pines, snow-capped peaks, snowfall), Rainy Neon City (towers with lit windows, neon strips, neon reflections on the wet ground, rain and splashes), Sky Temple (marble platform, sea of clouds, floating islands, sunrise and petals)
+- 原有 4 个场景全面升级：月夜荒原（银河、月面纹理）、落日峡谷（低垂夕阳、层叠岩柱）、晶石湖岸（发光水晶柱、低雾）、古代遗迹（断柱、残墙、地面薄雾）
+  The original 4 upgraded: Moonlit Wastes (milky way, textured moon), Sunset Canyon (low sun, layered buttes), Crystal Shore (glowing crystal spires, low mist), Ancient Ruins (broken columns and walls, ground mist)
+- 每个场景：程序生成的天空（渐变、受光的噪声云层、太阳光晕 / 星空）、按地平线色调的远景雾（空气透视）、带大尺度色调变化的细节地面（不再看出重复贴图）、各自的光照与天气
+  Every stage: a painted sky (gradient, sun-lit noise clouds, sun glow / stars), horizon-tinted depth fog (aerial perspective), detailed ground with large-scale tint variation (no visible tiling), its own lighting and weather
+- 每场战斗随机一个场景 / Each battle picks a stage
+
+## 必杀 / 究极光束重做 · Beam special & ultimate reworked
+- 蓄力：手中能量球照亮角色，能量汇聚；究极技时周围碎石浮空环绕并带电颤动
+  Charge: the energy ball lights the fighter as energy gathers; for ultimates the rocks around lift off and orbit, crackling
+- 发射：冲击环沿光束飞向目标，两道光点螺旋缠绕光束留下拖尾，浮石被冲飞，光束下方的地面被掀起尘土与火花；究极技外层有脉动的能量鞘
+  Fire: shockwave rings race down the beam, two motes spiral around it leaving trails, the floating rocks are blasted away and the ground under the beam is torn up; ultimates get a pulsing outer sheath
+- 结束：光束收束消失，沿途留下焦痕；究极技在第一次爆炸后再来一次更大的爆炸和光柱
+  End: the beam collapses and leaves scorch marks along its path; ultimates follow the first explosion with a second, bigger one and a pillar of light
+
 ## 更真实的特效与光效 · More realistic effects and lighting
 - 特效会照亮世界：爆炸、命中、光束、能量弹、瞬移、必杀终结都会用自身颜色短暂照亮角色和地面，火光会闪烁着熄灭；光束持续照亮发射者和目标
   Effects light the world: explosions, hits, beams, ki blasts, teleports and special finishers briefly light the fighters and the ground in their colour (fire flickers as it dies); beams keep lighting the shooter and the target

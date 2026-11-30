@@ -97,7 +97,7 @@ enum FXLight {
 @MainActor
 enum FXTex {
     // Value noise + fBm (deterministic, tileable enough for small sprites).
-    private static func hash(_ x: Int, _ y: Int, _ s: Int) -> Float {
+    static func hash(_ x: Int, _ y: Int, _ s: Int) -> Float {
         var h = UInt32(truncatingIfNeeded: x &* 374761393 &+ y &* 668265263 &+ s &* 2147483647)
         h = (h ^ (h >> 13)) &* 1274126177
         h ^= h >> 16
@@ -114,7 +114,7 @@ enum FXTex {
         return top + (bottom - top) * v
     }
 
-    private static func fbm(_ x: Float, _ y: Float, _ s: Int, octaves: Int = 4) -> Float {
+    static func fbm(_ x: Float, _ y: Float, _ s: Int, octaves: Int = 4) -> Float {
         var sum: Float = 0, amp: Float = 0.5, f: Float = 1
         for o in 0..<octaves {
             sum += amp * noise(x * f, y * f, s + o * 17)
@@ -195,7 +195,7 @@ enum FXTex {
         return (0.6 + 0.4 * streak, 1)
     }
 
-    private static func smooth(_ a: Float, _ b: Float, _ x: Float) -> Float {
+    static func smooth(_ a: Float, _ b: Float, _ x: Float) -> Float {
         let t = max(0, min(1, (x - a) / (b - a)))
         return t * t * (3 - 2 * t)
     }
