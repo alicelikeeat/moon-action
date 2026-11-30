@@ -110,8 +110,8 @@ final class CoreBattleScreen: Screen {
             cam.fieldOfView = CGFloat(BattleCameraController.FOV.neutral)
             // HDR bloom only on over-exposed light (energy cores, sparks, effect-lit highlights), not on bright
             // clothing; slight motion blur on fast moves and shakes.
-            cam.bloomIntensity = 0.9
-            cam.bloomThreshold = 1.5
+            cam.bloomIntensity = 0.7
+            cam.bloomThreshold = 1.8
             cam.bloomBlurRadius = 10
             cam.motionBlurIntensity = 0.22
         }

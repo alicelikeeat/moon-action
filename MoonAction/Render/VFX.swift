@@ -425,18 +425,18 @@ enum VFX {
     /// Big explosion: flash, fireball, smoke, ground shockwave, debris. No full-screen whiteout.
     static func explosion(at p: SIMD3<Float>, color: UIColor, in parent: SCNNode) {
         // 1. Light: a hot burst that lights fighters and ground, flickering like fire as it dies.
-        FXLight.flash(in: parent, at: p + SIMD3(0, 0.3, 0), color: FXLight.hot(color), intensity: 3400, range: 9,
+        FXLight.flash(in: parent, at: p + SIMD3(0, 0.3, 0), color: FXLight.hot(color), intensity: 2200, range: 8,
                       duration: 0.65, attack: 0.03, flicker: 0.3)
 
         // 2. White-hot core: tiny and very short (over-exposed, so the bloom does the glowing).
-        let flash = billboard(Toon.glowImage, color: .white, size: 1.1, intensity: 4)
-        flash.runAction(.group([.scale(to: 1.7, duration: 0.07), .fadeOut(duration: 0.08)]))
+        let flash = billboard(Toon.glowImage, color: UIColor(hex: 0xFFF1D0), size: 0.75, intensity: 1.8)
+        flash.runAction(.group([.scale(to: 1.4, duration: 0.06), .fadeOut(duration: 0.07)]))
         spawn(flash, at: p, in: parent, life: 0.12)
 
         // 3. Fireball: turbulent fire flipbook, boiling outward and rising while it cools.
         let fire = SCNParticleSystem()
         FXTex.useFlipbook(fire, FXTex.fire, life: 0.75)
-        fire.birthRate = 900
+        fire.birthRate = 420
         fire.emissionDuration = 0.07
         fire.loops = false
         fire.particleLifeSpan = 0.75
@@ -446,20 +446,20 @@ enum VFX {
         fire.spreadingAngle = 180
         fire.emitterShape = SCNSphere(radius: 0.35)
         fire.birthLocation = .volume
-        fire.particleSize = 0.75
-        fire.particleSizeVariation = 0.3
+        fire.particleSize = 0.6
+        fire.particleSizeVariation = 0.25
         fire.particleAngleVariation = 180
         fire.particleAngularVelocityVariation = 120
         fire.dampingFactor = 3.2
         fire.acceleration = SCNVector3(0, 2.6, 0)                 // hot gas rises
         fire.blendMode = .additive
         fire.isLightingEnabled = false
-        fire.particleIntensity = 2.6
+        fire.particleIntensity = 1.5
         fire.propertyControllers = [
-            .color: colorRamp([.white, UIColor(hex: 0xFFE3A0), color.lighter(0.15), color.darker(0.45), UIColor(white: 0.05, alpha: 1)],
+            .color: colorRamp([UIColor(hex: 0xFFF0C8), UIColor(hex: 0xFFC070), color, color.darker(0.5), UIColor(white: 0.05, alpha: 1)],
                               [0, 0.12, 0.35, 0.7, 1]),
             .size: ramp([0.5, 1.4, 1.9], [0, 0.4, 1]),
-            .opacity: ramp([1, 0.85, 0], [0, 0.5, 1]),
+            .opacity: ramp([0.85, 0.7, 0], [0, 0.5, 1]),
         ]
         emitter(fire, at: p, in: parent, life: 1.4)
 
