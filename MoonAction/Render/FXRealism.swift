@@ -109,7 +109,9 @@ enum FXTex {
         let xf = x - floor(x), yf = y - floor(y)
         let u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf)
         let a = hash(xi, yi, s), b = hash(xi + 1, yi, s), c = hash(xi, yi + 1, s), d = hash(xi + 1, yi + 1, s)
-        return (a + (b - a) * u) + ((c + (d - c) * u) - (a + (b - a) * u)) * v
+        let top: Float = a + (b - a) * u
+        let bottom: Float = c + (d - c) * u
+        return top + (bottom - top) * v
     }
 
     private static func fbm(_ x: Float, _ y: Float, _ s: Int, octaves: Int = 4) -> Float {
@@ -143,39 +145,53 @@ enum FXTex {
     static let frames = 4   // flipbooks are frames × frames
 
     /// Turbulent fire puff flipbook (4×4, 64 px frames): a hot core that boils, breaks up and burns out.
-    static let fire: UIImage = FXTex.flipbook(seed: 3) { u, v, t, s in
-        let r = sqrt(u * u + v * v)
-        let n = FXTex.fbm(u * 2.6 + t * 1.7, v * 2.6 - t * 2.4, s)
-        let edge = 0.95 - t * 0.35                                   // shrinks as it burns out
-        let shape = max(0, 1 - r / edge) + (n - 0.5) * 0.9
-        let a = FXTex.smooth(0.05, 0.45, shape) * (1 - t * 0.55)
-        let heat = FXTex.smooth(0.2, 0.9, shape + n * 0.3)
+    static let fire: UIImage = FXTex.flipbook(seed: 3) { (u: Float, v: Float, t: Float, s: Int) -> (Float, Float) in
+        let r: Float = (u * u + v * v).squareRoot()
+        let nx: Float = u * 2.6 + t * 1.7
+        let ny: Float = v * 2.6 - t * 2.4
+        let n: Float = FXTex.fbm(nx, ny, s)
+        let edge: Float = 0.95 - t * 0.35                            // shrinks as it burns out
+        let core: Float = max(0, 1 - r / edge)
+        let shape: Float = core + (n - 0.5) * 0.9
+        let fade: Float = 1 - t * 0.55
+        let a: Float = FXTex.smooth(0.05, 0.45, shape) * fade
+        let heat: Float = FXTex.smooth(0.2, 0.9, shape + n * 0.3)
         return (0.55 + 0.45 * heat, a)
     }
 
     /// Soft billowing smoke flipbook: wispy edges that expand and thin out.
-    static let smoke: UIImage = FXTex.flipbook(seed: 11) { u, v, t, s in
-        let r = sqrt(u * u + v * v)
-        let n = FXTex.fbm(u * 2.0 + t * 0.8, v * 2.0 + t * 0.5, s, octaves: 5)
-        let shape = max(0, 1 - r / (0.75 + t * 0.25)) * 1.2 + (n - 0.5) * 1.1
-        let a = FXTex.smooth(0.1, 0.6, shape) * (0.9 - t * 0.5)
+    static let smoke: UIImage = FXTex.flipbook(seed: 11) { (u: Float, v: Float, t: Float, s: Int) -> (Float, Float) in
+        let r: Float = (u * u + v * v).squareRoot()
+        let nx: Float = u * 2.0 + t * 0.8
+        let ny: Float = v * 2.0 + t * 0.5
+        let n: Float = FXTex.fbm(nx, ny, s, octaves: 5)
+        let radius: Float = 0.75 + t * 0.25
+        let core: Float = max(0, 1 - r / radius) * 1.2
+        let shape: Float = core + (n - 0.5) * 1.1
+        let a: Float = FXTex.smooth(0.1, 0.6, shape) * (0.9 - t * 0.5)
         return (0.75 + 0.25 * n, a)
     }
 
     /// Scorch decal: dark burnt centre with a ragged, noisy edge.
-    static let scorch: UIImage = FXTex.image(width: 128, height: 128) { x, y in
-        let u = Float(x) / 64 - 1, v = Float(y) / 64 - 1
-        let r = sqrt(u * u + v * v)
-        let n = FXTex.fbm(u * 3 + 10, v * 3 + 10, 29, octaves: 5)
-        let a = FXTex.smooth(0.05, 0.5, (1 - r) * 1.3 + (n - 0.5) * 0.8) * 0.85
+    static let scorch: UIImage = FXTex.image(width: 128, height: 128) { (x: Int, y: Int) -> (Float, Float) in
+        let u: Float = Float(x) / 64 - 1
+        let v: Float = Float(y) / 64 - 1
+        let r: Float = (u * u + v * v).squareRoot()
+        let n: Float = FXTex.fbm(u * 3 + 10, v * 3 + 10, 29, octaves: 5)
+        let shape: Float = (1 - r) * 1.3 + (n - 0.5) * 0.8
+        let a: Float = FXTex.smooth(0.05, 0.5, shape) * 0.85
         return (0.04 + 0.08 * n, a)
     }
 
     /// Flowing energy stripes along a beam (tileable in v).
-    static let flow: UIImage = FXTex.image(width: 64, height: 128) { x, y in
-        let u = Float(x) / 64, v = Float(y) / 128
-        let n = FXTex.fbm(u * 4, v * 6, 41) * 0.6 + FXTex.fbm(u * 9, v * 14, 43) * 0.4
-        let streak = 0.55 + 0.45 * sin((v * 6 + n * 2.5) * .pi * 2)
+    static let flow: UIImage = FXTex.image(width: 64, height: 128) { (x: Int, y: Int) -> (Float, Float) in
+        let u: Float = Float(x) / 64
+        let v: Float = Float(y) / 128
+        let n1: Float = FXTex.fbm(u * 4, v * 6, 41)
+        let n2: Float = FXTex.fbm(u * 9, v * 14, 43)
+        let n: Float = n1 * 0.6 + n2 * 0.4
+        let phase: Float = (v * 6 + n * 2.5) * Float.pi * 2
+        let streak: Float = 0.55 + 0.45 * sin(phase)
         return (0.6 + 0.4 * streak, 1)
     }
 
@@ -191,7 +207,9 @@ enum FXTex {
             let fx = x / fs, fy = y / fs
             let idx = fy * n + fx
             let t = Float(idx) / Float(n * n - 1)
-            let u = Float(x % fs) / Float(fs / 2) - 1, v = Float(y % fs) / Float(fs / 2) - 1
+            let half = Float(fs / 2)
+            let u: Float = Float(x % fs) / half - 1
+            let v: Float = Float(y % fs) / half - 1
             return f(u, v, t, seed)
         }
     }
@@ -225,8 +243,10 @@ enum FXDebris {
             parent.addChildNode(n)
             let a = Float.random(in: 0..<(2 * .pi))
             let up = Float.random(in: 0.5...1.0)
-            var vel = SIMD3(cos(a) * (1 - up * 0.5), up, sin(a) * (1 - up * 0.5)) * speed * Float.random(in: 0.5...1.0)
-            let spin = SIMD3(Float.random(in: -14...14), Float.random(in: -14...14), Float.random(in: -14...14))
+            let flat: Float = 1 - up * 0.5
+            let mag: Float = speed * Float.random(in: 0.5...1.0)
+            var vel = SIMD3<Float>(cos(a) * flat, up, sin(a) * flat) * mag
+            let spin = SIMD3<Float>(Float.random(in: -14...14), Float.random(in: -14...14), Float.random(in: -14...14))
             let life = Double.random(in: 0.9...1.4)
             var last: CGFloat = 0
             n.runAction(.sequence([
@@ -240,7 +260,8 @@ enum FXDebris {
                         vel = SIMD3(vel.x * 0.45, -vel.y * 0.3, vel.z * 0.45)
                     }
                     node.simdPosition = q
-                    node.simdEulerAngles += spin * dt * (q.y > 0.04 ? 1 : 0.2)
+                    let spinRate: Float = q.y > 0.04 ? 1 : 0.2
+                    node.simdEulerAngles += spin * (dt * spinRate)
                 },
                 .fadeOut(duration: 0.4),
                 .removeFromParentNode(),
