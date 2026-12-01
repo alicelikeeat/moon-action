@@ -225,8 +225,8 @@ final class FeelTests: XCTestCase {
                 let t0 = b.time
                 b.advance(1.0 / 60)
                 XCTAssertEqual(b.time, t0, accuracy: 1e-9, "frozen during the stop")
-                run(&b, 0.05)
-                XCTAssertGreaterThan(b.time, t0)
+                run(&b, CombatFeelConfig.standard.hitstopMedium + 0.05)
+                XCTAssertGreaterThan(b.time, t0, "time flows again once the stop is over")
             } else {
                 XCTAssertTrue(stops.isEmpty)
             }
