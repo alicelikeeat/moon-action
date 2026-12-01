@@ -32,6 +32,10 @@ final class CoreBattleScreen: Screen {
     private var realTime: Double = 0
     private var hitStop: Double = 0
     private var pvSlowUntil: Double = 0
+    /// Special camera track in progress (side, end of the cut-in, last hit; engine time).
+    private var trackSide: Int?
+    private var trackCinematicEnd: Double = 0
+    private var trackLastHit: Double = 0
     private var slowUntil: Double = 0
     private let cam = BattleCameraController()
     private var comboW: Float = 0
@@ -358,7 +362,8 @@ final class CoreBattleScreen: Screen {
             return
         }
         // Perfect vanish: a short 0.3× beat; staged specials: the longer slow motion.
-        let scale = realTime < pvSlowUntil ? engine.feel.perfectVanishTimeScale : (realTime < slowUntil ? Self.slowRate : 1.0)
+        let scale = (realTime < pvSlowUntil ? engine.feel.perfectVanishTimeScale : (realTime < slowUntil ? Self.slowRate : 1.0))
+            * cam.trackTimeScale
         var ev = engine.advance(dt * scale)
         // Hit stop is owned by BattleCore: while it runs the fighters' animation freezes, effects / camera keep going.
         setRates(engine.hitstop.active ? 0 : scale)
@@ -1755,8 +1760,10 @@ final class CoreBattleScreen: Screen {
             color = Theme.accent
         }
         popup(text, at: p + SIMD3(Float.random(in: -0.3...0.3), 0.5, 0), color: color, size: size)
-        cam.shake = max(cam.shake, h.heavy ? 0.09 : 0.025)
-        if h.heavy { cam.kick += SIMD3(dir.x, -0.1, dir.z) * 0.15 }
+        // Directional impulse along the blow (not random noise), and a FOV punch on heavy hits.
+        cam.impulse(SIMD3(dir.x, h.heavy ? -0.3 : -0.12, dir.z),
+                    strength: h.heavy ? 0.22 : (h.kind == .basic ? 0.05 : 0.08) + (h.crit ? 0.04 : 0))
+        if h.heavy { cam.fovPunch(BattleCameraController.Feel.heavyPunch) }
         // Blown away: the finisher launches the defender back in an arc with a streak trail; feet dig in on landing.
         if h.heavy, h.stun == .heavy, h.kind != .basic {
             let big = h.kind == .special || h.kind == .ultimate
@@ -2006,20 +2013,33 @@ final class CoreBattleScreen: Screen {
     private func cameraContext() -> BattleCameraController.Context {
         var closeUp: Int?
         var chest = SIMD3<Float>(repeating: 0)
-        // Specials staged with the wide shot (meteor leap, phantom flurry) skip the close-up.
-        if engine.inCinematic && realTime >= wideCamUntil {
+        // Special / ultimate camera track: from the cut-in to just after the last hit. Specials staged with their own
+        // wide shot (meteor leap, phantom flurry) skip it.
+        if realTime < wideCamUntil {
+            trackSide = nil
+        } else {
             for s in 0..<2 {
-                if let k = engine.sides[s].current.action?.kind, k == .special || k == .ultimate {
-                    closeUp = s
-                    // Ignore the render-only lift (meteor leap): the camera keeps the ground framing and the
-                    // fighter leaves the top of the screen, then dives back into it.
-                    chest = model(s).chestWorld - SIMD3(0, lift[s], 0)
+                if let act = engine.sides[s].current.action, act.kind == .special || act.kind == .ultimate {
+                    trackSide = s
+                    trackCinematicEnd = act.times.first ?? act.start
+                    trackLastHit = act.lastHitTime
                 }
             }
+        }
+        if let s = trackSide, engine.time < trackLastHit + 0.4 {
+            closeUp = s
+            // Ignore the render-only lift (meteor leap): the camera keeps the ground framing.
+            chest = model(s).chestWorld - SIMD3(0, lift[s], 0)
+        } else {
+            trackSide = nil
         }
         var ctx = BattleCameraController.Context(player: worldPos(0), enemy: worldPos(1), gap: visualGap, comboW: comboW, guardW: guardW,
                                                  closeUpSide: closeUp, closeUpChest: chest, now: engine.time,
                                                  playerScale: model(0).def.look.height)
+        ctx.zone = engine.zone.rawValue
+        ctx.trackCinematicEnd = trackCinematicEnd
+        ctx.trackLastHit = trackLastHit
+        if let s = closeUp { ctx.defenderChest = model(1 - s).chestWorld }
         if engine.clash != nil { ctx.clashCenter = (model(0).chestWorld + model(1).chestWorld) / 2 }
         ctx.rush = engine.rush?.landed == true || realTime < rushCamUntil
         ctx.wide = realTime < wideCamUntil
