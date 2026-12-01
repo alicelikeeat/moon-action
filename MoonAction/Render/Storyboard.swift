@@ -45,7 +45,11 @@ enum Storyboard {
         fw.y = 0
         fw = simd_length(fw) > 1e-3 ? simd_normalize(fw) : (side == 0 ? SIMD3(0, 0, 1) : SIMD3(0, 0, -1))
         // Screen-right of the attacker's line; the shots keep to one side so cuts never cross the axis.
-        let sd = SIMD3<Float>(fw.z, 0, -fw.x)
+        var sd = SIMD3<Float>(fw.z, 0, -fw.x)
+        // Film from the side that faces the arena centre: the other side can be up against the wall, where the
+        // arena clamp would drag the camera off its mark (empty frames, a limb filling the lens).
+        let midXZ = SIMD3<Float>((a.x + d.x) / 2, 0, (a.z + d.z) / 2)
+        if simd_dot(sd, -midXZ) < 0 { sd = -sd }
         let ac = c.attackerChest.y > 0.1 ? c.attackerChest : a + SIMD3(0, 1.1, 0)
         let dc = c.defenderChest.y > 0.1 ? c.defenderChest : d + SIMD3(0, 1.1, 0)
         let gap = max(1.2, simd_length(SIMD2(d.x - a.x, d.z - a.z)))
