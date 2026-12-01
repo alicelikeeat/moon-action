@@ -21,6 +21,7 @@ final class MatchLimitTests: XCTestCase {
     func testUltimateChargesStartAtOneAndGrowWithTeammateKOs() {
         var b = engine()
         XCTAssertTrue(b.sides[0].team.allSatisfy { $0.ultCharges == 1 }, "everyone starts with one")
+        for i in b.sides[0].team.indices { b.sides[0].team[i].tenacityUsed = true }   // no survive-at-1-HP
         var ev = b.damage(1e12, to: 0)
         XCTAssertTrue(ev.contains(.ultimateGranted(side: 0)))
         let alive = b.sides[0].team.filter { !$0.isKO }

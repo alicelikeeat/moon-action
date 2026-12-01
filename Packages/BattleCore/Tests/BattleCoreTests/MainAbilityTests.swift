@@ -40,7 +40,8 @@ final class MainAbilityTests: XCTestCase {
         var b = engine(FighterRoster.nova)
         run(&b, 20.1)
         XCTAssertTrue(b.apply(.mainAbility, side: 0))
-        XCTAssertEqual(b.sides[0].hand.compactMap { $0 }.filter { $0.card.kind == .blast }.count, 3)
+        XCTAssertEqual(b.sides[0].hand.compactMap { $0 }.filter { $0.card.kind == .blast }.count, 4,
+                       "the whole hand turns into blasts (ultimates live on their own button now)")
         XCTAssertFalse(b.sides[0].hand.contains { $0?.card.kind == .ultimate }, "ultimates live on their own button")
 
         var k = engine(FighterRoster.kross, FighterRoster.lan)
