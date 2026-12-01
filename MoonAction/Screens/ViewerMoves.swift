@@ -83,6 +83,8 @@ enum ViewerMoves {
                   Moves.specialCharge, Moves.powerUp, Moves.clashBrace,
                   Moves.forwardDash, Moves.backDash, Moves.stepBack, Moves.backflip, Moves.airRecover, Moves.coverGuard, Moves.tagDrop,
                   Moves.hitHead, Moves.hitGut, Moves.hitBlast, Moves.launched, Moves.trip, Moves.slam,
+                  Moves.hitSnap(1, 1), Moves.hitFold(1), Moves.hitTwist(1, 1), Moves.hitLift(1), Moves.hitCrumple(1, 1),
+                  Moves.hitStagger(1), Moves.blownAway,
                   Moves.idleNeckRoll, Moves.idleFistPound, Moves.idleShadowBox, Moves.idleBeckon, Moves.idlePowerFlex,
                   Moves.idleHairFlip, Moves.idleHandOnHip, Moves.idleStretch, Moves.idleTwirlPose, Moves.idleCrossArms] {
             d[c.name] = c

@@ -444,18 +444,42 @@ extension Moves {
 // MARK: - Hit reactions
 
 /// How a hit lands on the defender (chosen from the attacking move).
-enum HitReact {
-    case head, gut, spin, trip, slam, launch, blast
+/// How a defender reacts to a blow. Every strike maps to a reaction that answers it (jab → head snaps back to the
+/// side the fist came from, hook → twisted round, body blow → doubled over, uppercut → lifted onto the toes, axe kick →
+/// crumpled down, push kick → staggered back), so a card's string of blows produces a matching string of reactions.
+enum HitReact: Equatable {
+    case head, gut, spin, lift, crumple, stagger, trip, slam, launch, blowAway, blast
 
-    /// Light reaction for a move, and its heavy (finisher) version.
+    /// Inner-hit reaction for a move.
     static func of(_ clip: Clip) -> HitReact {
         switch clip.name {
-        case "bodyBlow", "knee", "jumpKnee", "backKick": return .gut
-        case "hook", "roundhouse", "sideKick", "spinKick", "backfist", "spinElbow", "crescentKick", "spinHookKick", "lowKick": return .spin
+        case "bodyBlow", "knee": return .gut
+        case "hook", "roundhouse", "spinKick", "backfist", "spinElbow", "crescentKick", "spinHookKick", "scissorKick": return .spin
+        case "uppercut", "jumpKnee", "flipKick", "flyingKick", "tornadoKick": return .lift
+        case "smash", "axeKick", "hammerFist", "heelDrop", "lowKick": return .crumple
+        case "sideKick", "backKick", "doublePalm", "tackle", "flyingPunch": return .stagger
         case "lowSweep": return .trip
-        case "smash", "axeKick", "hammerFist", "heelDrop": return .slam
-        case "uppercut", "flyingKick", "tornadoKick", "doublePalm", "tackle", "flyingPunch", "flipKick": return .launch
         default: return .head
+        }
+    }
+
+    /// Finisher (heavy) reaction for a move: where the last blow sends the defender.
+    static func finisher(_ clip: Clip) -> HitReact {
+        switch clip.name {
+        case "smash", "axeKick", "hammerFist", "heelDrop": return .slam
+        case "lowSweep": return .trip
+        case "sideKick", "backKick", "doublePalm", "tackle", "flyingPunch", "cross", "palm", "dancerPalm": return .blowAway
+        default: return .launch
+        }
+    }
+
+    /// Side the blow lands from (−1 the defender's left / +1 right): lead-hand / lead-leg moves from one side, rear and
+    /// spinning moves from the other, so a string alternates the way the attacker's limbs do.
+    static func side(_ clip: Clip) -> Float {
+        switch clip.name {
+        case "jab", "backfist", "spinKick", "crescentKick", "spinElbow", "lowKick", "dancerPalm": return -1
+        case "cross", "hook", "roundhouse", "spinHookKick", "elbow", "scissorKick": return 1
+        default: return 0
         }
     }
 

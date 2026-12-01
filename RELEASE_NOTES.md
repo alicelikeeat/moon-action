@@ -1,3 +1,13 @@
+## 受击动作与打击一一对应 · 卡牌星辰碎裂 · Hit reactions that answer each blow; star-shatter cards
+- 一张拳卡由多种打击组成，受击方现在用对应的多种受击动作接招：刺拳 / 直拳——头部从出拳一侧被打偏后仰；勾拳 / 回旋踢——身体被打得扭转；腹击 / 膝撞——弯腰护腹、膝盖发软；上勾拳 / 飞膝——下巴上扬、被打得踮起脚尖；劈拳 / 下劈腿——被砸得蹲伏下去；正蹬 / 掌击 / 冲撞——身体对折、踉跄后退两步
+  A strike card is a string of different blows, and the defender now answers each with the matching reaction: jab / cross — head snapped back away from the fist's side; hook / roundhouse — twisted round; body blow / knee — doubled over, knees buckling; uppercut / flying knee — chin snapped up, lifted onto the toes; hammer fist / axe kick — crumpled down; push kick / palm / tackle — folded and staggering back two steps
+- 受击方向跟随出拳 / 出腿的一侧，连击越长受击越猛烈；终结技按招式决定结局：下劈类砸倒在地、扫腿绊倒、直线类整个人被打飞、上挑类被击飞翻滚
+  The reaction follows the side the blow came from and grows stronger through a long string; finishers decide the ending — downward blows slam to the ground, sweeps trip, straight blows blow the defender away flat, rising blows launch into a tumble
+- 卡牌特效加强：可用的卡周围有星光环绕、球体发出呼吸光
+  Stronger card effects: playable cards have stars orbiting them and a breathing glow
+- 用完一张卡，液态玻璃球会星辰碎裂：白光一闪、冲击光环扩散、球体碎成带颜色的玻璃碎片和星星向外飞散、旋转、下落并消失
+  Using a card shatters its Liquid Glass sphere into stars: a white flash, a spreading shock ring, and the sphere breaking into tinted glass shards and stars that fly out, spin, fall and fade
+
 ## 飞行与冲刺时整个人物倾斜 · Whole-body lean in flight and dashes
 - 新增程序化倾斜：根据人物移动速度自动倾斜整个模型（以腰部为轴）——前冲 / 飞行时身体大幅前倾，横移时向移动方向侧倾，被击飞时上身后仰；进入动作时快速倾斜，结束后平缓回正。导入的模型同样生效
   Procedural lean: the whole model tilts from its speed (pivoting at the hips) — far forward when dashing / flying, banking into sideways moves, thrown back when knocked away; it leans in fast and settles smoothly. Works on imported models too

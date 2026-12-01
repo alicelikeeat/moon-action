@@ -593,9 +593,49 @@ private struct CardSlot: View {
     let card: CoreHUDModel.CardVM?
     let tap: () -> Void
     private let size: CGFloat = 58
+    /// Last card shown (to detect "used": the slot goes empty) and the running shatter burst.
+    @State private var last: CoreHUDModel.CardVM?
+    @State private var shatter: (color: Color, at: Date)?
+
+    init(card: CoreHUDModel.CardVM?, tap: @escaping () -> Void) {
+        self.card = card
+        self.tap = tap
+    }
 
     var body: some View {
         VStack(spacing: 3) {
+            ZStack {
+                if card?.playable == true { CardOrbit(color: tint, size: size, strong: card?.orb == true) }
+                sphereButton
+                if let sh = shatter {
+                    StarShatter(color: sh.color, start: sh.at, size: size)
+                        .task(id: sh.at) {
+                            try? await Task.sleep(nanoseconds: UInt64(StarShatter.life * 1_000_000_000))
+                            if shatter?.at == sh.at { shatter = nil }
+                        }
+                }
+            }
+            .frame(width: size, height: size)
+            if let c = card {
+                SwiftUI.Text(c.name).font(.system(size: 10, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6)
+                    .foregroundStyle(.white).shadow(color: .black.opacity(0.7), radius: 1)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .opacity(card == nil || card?.playable == true ? 1 : 0.45)
+        .scaleEffect(card == nil || card?.playable == true ? 1 : 0.9)
+        .animation(.spring(response: 0.25, dampingFraction: 0.7), value: card?.playable)
+        .onAppear { last = card }
+        .onChange(of: card?.id) { _ in
+            // Used: the slot empties → the sphere breaks into stars and glass shards.
+            if let prev = last, card == nil {
+                shatter = (Color(CoreVisuals.kindColor(prev.kind)), Date())
+            }
+            last = card
+        }
+    }
+
+    private var sphereButton: some View {
             Button(action: tap) {
                 ZStack {
                     if let c = card {
@@ -626,15 +666,7 @@ private struct CardSlot: View {
             }
             .lgButton(tint: tint, shape: .circle)
             .disabled(card == nil)
-            if let c = card {
-                SwiftUI.Text(c.name).font(.system(size: 10, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6)
-                    .foregroundStyle(.white).shadow(color: .black.opacity(0.7), radius: 1)
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .opacity(card?.playable == true ? 1 : 0.45)
-        .scaleEffect(card?.playable == true ? 1 : 0.9)
-        .animation(.spring(response: 0.25, dampingFraction: 0.7), value: card?.playable)
+            .opacity(shatter != nil && card == nil ? 0 : 1)
     }
 
     private var tint: Color { card.map { Color(CoreVisuals.kindColor($0.kind)) } ?? .gray }

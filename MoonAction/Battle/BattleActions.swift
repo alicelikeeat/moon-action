@@ -331,7 +331,7 @@ extension BattleScreen {
                     self.applyHit(from: s, power: per * (last ? 1.4 : 1), stun: last ? 0.7 : 0.4,
                                   knock: heavy ? (style == .normal ? 9 : 13) : 1.5, heavy: heavy, aiDodge: aiChance,
                                   basic: style == .basic, sfx: heavy ? sig.heavyImpact : sig.impact, pitch: sig.pitch,
-                                  react: HitReact.of(clip))
+                                  react: heavy ? HitReact.finisher(clip) : HitReact.of(clip))
                     // Finisher: hard cut to a side close-up of the impact.
                     if heavy && hits > 2 { self.finisherCut(a, target) }
                     // Follow-up glide keeps combos connected.

@@ -1689,23 +1689,28 @@ final class CoreBattleScreen: Screen {
     private func hit(_ h: HitInfo) {
         let a = h.attacker, d = 1 - a
         let dm = model(d)
+        // Each blow gets the reaction that answers it (jab → head snaps from that side, hook → twisted round, body blow →
+        // doubled over, uppercut → lifted, axe kick → crumpled, push → staggered), growing with the string.
+        let blow = hitClips[a][h.hitIndex]
         let react: HitReact
         switch h.kind {
-        case .strike, .basic: react = hitClips[a][h.hitIndex].map { HitReact.of($0) } ?? .head
+        case .strike, .basic: react = blow.map { h.heavy ? HitReact.finisher($0) : HitReact.of($0) } ?? .head
         case .blast: react = .blast
         case .special, .ultimate: react = .launch
         }
+        let dir: Float = blow.map { HitReact.side($0) } ?? 0
+        let k: Float = 0.85 + 0.35 * min(1, Float(engine.sides[a].comboHits) / 8)
         switch h.stun {
         case .none:
             // Super armor: no flinch, white flash and a shield ripple.
             dm.flash()
             armorRipple(dm)
         case .light:
-            dm.react(.head, heavy: false)
+            dm.react(react == .gut ? .gut : .head, heavy: false, dir: dir, k: 0.8)
         case .combo:
-            dm.react(react == .head || react == .gut ? .spin : react, heavy: false)
+            dm.react(react, heavy: false, dir: dir, k: k)
         case .heavy, .stun, .jolt:
-            dm.react(react, heavy: h.heavy)
+            dm.react(react, heavy: h.heavy, dir: dir, k: k)
         }
         let p = dm.chestWorld + SIMD3(0, 0.1, 0)
         let am = model(a)

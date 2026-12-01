@@ -665,18 +665,23 @@ final class FighterModel {
 
     private var hitSide = 0
     /// Move-specific hit reaction. Heavy (launching) hits always use a knockdown or a launch.
-    func react(_ r: HitReact, heavy: Bool) {
+    /// Play the reaction answering a blow. `dir`: side it landed from (0 = alternate), `k`: strength.
+    func react(_ r: HitReact, heavy: Bool, dir: Float = 0, k: Float = 1) {
         hitSide += 1
-        let side: Float = hitSide % 2 == 0 ? 1 : -1
+        let side: Float = dir != 0 ? dir : (hitSide % 2 == 0 ? 1 : -1)
         let clip: Clip
         switch (r, heavy) {
         case (.slam, true): clip = Moves.slam
         case (.trip, _): clip = Moves.trip
+        case (.blowAway, true), (.stagger, true): clip = Moves.blownAway
         case (_, true): clip = Moves.launched
-        case (.gut, _): clip = Moves.hitGut
-        case (.spin, _), (.slam, _), (.launch, _): clip = Moves.hitSpin(side)
+        case (.gut, _): clip = Moves.hitFold(k)
+        case (.spin, _): clip = Moves.hitTwist(side, k)
+        case (.lift, _), (.launch, _): clip = Moves.hitLift(k)
+        case (.crumple, _), (.slam, _): clip = Moves.hitCrumple(side, k)
+        case (.stagger, _), (.blowAway, _): clip = Moves.hitStagger(k)
         case (.blast, _): clip = Moves.hitBlast
-        case (.head, _): clip = Moves.hitHead
+        case (.head, _): clip = Moves.hitSnap(side, k)
         }
         animator.play(clip)
         flash()
