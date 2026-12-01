@@ -45,7 +45,8 @@ extension BattleEngine {
         if a.blastHand, let blast = f.def.deck.first(where: { $0.kind == .blast }) {
             for i in 0..<4 { setHand(side: s, slot: i, card: blast) }
         }
-        if a.drawUltimate {
+        // Every character's main ability brings out their ultimate (while the side has ultimates left this match).
+        if ultimatesLeft(side: s) > 0 {
             let slot = sides[s].hand.firstIndex { $0 == nil } ?? 0
             setHand(side: s, slot: slot, card: f.def.ultimate)
         }

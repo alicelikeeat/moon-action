@@ -1448,8 +1448,13 @@ final class CoreBattleScreen: Screen {
         case .shieldBlocked(let s):
             callout(s == 0 ? "BLOCK" : (L10n.isZH ? "对手护盾 BLOCK" : "Foe BLOCK"), color: UIColor(hex: 0x6FC3FF), symbol: "shield.lefthalf.filled")
         case .cinematic(let s, let card):
-            banner(CoreVisuals.cardName(card), size: 22, color: CoreVisuals.kindColor(card.kind))
-            Sound.play(.charge)
+            // Cut-in banner first (the engine holds the move's startup for it), then the move's own animation.
+            let ult = card.kind == .ultimate
+            let kindName = ult ? (L10n.isZH ? "究极技" : "ULTIMATE") : (L10n.isZH ? "必杀技" : "SPECIAL")
+            let left = ult ? (L10n.isZH ? " · 剩余 \(engine.ultimatesLeft(side: s))/3" : " · \(engine.ultimatesLeft(side: s))/3 left") : ""
+            cutIn(side: s, title: CoreVisuals.cardName(card), subtitle: kindName + left,
+                  color: CoreVisuals.kindColor(card.kind), hold: ult ? 0.7 : 0.45, ultimate: ult)
+            Sound.play(ult ? .ultimate : .charge)
             if s == 0 { Haptics.rigid.impactOccurred() }
         case .ko(let s, _):
             model(s).ko()
@@ -1517,24 +1522,59 @@ final class CoreBattleScreen: Screen {
         case .gaugeTriggered(let s, let type):
             let m = model(s)
             let foe = s == 0 ? "" : (L10n.isZH ? "对手 · " : "Foe · ")
+            // Unique gauge: cut-in banner, then the gauge's own animation.
+            let left = engine.gaugeTriggersLeft(side: s)
+            let sub = (L10n.isZH ? "特殊量表 · 剩余 \(left)/3" : "UNIQUE GAUGE · \(left)/3 left")
+            let base = m.root.simdWorldPosition
             switch type {
             case .attack:
-                callout(foe + (L10n.isZH ? "攻击爆发 · +40 气 · 援护无效" : "ATTACK BURST · +40 KI"), color: UIColor(hex: 0xFF7340), symbol: "flame.fill")
+                let c = UIColor(hex: 0xFF7340)
+                cutIn(side: s, title: foe + (L10n.isZH ? "攻击爆发" : "ATTACK BURST"),
+                      subtitle: sub + (L10n.isZH ? " · +40 气 · 伤害+25%" : " · +40 KI · +25% DMG"), color: c, hold: 0.45)
+                // Flaring power-up: crouch-roar, flame aura, pillar, ground shock.
+                m.play(Moves.powerUp)
                 m.setAura(3)
-                realDelay(1.0) { m.setAura(0) }
+                realDelay(1.4) { m.setAura(0) }
+                VFX.pillar(at: base, color: c, in: fx)
+                groundShock(s, big: true)
+                FXLight.flash(in: fx, at: base + SIMD3(0, 1.2, 0), color: FXLight.hot(c), intensity: 1600, range: 6, duration: 0.5)
+                cam.fovPunch(4)
+                Sound.play(.boom, pitch: 1.2, volume: 0.7)
             case .counter:
-                callout(foe + (L10n.isZH ? "受击反制！" : "COUNTER GAUGE!"), color: UIColor(hex: 0xC49BFF), symbol: "shield.righthalf.filled")
+                let c = UIColor(hex: 0xC49BFF)
+                cutIn(side: s, title: foe + (L10n.isZH ? "受击反制" : "COUNTER"), subtitle: sub, color: c, hold: 0.35)
+                // Catch the blow and answer with a rising strike: the attacker is launched.
+                m.play(Moves.uppercut)
                 model(1 - s).react(.launch, heavy: true)
+                VFX.impact(at: model(1 - s).chestWorld, color: c, heavy: true, in: fx, scale: 1.4)
+                groundShock(s, big: true)
                 hitStop = max(hitStop, 0.12)
-                cam.shake = max(cam.shake, 0.1)
+                cam.shake = max(cam.shake, 0.12)
+                Sound.play(.heavy)
             case .release:
-                callout(foe + (L10n.isZH ? "超载形态 · 伤害+30%" : "OVERLOAD FORM · +30% DMG"), color: UIColor(hex: 0x66C0FF), symbol: "bolt.circle.fill")
-                m.setPowered(true)
+                let c = UIColor(hex: 0x66C0FF)
+                cutIn(side: s, title: foe + (L10n.isZH ? "形态解放" : "OVERLOAD FORM"),
+                      subtitle: sub + (L10n.isZH ? " · 伤害+30%" : " · +30% DMG"), color: c, hold: 0.6, ultimate: true)
+                // Transformation: a brief slow beat, power-up roar, energy explosion and a lasting glow.
+                m.play(Moves.powerUp)
+                slowUntil = max(slowUntil, realTime + 0.5)
+                realDelay(0.25) { [weak self] in
+                    guard let self else { return }
+                    VFX.explosion(at: m.chestWorld, color: c, in: self.fx)
+                    VFX.pillar(at: base, color: c, in: self.fx)
+                    m.setPowered(true)
+                    self.cam.shake = max(self.cam.shake, 0.12)
+                    Haptics.hitstop(3)
+                }
+                Sound.play(.ultimate, pitch: 1.1)
             case .autoEvade:
                 break
             }
             Sound.play(.charge)
         case .autoEvaded(let s):
+            cutIn(side: s, title: (s == 0 ? "" : (L10n.isZH ? "对手 · " : "Foe · ")) + (L10n.isZH ? "自动闪避" : "AUTO EVADE"),
+                  subtitle: L10n.isZH ? "特殊量表 · 剩余 \(engine.gaugeTriggersLeft(side: s))/3" : "UNIQUE GAUGE · \(engine.gaugeTriggersLeft(side: s))/3 left",
+                  color: UIColor(hex: 0xBFD8FF), hold: 0.3)
             let m = model(s)
             m.afterimage(in: fx)
             ghostTrail(m)
@@ -2363,6 +2403,96 @@ final class CoreBattleScreen: Screen {
                 l.center.y -= 36
                 l.alpha = 0
             }, completion: { _ in l.removeFromSuperview() })
+        }
+    }
+
+    /// Cut-in banner (special / ultimate / unique gauge): a slanted Liquid Glass band with the fighter's portrait,
+    /// the move's name and a subtitle, sliding in from the user's side and out the other; ultimates also dim the
+    /// screen and add a second gold band. Streak lines sweep through the band.
+    private func cutIn(side s: Int, title: String, subtitle: String, color: UIColor, hold: Double, ultimate: Bool = false) {
+        let w = ui.bounds.width
+        let h: CGFloat = ultimate ? 104 : 86
+        let y = ui.bounds.height * 0.3
+        let dir: CGFloat = s == 0 ? -1 : 1                      // enter from the left for us, the right for the foe
+        if ultimate {
+            let dim = UIView(frame: ui.bounds)
+            dim.backgroundColor = UIColor(white: 0, alpha: 0.38)
+            dim.isUserInteractionEnabled = false
+            dim.alpha = 0
+            ui.insertSubview(dim, at: 0)
+            UIView.animate(withDuration: 0.15) { dim.alpha = 1 } completion: { _ in
+                UIView.animate(withDuration: 0.3, delay: hold + 0.1) { dim.alpha = 0 } completion: { _ in dim.removeFromSuperview() }
+            }
+        }
+        let band = Glass.panel(radius: 0, tint: color.withAlphaComponent(0.55))
+        band.frame = CGRect(x: -20, y: y, width: w + 40, height: h)
+        band.isUserInteractionEnabled = false
+        band.transform = CGAffineTransform(a: 1, b: 0, c: -0.18, d: 1, tx: 0, ty: 0)   // slanted
+        // Edge lines.
+        for (yy, a) in [(CGFloat(0), CGFloat(0.9)), (h - 2, 0.6)] {
+            let line = UIView(frame: CGRect(x: 0, y: yy, width: w + 40, height: 2))
+            line.backgroundColor = (ultimate ? Theme.accent : UIColor.white).withAlphaComponent(a)
+            band.contentView.addSubview(line)
+        }
+        // Streaks sweeping through.
+        for i in 0..<6 {
+            let st = UIView(frame: CGRect(x: 0, y: CGFloat(10 + i * Int(h - 20) / 6), width: CGFloat.random(in: 60...160), height: 2))
+            st.backgroundColor = UIColor.white.withAlphaComponent(0.55)
+            st.center.x = s == 0 ? -100 : w + 140
+            band.contentView.addSubview(st)
+            UIView.animate(withDuration: 0.5 + Double(i) * 0.05, delay: Double(i) * 0.03, options: [.curveEaseOut]) {
+                st.center.x = s == 0 ? w + 140 : -100
+            }
+        }
+        // Portrait + text.
+        let def = engine.sides[s].current.def
+        let pic = UIImageView(image: Portraits.image(CoreVisuals.visual(def), .bust, size: CGSize(width: h * 1.3, height: h * 1.3)))
+        pic.frame = CGRect(x: s == 0 ? 30 : w - h * 1.3 + 10, y: -h * 0.15, width: h * 1.3, height: h * 1.3)
+        pic.contentMode = .scaleAspectFill
+        band.contentView.addSubview(pic)
+        let t = UILabel()
+        t.attributedText = NSAttributedString(string: title, attributes: [
+            .font: Glass.font(ultimate ? 30 : 25, .heavy), .foregroundColor: UIColor.white, .kern: L10n.isZH ? 4 : 2,
+        ])
+        t.layer.shadowColor = color.cgColor
+        t.layer.shadowOpacity = 1
+        t.layer.shadowRadius = 8
+        t.adjustsFontSizeToFitWidth = true
+        t.minimumScaleFactor = 0.5
+        let sub = UILabel()
+        sub.text = subtitle
+        sub.font = Glass.font(12, .bold)
+        sub.textColor = ultimate ? Theme.accent : UIColor.white.withAlphaComponent(0.85)
+        let textX: CGFloat = s == 0 ? 40 + h * 1.3 : 40
+        t.frame = CGRect(x: textX, y: h * 0.18, width: w - h * 1.3 - 50, height: h * 0.45)
+        sub.frame = CGRect(x: textX, y: h * 0.62, width: w - h * 1.3 - 50, height: 18)
+        t.textAlignment = s == 0 ? .left : .right
+        sub.textAlignment = t.textAlignment
+        band.contentView.addSubview(t)
+        band.contentView.addSubview(sub)
+        ui.addSubview(band)
+        let base = band.transform
+        band.transform = base.translatedBy(x: dir * (w + 80), y: 0)
+        UIView.animate(withDuration: 0.18, delay: 0, options: [.curveEaseOut]) {
+            band.transform = base
+        } completion: { _ in
+            UIView.animate(withDuration: 0.2, delay: hold, options: [.curveEaseIn]) {
+                band.transform = base.translatedBy(x: -dir * (w + 80), y: 0)
+                band.alpha = 0.6
+            } completion: { _ in band.removeFromSuperview() }
+        }
+        if ultimate {
+            // Second, thin gold band trailing the first.
+            let gold = UIView(frame: CGRect(x: -20, y: y + h + 6, width: w + 40, height: 6))
+            gold.backgroundColor = Theme.accent
+            gold.transform = CGAffineTransform(a: 1, b: 0, c: -0.18, d: 1, tx: dir * (w + 80), ty: 0)
+            gold.isUserInteractionEnabled = false
+            ui.addSubview(gold)
+            UIView.animate(withDuration: 0.22, delay: 0.05, options: [.curveEaseOut]) {
+                gold.transform = CGAffineTransform(a: 1, b: 0, c: -0.18, d: 1, tx: 0, ty: 0)
+            } completion: { _ in
+                UIView.animate(withDuration: 0.2, delay: hold) { gold.alpha = 0 } completion: { _ in gold.removeFromSuperview() }
+            }
         }
     }
 

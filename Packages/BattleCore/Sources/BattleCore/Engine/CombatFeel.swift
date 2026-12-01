@@ -117,6 +117,12 @@ public struct CombatFeelConfig: Sendable, Equatable {
     /// Vanish counter: a heavy strike (card multiplier) that knocks the attacker away and starts a combo.
     public var counterPower: Double = 0.9
 
+    // Per-match limits (same for every character)
+    /// Ultimates a side can use per match.
+    public var maxUltimates: Int = 3
+    /// Unique-gauge triggers (burst / overload / auto-evade / counter) a side gets per match.
+    public var maxGaugeTriggers: Int = 3
+
     // Knockdown
     /// After a knockback nobody chained into: time on the ground (invulnerable, no actions) before getting up.
     public var getUpTime: Double = 0.55

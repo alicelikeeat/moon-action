@@ -92,6 +92,9 @@ public struct SideState: Sendable {
 
     /// A special cover change was used during the opponent's current combo.
     public internal(set) var specialCoverUsed = false
+    /// Per-match usage (capped by `feel.maxUltimates` / `feel.maxGaugeTriggers`, the same for every character).
+    public internal(set) var ultimatesUsed = 0
+    public internal(set) var gaugeTriggersUsed = 0
 
     /// Input buffer: one movement / card / vanish / charge / switch input pressed in the last frames of a lock,
     /// fired on the first frame it becomes legal (until `queuedUntil`).

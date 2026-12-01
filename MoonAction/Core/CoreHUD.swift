@@ -55,6 +55,9 @@ final class CoreHUDModel: ObservableObject {
     @Published var auto = false
     /// Unique gauge (nil = fighter has none).
     @Published var gaugeType: UniqueGaugeType?
+    /// Per-match uses left (same cap for every character).
+    @Published var gaugeLeft = 3
+    @Published var ultimatesLeft = 3
     @Published var gauge = 0
     @Published var overload = false
     @Published var canRush = false
@@ -98,7 +101,9 @@ final class CoreHUDModel: ObservableObject {
         set(\.combo, p.comboHits)
         set(\.zone, e.zone)
         set(\.orbs, p.orbs)
-        set(\.gaugeType, p.current.def.gauge)
+        set(\.gaugeType, e.gaugeType(0))
+        set(\.gaugeLeft, e.gaugeTriggersLeft(side: 0))
+        set(\.ultimatesLeft, e.ultimatesLeft(side: 0))
         set(\.gauge, Int(p.current.gauge))
         set(\.overload, p.current.overload)
         set(\.canRush, e.canRush(side: 0))
@@ -405,6 +410,10 @@ struct CoreBottomHUD: View {
                         }
                         SwiftUI.Text(m.overload ? (L10n.isZH ? "超载" : "OVERLOAD") : (L10n.isZH ? g.nameZH : g.rawValue.uppercased()))
                             .font(.system(size: 8, weight: .heavy)).foregroundStyle(Self.gaugeColor(g)).lineLimit(1)
+                        // Uses left this match (gauge / ultimate).
+                        SwiftUI.Text((L10n.isZH ? "量表 " : "G ") + "\(m.gaugeLeft)/3 · " + (L10n.isZH ? "究极 " : "U ") + "\(m.ultimatesLeft)/3")
+                            .font(.system(size: 7, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(0.8))
+                            .lineLimit(1).fixedSize()
                     }
                 }
                 HPSphere(hp: m.player.hp, maxHP: m.player.maxHP, size: 68)

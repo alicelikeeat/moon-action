@@ -80,11 +80,14 @@ final class CombatMathTests: XCTestCase {
 final class ComboHitScalingTests: XCTestCase {
     func testHitCountCompensation() {
         XCTAssertEqual(CombatMath.hitScale(comboHit: 1), 1)
-        XCTAssertEqual(CombatMath.hitScale(comboHit: 10), 1, "first 10 hits at full damage")
-        XCTAssertEqual(CombatMath.hitScale(comboHit: 11), 0.975, accuracy: 1e-9)
-        XCTAssertEqual(CombatMath.hitScale(comboHit: 999), CombatMath.minHitScale, "floor 3 %")
+        XCTAssertEqual(CombatMath.hitScale(comboHit: 9), 1, "hits 1–9 at full damage")
+        XCTAssertEqual(CombatMath.hitScale(comboHit: 10), 0.7, "10+ hits: 70 %")
+        XCTAssertEqual(CombatMath.hitScale(comboHit: 19), 0.7)
+        XCTAssertEqual(CombatMath.hitScale(comboHit: 20), 0.6, "20+ hits: 60 %")
+        XCTAssertEqual(CombatMath.hitScale(comboHit: 30), 0.3, "30+ hits: 30 %")
+        XCTAssertEqual(CombatMath.hitScale(comboHit: 999), CombatMath.minHitScale)
         let at99 = CombatMath.comboTotal(cardIndex: 17, comboHit: 99)
-        XCTAssertTrue((0.03...0.08).contains(at99), "99-hit combo deals only a few percent, got \(at99)")
+        XCTAssertEqual(at99, 0.5 * 0.3, accuracy: 1e-9, "late card table × 30 %")
         for h in 2...200 {
             XCTAssertLessThanOrEqual(CombatMath.hitScale(comboHit: h), CombatMath.hitScale(comboHit: h - 1), "monotonic")
         }

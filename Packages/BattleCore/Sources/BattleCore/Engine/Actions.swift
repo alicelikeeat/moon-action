@@ -111,6 +111,11 @@ extension BattleEngine {
 
     mutating func playCard(_ s: Int, slot: Int, _ events: inout [BattleEvent]) -> Bool {
         guard canPlay(side: s, slot: slot), let hc = sides[s].hand[slot] else { return false }
+        if hc.card.kind == .ultimate {
+            // Ultimates: at most `feel.maxUltimates` per match per side.
+            guard sides[s].ultimatesUsed < feel.maxUltimates else { return false }
+            sides[s].ultimatesUsed += 1
+        }
         let card = hc.card
         sides[s].ki -= cost(of: card, side: s)
         sides[s].hand[slot] = nil
@@ -147,7 +152,8 @@ extension BattleEngine {
         case .special, .ultimate:
             // Cinematic freeze (cut-in) + the special's own startup frames.
             let fp = feel.profile(.special)
-            let startup = card.kind == .ultimate ? 0.8 : 0.55
+            // The cut-in banner plays first, then the move's own animation.
+            let startup = card.kind == .ultimate ? 1.15 : 0.8
             cinematicUntil = time + startup
             events.append(.cinematic(side: s, card: card))
             let times = (0..<max(1, card.hits)).map { time + startup + Double($0) * fp.intervalTime }

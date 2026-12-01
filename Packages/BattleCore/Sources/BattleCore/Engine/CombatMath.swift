@@ -50,15 +50,15 @@ public enum CombatMath {
         comboTable[min(comboTable.count - 1, max(0, cardIndex - 1))]
     }
 
-    /// Hit-count compensation (second layer): full damage for the first 10 hits of a combo, then −2.5 % per hit
-    /// (compounded), never below 3 %. Together with the card table the 99th hit lands at ≈ 5 %.
+    /// Hit-count compensation (second layer), in steps: hits 1–9 at full damage, 10–19 at 70 %, 20–29 at 60 %,
+    /// 30 and beyond at 30 % (stacked with the card-order table).
     public static let freeHits = 10
-    public static let perHitDecay = 0.975
-    public static let minHitScale = 0.03
+    public static let hitScaleSteps: [(from: Int, scale: Double)] = [(30, 0.3), (20, 0.6), (10, 0.7)]
+    public static var minHitScale: Double { hitScaleSteps.map(\.scale).min() ?? 1 }
 
     public static func hitScale(comboHit: Int) -> Double {
-        let extra = max(0, comboHit - freeHits)
-        return max(minHitScale, pow(perHitDecay, Double(extra)))
+        for step in hitScaleSteps where comboHit >= step.from { return step.scale }
+        return 1
     }
 
     /// Total combo compensation for a hit: card order × hit count.

@@ -1,3 +1,13 @@
+## 必杀 / 究极 / 特殊量表专属演出 · 每场次数上限 · 连击伤害再削弱 · Cut-ins, per-match limits, steeper combo scaling
+- 必杀、究极、特殊量表触发时先出现横幅：斜切的液态玻璃横条从己方一侧滑入，带角色头像、招式名和"必杀技 / 究极技 / 特殊量表 · 剩余 x/3"，再滑出；究极技额外压暗画面并加一条金色横条。横幅出现时招式起手顿住（必杀 0.8 秒、究极 1.15 秒），横幅之后才是招式动画
+  Specials, ultimates and unique-gauge triggers open with a cut-in banner: a slanted Liquid Glass band slides in from the user's side with the portrait, the move name and "Special / Ultimate / Unique gauge · x/3 left", then slides out; ultimates also dim the screen and add a gold band. The move's startup waits for the banner (special 0.8 s, ultimate 1.15 s) before its animation plays
+- 特殊量表各有专属触发动画：攻击爆发——蓄力怒吼、火焰气场、光柱、地面冲击波；受击反制——接住攻击上勾拳反击，把对手打飞；形态解放——短暂慢放、怒吼、能量爆炸、光柱，之后持续发光；自动闪避——残影瞬移
+  Each unique gauge has its own trigger animation: attack burst — power-up roar, flame aura, pillar, ground shock; counter — catch the blow and launch the attacker with a rising strike; overload — brief slow-mo, roar, energy explosion, pillar, then a lasting glow; auto-evade — afterimage blink
+- 每场比赛上限，所有角色一致：究极最多 3 次、特殊量表触发最多 3 次（每方）；所有角色的主能力都会抽出究极（还有次数时）；所有角色都有特殊量表（原来没有的角色使用"攻击爆发"）；界面显示剩余次数
+  Per-match limits, the same for every character: at most 3 ultimates and 3 unique-gauge triggers per side; every character's main ability draws their ultimate (while uses remain); every character has a unique gauge (those without one get attack burst); the HUD shows the uses left
+- 连击伤害再削弱（按连击数分段，叠加原有的按卡顺序衰减）：1–9 击 100%，10–19 击 70%，20–29 击 60%，30 击以上 30%
+  Combo damage scaled harder (by hit count, stacked with the card-order table): hits 1–9 100 %, 10–19 70 %, 20–29 60 %, 30+ 30 %
+
 ## 必杀动画修正 · Special-move fixes
 - 镜头不再穿进人物：必杀镜头离施法者较近，双方贴身时镜头会进到人物体内（整屏黑色剪影）或被手臂挡住；现在镜头与每个角色至少保持 1.9 米水平距离，会自动向外推开
   The camera no longer goes inside fighters: the special shot sits close to the attacker and, at close range, could end up inside a body (a black silhouette filling the screen) or behind an arm; it now keeps at least 1.9 m horizontally from each fighter and is pushed out automatically

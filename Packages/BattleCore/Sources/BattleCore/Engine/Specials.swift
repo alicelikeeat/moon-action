@@ -46,7 +46,12 @@ extension Tune {
 extension BattleEngine {
     // MARK: Unique gauges
 
-    func gaugeType(_ s: Int) -> UniqueGaugeType? { sides[s].current.def.gauge }
+    /// Every character has a unique gauge (those without their own get the attack burst).
+    public func gaugeType(_ s: Int) -> UniqueGaugeType? { sides[s].current.def.gauge ?? .attack }
+
+    /// Gauge triggers left this match (the same cap for every character).
+    public func gaugeTriggersLeft(side s: Int) -> Int { max(0, feel.maxGaugeTriggers - sides[s].gaugeTriggersUsed) }
+    public func ultimatesLeft(side s: Int) -> Int { max(0, feel.maxUltimates - sides[s].ultimatesUsed) }
 
     /// Extra damage-up from gauges (attack burst / overload).
     func gaugeDamageBonus(_ s: Int) -> Double {
@@ -55,7 +60,7 @@ extension BattleEngine {
     }
 
     mutating func addGauge(_ s: Int, _ amount: Double, _ events: inout [BattleEvent]) {
-        guard gaugeType(s) != nil, !sides[s].current.isKO else { return }
+        guard gaugeType(s) != nil, !sides[s].current.isKO, gaugeTriggersLeft(side: s) > 0 else { return }
         if gaugeType(s) == .release && sides[s].current.overload { return }
         if gaugeType(s) == .counter && sides[s].current.counterUses >= Tune.counterMaxUses { return }
         sides[s].current.gauge = min(100, sides[s].current.gauge + amount)
@@ -68,11 +73,13 @@ extension BattleEngine {
             sides[s].coverNullUntil = max(sides[s].coverNullUntil, time + Tune.attackBurstDuration)
             sides[s].current.attackBurstUntil = time + Tune.attackBurstDuration
             grantSpecial(s, &events)
+            sides[s].gaugeTriggersUsed += 1
             events.append(.gaugeTriggered(side: s, type: .attack))
         case .release?:
             // Permanent overload form.
             sides[s].current.overload = true
             sides[s].fastDrawUntil = .infinity
+            sides[s].gaugeTriggersUsed += 1
             events.append(.gaugeTriggered(side: s, type: .release))
         default: break
         }
@@ -89,7 +96,7 @@ extension BattleEngine {
     mutating func stepGauges(_ dt: Double, _ events: inout [BattleEvent]) {
         for s in 0..<2 {
             let f = sides[s].current
-            guard let g = f.def.gauge, !f.isKO else { continue }
+            guard let g = gaugeType(s), !f.isKO, gaugeTriggersLeft(side: s) > 0 else { continue }
             switch g {
             case .autoEvade:
                 let rate = Tune.autoEvadeRegen * (f.phase == .moving ? 2 : 1)
@@ -117,7 +124,8 @@ extension BattleEngine {
             return false
         }
         var t = sides[d].current
-        switch t.def.gauge {
+        guard gaugeTriggersLeft(side: d) > 0 else { return false }
+        switch gaugeType(d) {
         case .autoEvade? where t.gauge >= Tune.autoEvadeCost && (t.phase == .idle || t.phase == .moving || t.phase == .charging):
             t.gauge -= Tune.autoEvadeCost
             t.phase = .vanishing
@@ -126,6 +134,7 @@ extension BattleEngine {
             t.action = nil
             sides[d].current = t
             shots.removeAll { $0.target == d && $0.fromCard }
+            sides[d].gaugeTriggersUsed += 1
             events.append(.autoEvaded(side: d))
             return true
         case .counter? where t.gauge >= 100 && t.counterUses < Tune.counterMaxUses:
@@ -143,6 +152,7 @@ extension BattleEngine {
             sides[a].combo.reset()
             moveGap(to: (Tune.zoneGap[.mid] ?? 6.5) - 1.5, over: 0.3)
             grantSpecial(d, &events)
+            sides[d].gaugeTriggersUsed += 1
             events.append(.gaugeTriggered(side: d, type: .counter))
             return true
         default:
