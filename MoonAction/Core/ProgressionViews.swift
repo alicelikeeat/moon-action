@@ -75,7 +75,8 @@ struct ProgressionRootView: View {
     var body: some View {
         VStack(spacing: 10) {
             HStack {
-                Button(action: onBack) { Image(systemName: "chevron.left").font(.system(size: 17, weight: .semibold)).padding(10).card(14) }
+                Button(action: onBack) { Image(systemName: "chevron.left").font(.system(size: 17, weight: .semibold)).frame(width: 24, height: 24) }
+                    .lgButton(shape: .circle)
                 Spacer()
                 MaterialsBar(m: save.data.materials)
             }
@@ -133,7 +134,7 @@ struct TeamSelectView: View {
                     HStack(spacing: 10) {
                         ForEach(Array(save.data.team.enumerated()), id: \.offset) { i, id in
                             if let d = FighterRoster.byID(id) {
-                                VStack(spacing: 4) {
+                                Button { removeOrLead(id) } label: { VStack(spacing: 4) {
                                     PortraitImage(def: d, size: 72)
                                         .overlay(alignment: .topLeading) {
                                             if i == 0 {
@@ -143,8 +144,8 @@ struct TeamSelectView: View {
                                     SwiftUI.Text(CoreVisuals.name(d)).font(.system(size: 10, weight: .semibold)).lineLimit(1)
                                     RarityBadge(rarity: d.rarity)
                                 }
-                                .frame(maxWidth: .infinity)
-                                .onTapGesture { removeOrLead(id) }
+                                .frame(maxWidth: .infinity) }
+                                .lgButton(shape: .rounded(16))
                             }
                         }
                     }
@@ -159,12 +160,15 @@ struct TeamSelectView: View {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 10) {
                         ForEach(FighterRoster.everyone) { d in
                             let inTeam = save.data.team.contains(d.id)
-                            VStack(spacing: 3) {
-                                PortraitImage(def: d, size: 60).opacity(inTeam ? 0.4 : 1)
-                                SwiftUI.Text("Lv.\(save.data.progress(d.id).level) · \(save.data.progress(d.id).stars)★")
-                                    .font(.system(size: 9, weight: .medium, design: .monospaced))
+                            Button { add(d.id) } label: {
+                                VStack(spacing: 3) {
+                                    PortraitImage(def: d, size: 60).opacity(inTeam ? 0.4 : 1)
+                                    SwiftUI.Text("Lv.\(save.data.progress(d.id).level) · \(save.data.progress(d.id).stars)★")
+                                        .font(.system(size: 9, weight: .medium, design: .monospaced))
+                                }
+                                .frame(maxWidth: .infinity)
                             }
-                            .onTapGesture { add(d.id) }
+                            .lgButton(shape: .rounded(14))
                         }
                     }
                 }
@@ -201,10 +205,10 @@ struct TeamSelectView: View {
                         Image(systemName: "play.fill")
                         SwiftUI.Text(zh("出战", "BATTLE")).font(.system(size: 18, weight: .heavy))
                     }
-                    .frame(maxWidth: .infinity).padding(.vertical, 14)
-                    .background(RoundedRectangle(cornerRadius: 18).fill(Color(Theme.accent)))
+                    .frame(maxWidth: .infinity).padding(.vertical, 6)
                     .foregroundStyle(.black)
                 }
+                .lgButton(prominent: true, tint: Color(Theme.accent), shape: .rounded(18))
                 .disabled(save.data.team.count < 3)
                 SwiftUI.Text(zh("战绩 \(save.data.wins) 胜 \(save.data.losses) 负", "Record \(save.data.wins)W \(save.data.losses)L"))
                     .font(.system(size: 11)).opacity(0.6)
@@ -250,7 +254,7 @@ struct FighterListView: View {
                 VStack(spacing: 8) {
                     ForEach(FighterRoster.everyone) { d in
                         let p = save.data.progress(d.id)
-                        HStack(spacing: 12) {
+                        Button { selected = d.id } label: { HStack(spacing: 12) {
                             PortraitImage(def: d, size: 54)
                             VStack(alignment: .leading, spacing: 3) {
                                 HStack(spacing: 6) {
@@ -264,8 +268,8 @@ struct FighterListView: View {
                             Spacer()
                             Image(systemName: "chevron.right").opacity(0.5)
                         }
-                        .padding(10).card(16)
-                        .onTapGesture { selected = d.id }
+                        .padding(4) }
+                        .lgButton(shape: .rounded(16))
                     }
                 }
                 .padding(.bottom, 30)
@@ -306,6 +310,7 @@ struct CharacterDetailView: View {
             VStack(spacing: 12) {
                 HStack {
                     Button(action: onBack) { Label(zh("返回", "Back"), systemImage: "chevron.left").font(.system(size: 13, weight: .semibold)) }
+                        .lgButton()
                     Spacer()
                 }
                 portraitCard
@@ -387,19 +392,19 @@ struct CharacterDetailView: View {
                 Spacer()
                 SwiftUI.Text("\(p.stars)★ / 14★").font(.system(size: 15, weight: .heavy, design: .monospaced)).foregroundStyle(.yellow)
             }
-            ProgressView(value: Double(p.level), total: 5000).tint(.cyan)
+            LGGauge(fraction: Double(p.level) / 5000, color: .cyan, height: 8)
             HStack(spacing: 8) {
                 ForEach([10, 100, 1000], id: \.self) { n in
                     Button("+\(n)") { save.data.levelUp(def.id, by: n); Haptics.select() }
-                        .buttonStyle(.bordered).disabled(p.level >= 5000 || save.data.materials.expBooks == 0)
+                        .lgButton().disabled(p.level >= 5000 || save.data.materials.expBooks == 0)
                 }
-                Button(zh("满级", "MAX")) { save.data.maxLevel(def.id); Haptics.success() }.buttonStyle(.bordered).tint(.cyan)
+                Button(zh("满级", "MAX")) { save.data.maxLevel(def.id); Haptics.success() }.lgButton(tint: .cyan)
             }
             HStack {
                 Button(zh("升星（\(Progression.starCost(from: p.stars)) 星魂）", "Star up (\(Progression.starCost(from: p.stars)) souls)")) {
                     if save.data.starUp(def.id) { Haptics.success() }
                 }
-                .buttonStyle(.borderedProminent).tint(.yellow).foregroundStyle(.black)
+                .foregroundStyle(.black).lgButton(prominent: true, tint: .yellow)
                 .disabled(p.stars >= 14 || save.data.materials.starSouls < Progression.starCost(from: p.stars))
                 Spacer()
             }
@@ -424,10 +429,9 @@ struct CharacterDetailView: View {
                             Spacer()
                         }
                     }
-                    .padding(10)
-                    .background(RoundedRectangle(cornerRadius: 12).fill(.white.opacity(0.06)))
+                    .padding(2)
                 }
-                .buttonStyle(.plain)
+                .lgButton(shape: .rounded(12))
             }
         }
         .padding(14).card()
@@ -525,7 +529,7 @@ struct EquipmentForgeView: View {
                                 Button(zh("重铸第 \(s + 1) 槽", "Reforge slot \(s + 1)")) {
                                     if save.data.reforge(itemID: item.id, slot: s, secure: secure, rng: &rng) { Haptics.select() }
                                 }
-                                .buttonStyle(.bordered)
+                                .lgButton()
                                 .disabled(save.data.materials.reforgeStones < (secure ? 3 : 1))
                             }
                             Spacer()
@@ -583,10 +587,10 @@ struct CoreResultView: View {
             .padding(16).card()
             Button(action: onContinue) {
                 SwiftUI.Text(zh("继续", "CONTINUE")).font(.system(size: 17, weight: .heavy))
-                    .frame(maxWidth: .infinity).padding(.vertical, 13)
-                    .background(RoundedRectangle(cornerRadius: 16).fill(Color(Theme.accent)))
+                    .frame(maxWidth: .infinity).padding(.vertical, 6)
                     .foregroundStyle(.black)
             }
+            .lgButton(prominent: true, tint: Color(Theme.accent), shape: .rounded(16))
         }
         .padding(24)
         .foregroundStyle(.white)

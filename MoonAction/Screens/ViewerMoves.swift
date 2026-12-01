@@ -108,12 +108,10 @@ struct ViewerMovePanel: View {
                         } label: {
                             Label(c.name, systemImage: c.symbol)
                                 .font(.system(size: 13, weight: .semibold))
-                                .padding(.horizontal, 12).frame(height: 34)
+                                .frame(height: 22)
                                 .foregroundStyle(category == c.id ? Color.black : Color.white)
-                                .background(Capsule().fill(category == c.id ? Color(Theme.accent) : Color.clear))
-                                .lgCapsule(interactive: true)
                         }
-                        .buttonStyle(.plain)
+                        .lgButton(prominent: category == c.id, tint: category == c.id ? .white : nil)
                     }
                 }
                 .padding(.horizontal, 14)
@@ -129,11 +127,10 @@ struct ViewerMovePanel: View {
                             SwiftUI.Text(mv.name)
                                 .font(.system(size: 13, weight: .semibold))
                                 .lineLimit(1).minimumScaleFactor(0.7)
-                                .frame(maxWidth: .infinity, minHeight: 40)
-                                .foregroundStyle(.white)
-                                .lg(14, tint: last == mv.id ? Color(Theme.accent).opacity(0.6) : nil, interactive: true)
+                                .frame(maxWidth: .infinity, minHeight: 28)
+                                .foregroundStyle(last == mv.id ? Color.black : Color.white)
                         }
-                        .buttonStyle(.plain)
+                        .lgButton(prominent: last == mv.id, tint: last == mv.id ? .white : nil, shape: .rounded(14))
                     }
                 }
                 .padding(.horizontal, 14)

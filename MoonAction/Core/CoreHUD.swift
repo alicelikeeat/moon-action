@@ -147,27 +147,23 @@ private extension View {
 struct ElementBadge: View {
     let element: BattleCore.Element
     var body: some View {
-        SwiftUI.Text(L10n.isZH ? element.nameZH : element.nameEN)
-            .font(.system(size: 9, weight: .bold))
-            .padding(.horizontal, 5).padding(.vertical, 1.5)
-            .background(Capsule().fill(Color(CoreVisuals.color(element)).opacity(0.85)))
-            .foregroundStyle(Color.black.opacity(0.8))
+        // Colour → a glossy sphere; the label sits on clear glass.
+        HStack(spacing: 3) {
+            LGSphere(color: Color(CoreVisuals.color(element)), size: 9)
+            SwiftUI.Text(L10n.isZH ? element.nameZH : element.nameEN)
+                .font(.system(size: 9, weight: .bold))
+                .foregroundStyle(.white)
+        }
+        .padding(.horizontal, 5).padding(.vertical, 1.5)
+        .lgCapsule()
     }
 }
 
+/// Gauge on native Liquid Glass: white-filled glass bar + a sphere gauge carrying its colour (Ki, unique gauges).
 struct HPBar: View {
     let fraction: Double
     let color: Color
-    var body: some View {
-        GeometryReader { g in
-            ZStack(alignment: .leading) {
-                Capsule().fill(.white.opacity(0.15))
-                Capsule().fill(color).frame(width: max(0, g.size.width * fraction))
-            }
-        }
-        .frame(height: 6)
-        .animation(.easeOut(duration: 0.2), value: fraction)
-    }
+    var body: some View { LGGauge(fraction: fraction, color: color, height: 7, sphere: true) }
 }
 
 /// DBL-style health color: green → yellow → red as HP drops.
@@ -175,36 +171,15 @@ func hpColor(_ f: Double) -> Color {
     f > 0.5 ? Color(red: 0.36, green: 0.93, blue: 0.36) : (f > 0.2 ? Color(red: 1, green: 0.84, blue: 0.25) : Color(red: 1, green: 0.32, blue: 0.28))
 }
 
-/// Parallelogram HP bar (slanted ends), the battle HUD's signature shape.
+/// Parallelogram HP bar on native Liquid Glass (Control Center style white fill); the HP state colour lives in a
+/// sphere gauge at the bar's end.
 struct SlantBar: View {
     let fraction: Double
     var height: CGFloat = 12
     var skew: CGFloat = 8
+    var fromRight = false
     var body: some View {
-        GeometryReader { g in
-            ZStack(alignment: .leading) {
-                Slant(skew: skew).fill(Color.black.opacity(0.55))
-                Slant(skew: skew).fill(hpColor(fraction))
-                    .frame(width: max(0, g.size.width * fraction))
-                    .shadow(color: hpColor(fraction).opacity(0.6), radius: 4)
-                Slant(skew: skew).stroke(Color.white.opacity(0.35), lineWidth: 0.8)
-            }
-        }
-        .frame(height: height)
-        .animation(.easeOut(duration: 0.25), value: fraction)
-    }
-
-    struct Slant: Shape {
-        let skew: CGFloat
-        func path(in r: CGRect) -> Path {
-            var p = Path()
-            p.move(to: CGPoint(x: r.minX + skew, y: r.minY))
-            p.addLine(to: CGPoint(x: r.maxX, y: r.minY))
-            p.addLine(to: CGPoint(x: r.maxX - skew, y: r.maxY))
-            p.addLine(to: CGPoint(x: r.minX, y: r.maxY))
-            p.closeSubpath()
-            return p
-        }
+        LGGauge(fraction: fraction, color: hpColor(fraction), height: height, skew: skew, fromRight: fromRight, sphere: true)
     }
 }
 
@@ -256,24 +231,24 @@ struct CoreTopHUD: View {
                 OutlinedNumber(text: "\(m.timer)", size: 30)
                 HStack(spacing: 6) {
                     Button(action: m.onPause) {
-                        Image(systemName: "pause.fill").font(.system(size: 11, weight: .bold)).frame(width: 30, height: 30)
-                            .background(Circle().fill(Color.black.opacity(0.45)))
+                        Image(systemName: "pause.fill").font(.system(size: 11, weight: .bold)).frame(width: 18, height: 18)
                     }
+                    .lgButton(shape: .circle)
+                    // On = solid white, like a Control Center toggle.
                     Button(action: m.onAuto) {
                         SwiftUI.Text(m.auto ? (L10n.isZH ? "自动中" : "AUTO") : (L10n.isZH ? "自动" : "AUTO"))
-                            .font(.system(size: 10, weight: .bold)).padding(.horizontal, 9).frame(height: 30)
-                            .background(Capsule().fill(m.auto ? Color(Theme.accent).opacity(0.85) : Color.black.opacity(0.45)))
+                            .font(.system(size: 10, weight: .bold)).frame(height: 18)
                             .foregroundStyle(m.auto ? Color.black : Color.white)
                     }
+                    .lgButton(prominent: m.auto, tint: m.auto ? .white : nil)
                 }
                 SwiftUI.Text(zoneName).font(.system(size: 10, weight: .bold))
                     .padding(.horizontal, 8).frame(height: 20)
-                    .background(Capsule().fill(Color.black.opacity(0.45)))
+                    .lgCapsule()
             }
-            .buttonStyle(.plain)
             Spacer(minLength: 0)
             VStack(alignment: .trailing, spacing: 3) {
-                SlantBar(fraction: Double(m.enemy.hp) / Double(max(1, m.enemy.maxHP)), height: 14, skew: 10)
+                SlantBar(fraction: Double(m.enemy.hp) / Double(max(1, m.enemy.maxHP)), height: 14, skew: 10, fromRight: true)
                     .frame(maxWidth: 270)
                 HStack(spacing: 6) {
                     ElementBadge(element: m.enemy.element)
@@ -333,39 +308,30 @@ struct CoreBottomHUD: View {
                 VStack(alignment: .trailing, spacing: 6) {
                     if m.abilityIn >= 0 {
                         Button(action: m.onAbility) {
-                            ZStack {
-                                Circle().fill(m.abilityReady ? Color(Theme.accent) : Color.black.opacity(0.5))
-                                VStack(spacing: 0) {
-                                    Image(systemName: "star.fill").font(.system(size: 14, weight: .bold))
-                                    SwiftUI.Text(m.abilityReady ? (L10n.isZH ? "主能力" : "ABL") : "\(m.abilityIn)")
-                                        .font(.system(size: 8, weight: .heavy))
-                                }
-                                .foregroundStyle(m.abilityReady ? Color.black : Color.white.opacity(0.7))
+                            VStack(spacing: 0) {
+                                Image(systemName: "star.fill").font(.system(size: 14, weight: .bold))
+                                SwiftUI.Text(m.abilityReady ? (L10n.isZH ? "主能力" : "ABL") : "\(m.abilityIn)")
+                                    .font(.system(size: 8, weight: .heavy))
                             }
-                            .frame(width: 44, height: 44)
+                            .foregroundStyle(m.abilityReady ? Color.black : Color.white.opacity(0.7))
+                            .frame(width: 30, height: 30)
                         }
-                        .buttonStyle(.plain)
+                        .lgButton(prominent: m.abilityReady, tint: m.abilityReady ? Color(Theme.accent) : nil, shape: .circle)
                         .disabled(!m.abilityReady)
                     }
                     if m.canRush {
                         Button(action: m.onRush) {
                             SwiftUI.Text(L10n.isZH ? "升龙" : "RUSH").font(.system(size: 11, weight: .black)).italic()
-                                .padding(.horizontal, 10).frame(height: 30)
-                                .background(Capsule().fill(Color(Theme.accent)))
+                                .frame(height: 18)
                                 .foregroundStyle(.black)
                         }
-                        .buttonStyle(.plain)
+                        .lgButton(prominent: true, tint: Color(Theme.accent))
                     }
                     // Rising Rush orbs, vertical like the reference.
-                    VStack(spacing: 4) {
-                        ForEach(0..<7, id: \.self) { i in
-                            Circle()
-                                .fill(6 - i < m.orbs ? RadialGradient(colors: [Color(red: 1, green: 0.85, blue: 0.4), .orange],
-                                                                      center: .topLeading, startRadius: 1, endRadius: 12)
-                                                     : RadialGradient(colors: [Color.white.opacity(0.12), Color.white.opacity(0.06)],
-                                                                      center: .center, startRadius: 1, endRadius: 12))
-                                .overlay(Circle().stroke(Color.white.opacity(0.25), lineWidth: 0.6))
-                                .frame(width: 15, height: 15)
+                    // Seven orbs: clear glass when empty, glossy gold spheres when charged.
+                    LGContainer(spacing: 4) {
+                        VStack(spacing: 4) {
+                            ForEach(0..<7, id: \.self) { i in LGOrb(lit: 6 - i < m.orbs, size: 16) }
                         }
                     }
                 }
@@ -379,7 +345,8 @@ struct CoreBottomHUD: View {
                 // Ki ring with the number beside it.
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(alignment: .lastTextBaseline, spacing: 2) {
-                        Ring(value: Double(m.ki) / 100, color: Color(red: 0.25, green: 0.9, blue: 0.85), size: 40, line: 5)
+                        // Ki carries a colour → a glass sphere filled with teal liquid.
+                        LGSphereGauge(value: Double(m.ki) / 100, color: Color(red: 0.2, green: 0.85, blue: 0.8), size: 42)
                         OutlinedNumber(text: "\(m.ki)", size: 22)
                     }
                 }
@@ -450,15 +417,7 @@ private struct VanishGauge: View {
             Image(systemName: "figure.run").font(.system(size: 12, weight: .bold)).foregroundStyle(.white)
             SwiftUI.Text(L10n.isZH ? "瞬移" : "VANISH").font(.system(size: 11, weight: .heavy)).foregroundStyle(.white)
                 .shadow(color: .black.opacity(0.6), radius: 1)
-            GeometryReader { g in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Color.white.opacity(0.12))
-                    Capsule().fill(LinearGradient(colors: [c.opacity(0.7), c], startPoint: .leading, endPoint: .trailing))
-                        .frame(width: g.size.width * CGFloat(min(100, value)) / 100)
-                        .shadow(color: c.opacity(ready ? 0.9 : 0), radius: ready ? 6 : 0)
-                }
-            }
-            .frame(height: 8)
+            LGGauge(fraction: Double(min(100, value)) / 100, color: c, height: 9, sphere: ready)
             SwiftUI.Text(ready ? (L10n.isZH ? "可瞬移" : "READY") : "\(value)%")
                 .font(.system(size: 11, weight: .heavy, design: .rounded))
                 .foregroundStyle(ready ? c : .white)
@@ -467,25 +426,6 @@ private struct VanishGauge: View {
         }
         .padding(.horizontal, 12).padding(.vertical, 7)
         .lgCapsule(tint: ready ? c.opacity(0.35) : nil)
-        .animation(.easeOut(duration: 0.2), value: value)
-    }
-}
-
-private struct Ring: View {
-    let value: Double
-    let color: Color
-    var size: CGFloat
-    var line: CGFloat
-    var body: some View {
-        ZStack {
-            Circle().fill(Color.clear).lgCircle()
-            Circle().stroke(Color.white.opacity(0.12), lineWidth: line)
-            Circle().trim(from: 0, to: max(0, min(1, value)))
-                .stroke(color, style: StrokeStyle(lineWidth: line, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-                .shadow(color: color.opacity(0.7), radius: 3)
-        }
-        .frame(width: size, height: size)
         .animation(.easeOut(duration: 0.2), value: value)
     }
 }
@@ -501,17 +441,8 @@ struct CoreClashOverlay: View {
                     .font(.system(size: 30, weight: .black)).italic()
                     .foregroundStyle(LinearGradient(colors: [.yellow, .orange], startPoint: .top, endPoint: .bottom))
                     .shadow(color: .orange.opacity(0.8), radius: 8)
-                GeometryReader { g in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(Color.white.opacity(0.12))
-                        Capsule().fill(LinearGradient(colors: [.orange, .yellow, .white], startPoint: .leading, endPoint: .trailing))
-                            .frame(width: g.size.width * CGFloat(v) / 999)
-                            .shadow(color: .yellow.opacity(0.8), radius: 6)
-                        // Sweet-spot marker near the top of the range.
-                        Rectangle().fill(Color.white.opacity(0.8)).frame(width: 2).offset(x: g.size.width * 0.9)
-                    }
-                }
-                .frame(height: 16)
+                // 0–999 on a white glass slider; the marker is the sweet spot near the top of the range.
+                LGGauge(fraction: Double(v) / 999, color: .orange, height: 18, marker: 0.9)
                 SwiftUI.Text("\(v)")
                     .font(.system(size: 46, weight: .heavy, design: .rounded))
                     .foregroundStyle(m.clashLocked != nil ? Color(Theme.accent) : .white)
@@ -557,15 +488,13 @@ struct CoreRushOverlay: View {
                                     SwiftUI.Text("—")
                                 }
                             }
-                            .frame(maxWidth: .infinity, minHeight: 96)
-                            .padding(6)
-                            .lg(16, tint: guessing ? Color.purple.opacity(0.4) : Color.orange.opacity(0.4), interactive: true)
+                            .frame(maxWidth: .infinity, minHeight: 84)
                         }
-                        .buttonStyle(.plain)
+                        .lgButton(tint: guessing ? Color.purple : Color.orange, shape: .rounded(16))
                     }
                 }
                 if guessing {
-                    ProgressView(value: max(0, min(1, m.rushTimeLeft / 3))).tint(.yellow)
+                    LGGauge(fraction: max(0, min(1, m.rushTimeLeft / 3)), color: .yellow, height: 8)
                     SwiftUI.Text(String(format: "%.1f s", m.rushTimeLeft)).font(.system(size: 12, weight: .semibold, design: .monospaced))
                 }
             }
@@ -588,12 +517,11 @@ private struct BenchButton: View {
     var body: some View {
         Button(action: tap) {
             ZStack {
-                Circle().fill(Color.black.opacity(0.5))
+                // HP as a white glass ring around the portrait (Control Center style).
+                LGRing(value: vm.hp, color: .white, size: 44, thickness: 4)
                 if let img = vm.image {
-                    Image(uiImage: img).resizable().scaledToFill().clipShape(Circle()).padding(3)
+                    Image(uiImage: img).resizable().scaledToFill().clipShape(Circle()).padding(5)
                 }
-                Circle().trim(from: 0, to: vm.hp).stroke(Color(red: 0.49, green: 0.89, blue: 0.66), style: StrokeStyle(lineWidth: 3, lineCap: .round))
-                    .rotationEffect(.degrees(-90)).padding(1.5)
                 Circle().stroke(Color(CoreVisuals.color(vm.element)).opacity(0.9), lineWidth: 1).padding(5)
                 if vm.ko {
                     Circle().fill(Color.black.opacity(0.65))
@@ -603,10 +531,10 @@ private struct BenchButton: View {
                     SwiftUI.Text("\(cooldown)").font(.system(size: 16, weight: .heavy, design: .rounded))
                 }
             }
-            .frame(width: 50, height: 50)
+            .frame(width: 44, height: 44)
             .overlay(Circle().stroke(Color(Theme.accent), lineWidth: highlight && cooldown == 0 && !vm.ko ? 2 : 0).padding(-3))
         }
-        .buttonStyle(.plain)
+        .lgButton(shape: .circle)
         .disabled(vm.ko || cooldown > 0)
     }
 }
@@ -636,7 +564,7 @@ private struct CardSlot: View {
                     VStack(spacing: 4) {
                         HStack {
                             SwiftUI.Text("\(c.cost)").font(.system(size: 13, weight: .heavy, design: .rounded))
-                                .frame(width: 24, height: 24).background(Circle().fill(.black.opacity(0.55)))
+                                .frame(width: 24, height: 24).background(LGSurface(shape: Circle()))
                             Spacer()
                             if c.orb { Image(systemName: "star.circle.fill").font(.system(size: 14)).foregroundStyle(Color(Theme.accent)) }
                         }
@@ -652,12 +580,11 @@ private struct CardSlot: View {
                 }
             }
             .aspectRatio(0.72, contentMode: .fit)
-            .lg(14, tint: tint, interactive: true)
-            .opacity(card?.playable == true ? 1 : 0.45)
-            .scaleEffect(card?.playable == true ? 1 : 0.96)
-            .animation(.easeOut(duration: 0.15), value: card?.playable)
         }
-        .buttonStyle(.plain)
+        .lgButton(tint: tint, shape: .rounded(14))
+        .opacity(card?.playable == true ? 1 : 0.45)
+        .scaleEffect(card?.playable == true ? 1 : 0.96)
+        .animation(.easeOut(duration: 0.15), value: card?.playable)
         .disabled(card == nil)
     }
 
@@ -685,18 +612,18 @@ struct CorePauseOverlay: View {
             SwiftUI.Text(L10n.isZH ? "已暂停" : "Paused").font(.system(size: 20, weight: .semibold))
             Button(action: m.onResume) {
                 SwiftUI.Text(L10n.isZH ? "继续" : "Resume").font(.system(size: 16, weight: .semibold))
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .background(Capsule().fill(Color(Theme.accent))).foregroundStyle(.black)
+                    .frame(maxWidth: .infinity, minHeight: 32).foregroundStyle(.black)
             }
+            .lgButton(prominent: true, tint: .white)
             Button { tuning = true } label: {
                 HStack {
                     Image(systemName: "camera.viewfinder")
                     SwiftUI.Text(L10n.isZH ? "自定义视角" : "Camera view")
                 }
                 .font(.system(size: 15, weight: .medium))
-                .frame(maxWidth: .infinity, minHeight: 40)
+                .frame(maxWidth: .infinity, minHeight: 28)
             }
-            .glassBox(20)
+            .lgButton()
             Button {
                 particles.toggle()
                 VFX.particlesEnabled = particles
@@ -707,23 +634,23 @@ struct CorePauseOverlay: View {
                     SwiftUI.Text(particles ? (L10n.isZH ? "粒子特效：开" : "Particles: On") : (L10n.isZH ? "粒子特效：关" : "Particles: Off"))
                 }
                 .font(.system(size: 15, weight: .medium))
-                .frame(maxWidth: .infinity, minHeight: 40)
+                .frame(maxWidth: .infinity, minHeight: 28)
             }
-            .glassBox(20)
+            .lgButton()
             Button(action: m.onHaptics) {
                 HStack {
                     Image(systemName: m.haptics ? "iphone.radiowaves.left.and.right" : "iphone.slash")
                     SwiftUI.Text(m.haptics ? (L10n.isZH ? "震动：开" : "Vibration: On") : (L10n.isZH ? "震动：关" : "Vibration: Off"))
                 }
                 .font(.system(size: 15, weight: .medium))
-                .frame(maxWidth: .infinity, minHeight: 40)
+                .frame(maxWidth: .infinity, minHeight: 28)
             }
-            .glassBox(20)
+            .lgButton()
             Button(action: m.onQuit) {
                 SwiftUI.Text(L10n.isZH ? "退出战斗" : "Quit").font(.system(size: 15, weight: .medium))
-                    .frame(maxWidth: .infinity, minHeight: 40)
+                    .frame(maxWidth: .infinity, minHeight: 28)
             }
-            .glassBox(20)
+            .lgButton(tint: .red)
         }
         .padding(24).frame(width: 300).glassBox(28)
     }
@@ -734,15 +661,14 @@ struct CorePauseOverlay: View {
             HStack {
                 SwiftUI.Text(L10n.isZH ? "自定义视角 · 实时预览" : "Camera view · live preview").font(.system(size: 15, weight: .bold))
                 Spacer()
-                Button(L10n.isZH ? "恢复默认" : "Reset") { cam.reset() }.font(.system(size: 13, weight: .semibold))
+                Button(L10n.isZH ? "恢复默认" : "Reset") { cam.reset() }.font(.system(size: 13, weight: .semibold)).lgButton()
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(CameraSettings.presets) { p in
                         Button(L10n.isZH ? p.zh : p.en) { cam.apply(p); Haptics.select() }
                             .font(.system(size: 12, weight: .semibold))
-                            .padding(.horizontal, 12).frame(height: 30)
-                            .background(Capsule().fill(Color.white.opacity(0.14)))
+                            .lgButton()
                     }
                 }
             }
@@ -753,9 +679,9 @@ struct CorePauseOverlay: View {
             Toggle(L10n.isZH ? "命中震屏" : "Screen shake", isOn: $cam.shake).font(.system(size: 13))
             Button { tuning = false } label: {
                 SwiftUI.Text(L10n.isZH ? "完成" : "Done").font(.system(size: 15, weight: .semibold))
-                    .frame(maxWidth: .infinity, minHeight: 42)
-                    .background(Capsule().fill(Color(Theme.accent))).foregroundStyle(.black)
+                    .frame(maxWidth: .infinity, minHeight: 30).foregroundStyle(.black)
             }
+            .lgButton(prominent: true, tint: .white)
         }
         .padding(18)
         .glassBox(24)

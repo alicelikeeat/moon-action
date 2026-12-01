@@ -1,3 +1,13 @@
+## 全面原生液态玻璃 · Native Liquid Glass everywhere
+- 所有按钮改用系统原生液态玻璃按钮（`.glass` / `.glassProminent`）：战斗里的暂停、自动、主能力、升龙、援护、出牌，暂停菜单、养成、编辑器、模型鉴赏；原来点图块的地方都改成玻璃按钮；开启状态为纯白（像控制中心的开关）
+  Every button is a native Liquid Glass button (`.glass` / `.glassProminent`): pause, auto, main ability, Rising Rush, tag-in, cards, pause menu, hub, editor, viewer; tappable tiles are glass buttons now; "on" states turn solid white like Control Center toggles
+- 量表按控制中心滑块的样式：玻璃槽 + 白色填充（瞬移量表、炸裂冲击、升龙倒计时、援护头像血量环、等级条）
+  Gauges follow Control Center sliders: glass track with a white fill (vanish, Clash, Rising Rush timer, bench HP rings, level bar)
+- 需要颜色的地方都用球体：气（Ki）和特殊量表是装着彩色液体的玻璃球；血条末端的球体显示血量状态色；属性、颜色选择都是带高光的彩色球体；升龙的 7 颗龙珠充能后是金色高光球体
+  Where colour is needed, spheres: Ki and unique gauges are glass spheres filled with coloured liquid; a sphere at the end of each HP bar shows its state colour; elements and colour swatches are glossy spheres; the 7 Rising Rush orbs become glossy gold spheres when charged
+- 炸裂冲击、升龙选择面板都在原生玻璃上，选择项为原生玻璃按钮
+  The Clash and Rising Rush panels sit on native glass, with native glass buttons for the choices
+
 ## 发热优化 · Keeping the phone cool
 - 3D 渲染分辨率上限 2 倍（3 倍屏上像素减少约 55%，配合抗锯齿肉眼无差别）
   3D render resolution capped at 2× (about 55% fewer pixels on 3× screens, visually identical with anti-aliasing)

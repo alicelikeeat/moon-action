@@ -32,11 +32,10 @@ struct CustomFightersView: View {
                 } label: {
                     Label(zh("新建角色", "New fighter"), systemImage: "plus.circle.fill")
                         .font(.system(size: 17, weight: .heavy))
-                        .frame(maxWidth: .infinity).padding(.vertical, 14)
+                        .frame(maxWidth: .infinity).padding(.vertical, 6)
                         .foregroundStyle(.black)
-                        .background(RoundedRectangle(cornerRadius: 18).fill(Color(Theme.accent)))
                 }
-                .buttonStyle(.plain)
+                .lgButton(prominent: true, tint: Color(Theme.accent), shape: .rounded(18))
 
                 if store.specs.isEmpty {
                     SwiftUI.Text(zh("还没有自建角色。设定名字、属性、稀有度、定位和动作风格，可以导入自己的 3D 模型（GLB / FBX / zip），创建后能在编队和战斗里使用。",
@@ -45,7 +44,7 @@ struct CustomFightersView: View {
                 }
                 ForEach(store.specs) { s in
                     if let d = FighterRoster.byID(s.id) {
-                        HStack(spacing: 12) {
+                        Button { isNew = false; editing = s } label: { HStack(spacing: 12) {
                             PortraitImage(def: d, size: 56)
                             VStack(alignment: .leading, spacing: 4) {
                                 HStack(spacing: 6) {
@@ -61,8 +60,8 @@ struct CustomFightersView: View {
                             Spacer()
                             Image(systemName: "chevron.right").opacity(0.5)
                         }
-                        .padding(12).lg(16, interactive: true)
-                        .onTapGesture { isNew = false; editing = s }
+                        .padding(4) }
+                        .lgButton(shape: .rounded(16))
                     }
                 }
             }
@@ -126,15 +125,15 @@ struct CustomFighterEditor: View {
                         HStack(spacing: 10) {
                             ForEach(templates, id: \.self) { t in
                                 let d = Roster.byID(t)
-                                VStack(spacing: 3) {
+                                Button { spec.lookTemplate = t; Haptics.select() } label: { VStack(spacing: 3) {
                                     Image(uiImage: Portraits.image(d, .bust, size: CGSize(width: 56, height: 56)) ?? UIImage())
                                         .resizable().scaledToFill().frame(width: 56, height: 56).clipShape(Circle())
                                         .overlay(Circle().stroke(spec.lookTemplate == t ? Color(Theme.accent) : .white.opacity(0.2),
                                                                  lineWidth: spec.lookTemplate == t ? 3 : 1))
                                     SwiftUI.Text(d.name.s).font(.system(size: 9)).lineLimit(1)
                                 }
-                                .frame(width: 62)
-                                .onTapGesture { spec.lookTemplate = t; Haptics.select() }
+                                .frame(width: 62) }
+                                .lgButton(prominent: spec.lookTemplate == t, tint: spec.lookTemplate == t ? .white : nil, shape: .rounded(14))
                             }
                         }
                     }
@@ -145,9 +144,9 @@ struct CustomFighterEditor: View {
                     if !isNew {
                         Button(role: .destructive) { confirmDelete = true } label: {
                             Label(zh("删除这个角色", "Delete fighter"), systemImage: "trash")
-                                .frame(maxWidth: .infinity).padding(.vertical, 10)
+                                .frame(maxWidth: .infinity).padding(.vertical, 4)
                         }
-                        .lg(14)
+                        .lgButton(tint: .red)
                     }
                 }
                 .padding(14)
@@ -252,14 +251,16 @@ struct CustomFighterEditor: View {
                                     pick: @escaping (T) -> Void) -> some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 74), spacing: 8)], spacing: 8) {
             ForEach(items, id: \.self) { it in
+                // Colour → a glossy sphere; selected → solid white, like a Control Center toggle.
                 Button { pick(it); Haptics.select() } label: {
-                    SwiftUI.Text(label(it)).font(.system(size: 12, weight: .semibold))
-                        .frame(maxWidth: .infinity, minHeight: 34)
-                        .foregroundStyle(it == selected ? Color.black : Color.white)
-                        .background(Capsule().fill(it == selected ? color(it) : Color.clear))
-                        .lgCapsule(interactive: true)
+                    HStack(spacing: 5) {
+                        LGSphere(color: color(it), size: 10)
+                        SwiftUI.Text(label(it)).font(.system(size: 12, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 22)
+                    .foregroundStyle(it == selected ? Color.black : Color.white)
                 }
-                .buttonStyle(.plain)
+                .lgButton(prominent: it == selected, tint: it == selected ? .white : nil)
             }
         }
     }

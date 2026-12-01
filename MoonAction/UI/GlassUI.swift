@@ -205,27 +205,33 @@ final class PassthroughView: UIView {
     }
 }
 
-/// Simple glassy meter (HP / energy / gauges) with a lagging damage trail.
+/// Meter on native Liquid Glass (HP / energy / gauges), Control Center slider style: a `UIGlassEffect` track with a
+/// solid white fill and a lagging damage trail. The meter's colour tints the glass track lightly.
 final class MeterView: UIView {
     private let fill = UIView()
     private let trail = UIView()
+    private let track = Glass.panel(radius: 4)
+    private var tint: UIColor = .white
     var fromRight = false
     private(set) var value: CGFloat = 1
     private var trailValue: CGFloat = 1
 
     var color: UIColor {
-        get { fill.backgroundColor ?? .white }
-        set { if fill.backgroundColor != newValue { fill.backgroundColor = newValue } }
+        get { tint }
+        set { tint = newValue }
     }
 
     init(color: UIColor, fromRight: Bool = false) {
         self.fromRight = fromRight
         super.init(frame: .zero)
-        backgroundColor = UIColor(white: 1, alpha: 0.12)
+        tint = color
+        backgroundColor = .clear
         layer.cornerCurve = .continuous
         clipsToBounds = true
-        trail.backgroundColor = UIColor(white: 1, alpha: 0.55)
-        fill.backgroundColor = color
+        track.translatesAutoresizingMaskIntoConstraints = true
+        addSubview(track)
+        trail.backgroundColor = UIColor(white: 1, alpha: 0.4)
+        fill.backgroundColor = UIColor(white: 1, alpha: 0.93)
         addSubview(trail)
         addSubview(fill)
         translatesAutoresizingMaskIntoConstraints = false
@@ -252,6 +258,8 @@ final class MeterView: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         layer.cornerRadius = bounds.height / 2
+        track.frame = bounds
+        track.layer.cornerRadius = bounds.height / 2
         let w = bounds.width
         let h = bounds.height
         let fw = w * value
@@ -263,27 +271,34 @@ final class MeterView: UIView {
     }
 }
 
-/// Circular progress ring drawn around a round glass button.
+/// Circular progress ring around a round glass button, Control Center style: a faint glass track with a white arc.
 final class RingView: UIView {
     private let shape = CAShapeLayer()
+    private let trackLayer = CAShapeLayer()
     private var lastValue: CGFloat = -1
     var lineWidth: CGFloat = 4
 
     init(color: UIColor) {
         super.init(frame: .zero)
         isUserInteractionEnabled = false
+        trackLayer.fillColor = UIColor.clear.cgColor
+        trackLayer.strokeColor = UIColor(white: 1, alpha: 0.18).cgColor
+        layer.addSublayer(trackLayer)
         shape.fillColor = UIColor.clear.cgColor
-        shape.strokeColor = color.cgColor
+        shape.strokeColor = UIColor(white: 1, alpha: 0.93).cgColor
         shape.lineCap = .round
+        shape.shadowColor = UIColor.white.cgColor
+        shape.shadowOpacity = 0.35
+        shape.shadowRadius = 2
+        shape.shadowOffset = .zero
         layer.addSublayer(shape)
         translatesAutoresizingMaskIntoConstraints = false
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    var color: UIColor = .white {
-        didSet { shape.strokeColor = color.cgColor }
-    }
+    /// Kept for callers; the arc is white (colour-carrying gauges use spheres).
+    var color: UIColor = .white
 
     func set(_ v: CGFloat) {
         let nv = min(1, max(0, v))
@@ -296,8 +311,11 @@ final class RingView: UIView {
         super.layoutSubviews()
         shape.frame = bounds
         shape.lineWidth = lineWidth
+        trackLayer.frame = bounds
+        trackLayer.lineWidth = lineWidth
         let r = min(bounds.width, bounds.height) / 2 - lineWidth / 2
         let c = CGPoint(x: bounds.midX, y: bounds.midY)
+        trackLayer.path = UIBezierPath(arcCenter: c, radius: r, startAngle: 0, endAngle: 2 * .pi, clockwise: true).cgPath
         let p = UIBezierPath()
         if lastValue > 0 {
             p.addArc(withCenter: c, radius: r, startAngle: -.pi / 2, endAngle: -.pi / 2 + 2 * .pi * max(0, lastValue), clockwise: true)
@@ -306,5 +324,62 @@ final class RingView: UIView {
         CATransaction.setDisableActions(true)
         shape.path = p.cgPath
         CATransaction.commit()
+    }
+}
+
+/// Glossy coloured sphere (UIKit): radial shading, specular highlight and a glass rim — used wherever UIKit UI must
+/// show a colour (swatches, element dots).
+final class SphereView: UIView {
+    private let body = CAGradientLayer()
+    private let shade = CAGradientLayer()
+    private let highlight = CAGradientLayer()
+    private let rim = CAShapeLayer()
+
+    var color: UIColor {
+        didSet { applyColor() }
+    }
+
+    init(color: UIColor) {
+        self.color = color
+        super.init(frame: .zero)
+        isUserInteractionEnabled = false
+        body.type = .radial
+        body.startPoint = CGPoint(x: 0.35, y: 0.3)
+        body.endPoint = CGPoint(x: 1.1, y: 1.1)
+        shade.colors = [UIColor.black.withAlphaComponent(0).cgColor, UIColor.black.withAlphaComponent(0.28).cgColor]
+        highlight.colors = [UIColor.white.withAlphaComponent(0.85).cgColor, UIColor.white.withAlphaComponent(0).cgColor]
+        rim.fillColor = UIColor.clear.cgColor
+        rim.strokeColor = UIColor.white.withAlphaComponent(0.55).cgColor
+        for l in [body, shade, highlight] { layer.addSublayer(l) }
+        layer.addSublayer(rim)
+        layer.shadowOpacity = 0.5
+        layer.shadowOffset = .zero
+        applyColor()
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    private func applyColor() {
+        body.colors = [color.lighter(0.15).cgColor, color.cgColor, color.darker(0.25).cgColor]
+        layer.shadowColor = color.cgColor
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let b = bounds
+        let d = min(b.width, b.height)
+        let circle = UIBezierPath(ovalIn: b).cgPath
+        for l in [body, shade] {
+            l.frame = b
+            let m = CAShapeLayer()
+            m.path = circle
+            l.mask = m
+        }
+        highlight.frame = CGRect(x: b.midX - d * 0.275, y: b.minY + d * 0.08, width: d * 0.55, height: d * 0.32)
+        highlight.cornerRadius = d * 0.16
+        rim.frame = b
+        rim.lineWidth = max(0.8, d * 0.04)
+        rim.path = UIBezierPath(ovalIn: b.insetBy(dx: rim.lineWidth / 2, dy: rim.lineWidth / 2)).cgPath
+        layer.shadowRadius = d * 0.18
     }
 }

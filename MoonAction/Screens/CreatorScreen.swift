@@ -394,8 +394,15 @@ final class CreatorScreen: Screen {
             }
         }
         for hex in colors {
-            let d = UIButton(type: .custom)
-            d.backgroundColor = UIColor(hex: hex)
+            // Colour swatch = a glossy sphere on a clear glass button.
+            let d = UIButton(configuration: Glass.configuration(.clear, tint: nil))
+            let sphere = SphereView(color: UIColor(hex: hex))
+            sphere.translatesAutoresizingMaskIntoConstraints = false
+            d.addSubview(sphere)
+            NSLayoutConstraint.activate([
+                sphere.centerXAnchor.constraint(equalTo: d.centerXAnchor), sphere.centerYAnchor.constraint(equalTo: d.centerYAnchor),
+                sphere.widthAnchor.constraint(equalToConstant: 22), sphere.heightAnchor.constraint(equalToConstant: 22),
+            ])
             d.layer.cornerRadius = 14
             Glass.size(d, 28, 28)
             d.addAction(UIAction { [weak self] _ in
