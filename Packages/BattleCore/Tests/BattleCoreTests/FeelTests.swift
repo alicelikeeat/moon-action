@@ -35,8 +35,8 @@ final class FeelTests: XCTestCase {
     func testFrameDataDrivesCardTiming() {
         let f = CombatFeelConfig.standard
         XCTAssertEqual(f.profile(.tap).startup, 6)
-        XCTAssertEqual(f.profile(.strike).recovery, 14)
-        XCTAssertEqual(f.profile(.blast).interval, 7)
+        XCTAssertEqual(f.profile(.strike).recovery, 12)
+        XCTAssertEqual(f.profile(.blast).interval, 5)
         XCTAssertNil(f.profile(.special).cancelFrom, "specials cannot be cancelled into movement")
         var b = engine()
         b.moveGap(to: 1.6, over: 0.01)
@@ -58,7 +58,7 @@ final class FeelTests: XCTestCase {
         let gaps = zip(o.dropFirst(), o).map { $0 - $1 }
         XCTAssertGreaterThan(Set(gaps.map { Int(($0 * 60).rounded()) }).count, 2, "not a metronome")
         XCTAssertGreaterThan(gaps.last!, gaps.dropLast().max()!, "the finisher has the longest gap")
-        XCTAssertTrue(gaps.allSatisfy { $0 >= MoveFrameProfile.seconds(8) }, "every blow has room to land")
+        XCTAssertTrue(gaps.allSatisfy { $0 >= MoveFrameProfile.seconds(6) }, "every blow has room to land")
         XCTAssertEqual(f.strikeOffsets(hits: 1), [0])
     }
 
@@ -220,8 +220,8 @@ final class FeelTests: XCTestCase {
             while hits(ev, by: 0).isEmpty { ev = b.advance(1.0 / 60) }
             let stops = ev.compactMap { if case .hitstop(let l, let d) = $0 { return (l, d) } else { return nil } }
             if enabled {
-                XCTAssertEqual(stops.first?.0, .light)
-                XCTAssertEqual(stops.first?.1 ?? 0, 0.035, accuracy: 1e-9)
+                XCTAssertEqual(stops.first?.0, .medium, "a strike-card blow is a medium stop")
+                XCTAssertEqual(stops.first?.1 ?? 0, CombatFeelConfig.standard.hitstopMedium, accuracy: 1e-9)
                 let t0 = b.time
                 b.advance(1.0 / 60)
                 XCTAssertEqual(b.time, t0, accuracy: 1e-9, "frozen during the stop")
@@ -235,7 +235,8 @@ final class FeelTests: XCTestCase {
 
     func testFinisherIsAHeavyStopAndSpecialsTheLongest() {
         let f = CombatFeelConfig.standard
-        XCTAssertLessThan(f.hitstop(.light), f.hitstop(.heavy))
+        XCTAssertLessThan(f.hitstop(.light), f.hitstop(.medium))
+        XCTAssertLessThan(f.hitstop(.medium), f.hitstop(.heavy))
         XCTAssertLessThan(f.hitstop(.heavy), f.hitstop(.special))
         XCTAssertTrue((0.13...0.16).contains(f.hitstop(.special)))
     }

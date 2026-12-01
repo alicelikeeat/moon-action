@@ -130,10 +130,10 @@ final class Sound {
         running = (try? engine.start()) != nil
     }
 
-    static func play(_ s: SFX, pitch: Float = 1) { shared.play(s, pitch: pitch) }
+    static func play(_ s: SFX, pitch: Float = 1, volume: Float = 1) { shared.play(s, pitch: pitch, volume: volume) }
 
     /// `pitch` (0.5…2) shifts pitch and speed together; per-card signatures use it for their own voice.
-    func play(_ s: SFX, pitch: Float = 1) {
+    func play(_ s: SFX, pitch: Float = 1, volume: Float = 1) {
         guard enabled, let list = buffers[s], !list.isEmpty else { return }
         if !engine.isRunning { start() }
         guard running, !voices.isEmpty else { return }
@@ -148,6 +148,7 @@ final class Sound {
             ?? voices.indices.min { voices[$0].startedAt < voices[$1].startedAt }!
         let v = voices[vi]
         v.speed.rate = rate
+        v.player.volume = max(0, min(1, volume))
         v.player.stop()
         v.player.scheduleBuffer(buf, at: nil, options: [], completionHandler: nil)
         v.player.play()

@@ -84,9 +84,13 @@ enum Haptics {
     /// body, special = full-strength thump with a longer rumble. Falls back to impact generators without CoreHaptics.
     static func hitstop(_ level: Int) {
         guard enabled else { return }
-        let spec: (Float, Float, Float, Double) = [(0.55, 0.85, 0.2, 0.03), (0.9, 0.55, 0.6, 0.09), (1.0, 0.3, 0.9, 0.16)][max(0, min(2, level))]
+        // light / medium (strike blows) / heavy (finishers) / special
+        let specs: [(Float, Float, Float, Double)] = [(0.55, 0.85, 0.2, 0.03), (0.8, 0.7, 0.45, 0.06),
+                                                      (1.0, 0.55, 0.7, 0.1), (1.0, 0.3, 0.95, 0.16)]
+        let i = max(0, min(3, level))
+        let spec = specs[i]
         if !Rich.shared.pulse(intensity: spec.0, sharpness: spec.1, body: spec.2, duration: spec.3) {
-            [light, heavy, rigid][max(0, min(2, level))].impactOccurred(intensity: CGFloat(spec.0))
+            [light, medium, heavy, rigid][i].impactOccurred(intensity: CGFloat(spec.0))
         }
     }
 

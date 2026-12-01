@@ -42,7 +42,8 @@ public struct MoveFrameProfile: Sendable, Equatable {
 
 /// Hit-stop tier of a landed hit.
 public enum HitstopLevel: Int, Sendable, Comparable {
-    case light, heavy, special
+    /// light: taps and single ki shots; medium: strike-card blows; heavy: card finishers; special: specials / KOs.
+    case light, medium, heavy, special
     public static func < (a: HitstopLevel, b: HitstopLevel) -> Bool { a.rawValue < b.rawValue }
 }
 
@@ -64,9 +65,10 @@ public struct CombatFeelConfig: Sendable, Equatable {
 
     // Strike rhythm
     /// Frames between consecutive strike-card blows, cycled (uneven on purpose: a metronome reads mechanical).
-    public var strikeRhythm: [Int] = [10, 8, 12, 9, 10, 8, 11]
+    /// Tuned after play feedback ("combos too slow"): ~0.8 s per 6-hit card (was ~1.2 s).
+    public var strikeRhythm: [Int] = [7, 6, 8, 6, 7, 6, 8]
     /// Extra frames held before the finisher (the "beat" that sells the last blow).
-    public var finisherBeat: Int = 6
+    public var finisherBeat: Int = 4
 
     /// Impact times (seconds after the first blow) of an `n`-hit strike card.
     public func strikeOffsets(hits n: Int) -> [Double] {
@@ -116,8 +118,10 @@ public struct CombatFeelConfig: Sendable, Equatable {
     public var counterPower: Double = 0.9
 
     // Hit stop
-    public var hitstopLight: Double = 0.035      // 2 frames: taps, single shots, inner strikes
-    public var hitstopHeavy: Double = 0.085      // 5 frames: card finishers, heavy hits
+    // Tuned after play feedback ("hits don't feel solid"): strike blows stop long enough to register.
+    public var hitstopLight: Double = 0.035      // 2 frames: taps, single ki shots
+    public var hitstopMedium: Double = 0.065     // 4 frames: strike-card blows
+    public var hitstopHeavy: Double = 0.1        // 6 frames: card finishers, heavy hits
     public var hitstopSpecial: Double = 0.145    // 8–10 frames: specials, ultimates, armor breaks, KOs
 
     // Combo compensation
@@ -132,6 +136,7 @@ public struct CombatFeelConfig: Sendable, Equatable {
     public func hitstop(_ level: HitstopLevel) -> Double {
         switch level {
         case .light: return hitstopLight
+        case .medium: return hitstopMedium
         case .heavy: return hitstopHeavy
         case .special: return hitstopSpecial
         }
@@ -147,8 +152,8 @@ public struct CombatFeelConfig: Sendable, Equatable {
         // Tuned after play feedback ("too fast, stiff"): a readable wind-up before the first blow and room for each
         // blow's follow-through; strike-card spacing comes from `strikeRhythm`.
         .tap: MoveFrameProfile(startup: 6, active: 2, interval: 11, recovery: 10, cancelFrom: 4, cancels: [.sidestep, .vanish]),
-        .strike: MoveFrameProfile(startup: 7, active: 2, interval: 10, recovery: 14, cancelFrom: 0, cancels: [.dash, .card]),
-        .blast: MoveFrameProfile(startup: 7, active: 2, interval: 7, recovery: 12, cancelFrom: 0,
+        .strike: MoveFrameProfile(startup: 6, active: 2, interval: 7, recovery: 12, cancelFrom: 0, cancels: [.dash, .card]),
+        .blast: MoveFrameProfile(startup: 6, active: 2, interval: 5, recovery: 10, cancelFrom: 0,
                                  cancels: [.dash, .sidestep, .card]),
         // Specials: startup counted after the cinematic freeze; recovery cannot be cancelled by movement.
         .special: MoveFrameProfile(startup: 10, active: 4, interval: 4, recovery: 18, cancelFrom: nil, cancels: [.card]),

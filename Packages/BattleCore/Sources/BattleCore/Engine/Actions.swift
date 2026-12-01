@@ -486,7 +486,7 @@ extension BattleEngine {
                                    matchup: Element.matchup(attacker: a.def.element, defender: t.def.element),
                                    heavy: heavy, hitIndex: index, comboHits: sides[s].comboHits, stun: stunType,
                                    reaction: reaction)))
-        triggerHitstop(kind == .special || kind == .ultimate ? .special : (heavy ? .heavy : .light), &events)
+        triggerHitstop(kind == .special || kind == .ultimate ? .special : (heavy ? .heavy : (kind == .strike ? .medium : .light)), &events)
         if reduction > 0 { events.append(.shieldBlocked(side: d)) }
         // Hit-lock: the defender cannot act or vanish until the combo ends.
         if stunType != .none {

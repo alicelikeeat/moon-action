@@ -32,6 +32,10 @@ final class CoreBattleScreen: Screen {
     private var realTime: Double = 0
     private var hitStop: Double = 0
     private var pvSlowUntil: Double = 0
+    /// Hit-stop shake of the struck fighter (render-only): side, direction of the blow, amplitude (m).
+    private var shakeSide: Int?
+    private var shakeDir = SIMD3<Float>(0, 0, 1)
+    private var shakeAmp: Float = 0
     /// Special camera track in progress (side, end of the cut-in, last hit; engine time).
     private var trackSide: Int?
     private var trackStart: Double = 0
@@ -1597,7 +1601,7 @@ final class CoreBattleScreen: Screen {
                     color: UIColor(hex: 0x8FE3FF), symbol: "bolt.horizontal.fill")
             ghostTrail(side, count: 3)
             Sound.play(.crack, pitch: 0.9)
-            if side == 0 { Haptics.hitstop(2) }
+            if side == 0 { Haptics.hitstop(3) }
         case .inputQueued:
             if Haptics.enabled { Haptics.light.impactOccurred(intensity: 0.3) }
         case .hitstop(let level, _):
@@ -1606,7 +1610,7 @@ final class CoreBattleScreen: Screen {
         case .perfectVanish(let s):
             pvSlowUntil = realTime + engine.feel.perfectVanishSlow
             popup(L10n.isZH ? "完美瞬身！" : "PERFECT!", over: s, color: Theme.accent, size: 24)
-            if s == 0 { Haptics.hitstop(2) }
+            if s == 0 { Haptics.hitstop(3) }
         case .zoneChanged, .handChanged, .swing:
             break
         }
@@ -1759,7 +1763,10 @@ final class CoreBattleScreen: Screen {
         VFX.impact(at: p, color: visual(a).aura, heavy: h.heavy || h.crit, in: fx, dir: dir, scale: camScale(p))
         let sig = currentSig[a]
         switch h.kind {
-        case .strike, .basic: Sound.play(h.heavy ? (sig?.heavyImpact ?? .heavy) : (sig?.impact ?? .hit), pitch: sig?.pitch ?? 1)
+        case .strike, .basic:
+            Sound.play(h.heavy ? (sig?.heavyImpact ?? .heavy) : (sig?.impact ?? .hit), pitch: sig?.pitch ?? 1)
+            // Body layer: a low thump under every strike blow (weight), stronger on the finisher.
+            if h.kind == .strike { Sound.play(.thud, pitch: h.heavy ? 0.8 : 0.95, volume: h.heavy ? 0.9 : 0.55) }
         default: Sound.play(h.heavy ? .heavy : .hit)
         }
         // Damage number: ADV (orange-gold, large) / RES (grey-blue, small) / CRIT!
@@ -1783,9 +1790,17 @@ final class CoreBattleScreen: Screen {
         }
         popup(text, at: p + SIMD3(Float.random(in: -0.3...0.3), 0.5, 0), color: color, size: size)
         // Directional impulse along the blow (not random noise), and a FOV punch on heavy hits.
-        cam.impulse(SIMD3(dir.x, h.heavy ? -0.3 : -0.12, dir.z),
-                    strength: h.heavy ? 0.22 : (h.kind == .basic ? 0.05 : 0.08) + (h.crit ? 0.04 : 0))
-        if h.heavy { cam.fovPunch(BattleCameraController.Feel.heavyPunch) }
+        cam.impulse(SIMD3(dir.x, h.heavy ? -0.3 : -0.15, dir.z),
+                    strength: h.heavy ? 0.3 : (h.kind == .basic ? 0.07 : 0.13) + (h.crit ? 0.05 : 0))
+        if h.heavy {
+            cam.fovPunch(BattleCameraController.Feel.heavyPunch)
+        } else if h.kind == .strike {
+            cam.fovPunch(-1.8)          // a small "push-in" on every blow
+        }
+        // Defender shake during the hit stop (the fighting-game "it connected" signal).
+        shakeSide = d
+        shakeDir = simd_length(SIMD3(dir.x, 0, dir.z)) > 1e-3 ? simd_normalize(SIMD3(dir.x, 0, dir.z)) : SIMD3(0, 0, 1)
+        shakeAmp = h.heavy ? 0.09 : (h.kind == .strike ? 0.06 : 0.035)
         // Blown away: the finisher launches the defender back in an arc with a streak trail; feet dig in on landing.
         if h.heavy, h.stun == .heavy, h.kind != .basic {
             let big = h.kind == .special || h.kind == .ultimate
@@ -1983,6 +1998,13 @@ final class CoreBattleScreen: Screen {
             lift[s] += (liftTarget[s] - lift[s]) * min(1, dt * liftRate[s])
             let knock = knockOffset(s)
             m.root.simdPosition = p + SIMD3(0, bob + lift[s] + knock.up, 0)
+            // While the hit stop holds, the struck fighter vibrates along the blow (fast, small, decaying with it).
+            if engine.hitstop.active, shakeSide == s {
+                let left = Float(engine.hitstop.remaining / max(0.001, engine.feel.hitstop(engine.hitstop.level)))
+                m.root.simdPosition += shakeDir * shakeAmp * left * Float(sin(realTime * 2 * .pi * 28))
+            } else if shakeSide == s, !engine.hitstop.active {
+                shakeSide = nil
+            }
             if !knockSkidDone[s], engine.time - knockStart[s] >= Self.knockFly {
                 knockSkidDone[s] = true
                 var bk = p - o

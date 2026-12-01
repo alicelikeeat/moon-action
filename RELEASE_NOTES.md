@@ -1,3 +1,15 @@
+## 打击更实、连招更快 · Solid hits, faster combos
+- 连招加快：拳卡每击间隔 8–12 帧 → 6–8 帧，终结前停顿 6 → 4 帧，前摇 7 → 6 帧；一张 6 击拳卡约 1.2 秒 → 0.8 秒；气弹连发 7 → 5 帧
+  Faster combos: strike blows 8–12 → 6–8 frames apart, finisher beat 6 → 4, startup 7 → 6; a 6-hit card ≈ 1.2 s → 0.8 s; blasts 7 → 5 frames apart
+- 拳卡每一击的顿帧 2 帧 → 4 帧（新增"中"档），终结一击 5 → 6 帧，打中的瞬间能"停住"
+  Strike blows freeze 2 → 4 frames (new medium tier), finishers 5 → 6 frames — each hit visibly lands
+- 顿帧期间被打的一方沿受力方向快速震动（格斗游戏"打中了"的标志），随顿帧结束衰减
+  During the hit stop the struck fighter vibrates along the blow (the fighting-game "it connected" cue), fading with the stop
+- 每一击镜头冲击加强，并轻微推近视野；重击视野收缩更明显
+  Stronger camera kick on every blow plus a small FOV push-in; heavy hits punch harder
+- 每一击叠加一层低沉的肉体打击声，终结一击更重；震动反馈分 4 档（轻 / 拳击 / 终结 / 必杀）
+  Every strike blow layers a low body thump under the punch (heavier on the finisher); haptics in 4 tiers (light / blow / finisher / special)
+
 ## 手感：输入延迟与帧率 · Feel: input latency and frame pacing
 - 卡牌改为按下即出（以前是松手才出，每张卡多了 80–150 毫秒延迟），按下时球体有回弹反馈
   Cards fire on touch-down (they used to fire on release, adding 80–150 ms to every card), with a squash on press
