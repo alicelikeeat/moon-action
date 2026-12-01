@@ -1,3 +1,7 @@
+## 格斗音效更换 · Fighting sound effects
+- 拳脚打击换成专门的格斗打击录音（OpenGameArt 上的 CC0 "37 hits/punches"）：轻拳 5 种、关节脆响 4 种、拍击 4 种、重拳 5 种、闷击 5 种，按音色分析分组并去掉开头静音；挥拳风声换成真实录音（3 种）；能量重击换成 lentikula 的法术冲击音（3 种）。全部为 CC0，可商用无需署名
+  Punches and kicks now use a dedicated fighting-hit recording set (CC0 "37 hits/punches" on OpenGameArt): 5 light, 4 snap, 4 slap, 5 heavy and 5 thud takes, grouped by measured tone with the leading silence trimmed; swings use real recorded swishes (3); big energy impacts use lentikula's spell impacts (3). All CC0, commercial use without attribution
+
 ## 同时释放的判定 · Simultaneous releases
 - 双方同时打出气弹卡：气弹在空中一发对一发互相抵消（爆炸），多出来的气弹继续飞
   Both sides firing blast cards at the same time: the shots cancel one for one in mid-air (with a burst); any extra shots fly on

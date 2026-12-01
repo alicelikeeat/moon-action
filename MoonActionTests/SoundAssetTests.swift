@@ -7,7 +7,7 @@ final class SoundAssetTests: XCTestCase {
     func testRecordedEffectsAreBundledAndDecode() throws {
         let bundle = Bundle(for: Sound.self)
         for name in ["hit", "heavy", "thud", "crack", "slap", "blast", "zap", "boom", "explode", "beam", "charge",
-                     "ultimate", "ko", "card", "ui"] {
+                     "ultimate", "ko", "card", "ui", "whoosh"] {
             let url = try XCTUnwrap(bundle.url(forResource: "sfx_\(name)_0", withExtension: "wav"), "sfx_\(name)_0.wav bundled")
             let file = try AVAudioFile(forReading: url)
             XCTAssertEqual(file.processingFormat.sampleRate, 44_100)

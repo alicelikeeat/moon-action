@@ -2,8 +2,9 @@ import AVFoundation
 import AudioToolbox
 import QuartzCore
 
-/// Sound effects: recorded CC0 sounds from Kenney (www.kenney.nl — Impact, Sci-fi and Interface Sounds packs) for
-/// hits, energy, explosions and UI; swings and vanishes stay synthesized (filtered noise).
+/// Sound effects: recorded CC0 sounds — punches / kicks from the "37 hits/punches" pack (Independent.nu), swings from
+/// "battle sound effects", big energy impacts from lentikula's spell impacts, energy / explosions / UI from Kenney
+/// (see MoonAction/Sounds/CREDITS.txt); only the vanish stays synthesized.
 enum SFX: CaseIterable {
     case hit, heavy, blast, beam, dodge, card, ko, charge, ui, explode, ultimate
     case whoosh, crack, thud, slap, zap, boom
@@ -119,6 +120,7 @@ final class Sound {
         case .charge: return 0.35
         case .beam: return 0.5
         case .hit, .crack, .slap: return 0.6
+        case .whoosh: return 0.42
         case .zap, .blast: return 0.45
         default: return 0.65
         }

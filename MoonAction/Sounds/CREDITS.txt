@@ -1,4 +1,13 @@
-Sound effects (sfx_*.wav) are derived from Kenney's "Impact Sounds", "Sci-fi Sounds" and "Interface Sounds" packs
-by Kenney (www.kenney.nl), licensed Creative Commons Zero (CC0 1.0):
+All sound effects (sfx_*.wav) are CC0 1.0 (public domain, no attribution required):
 http://creativecommons.org/publicdomain/zero/1.0/
-Converted to 44.1 kHz mono WAV, trimmed, faded and peak-normalised for the game.
+
+- hit / crack / slap / heavy / thud: "37 hits/punches" by Independent.nu (OpenGameArt, CC0)
+  https://opengameart.org/content/37-hitspunches
+- whoosh: "battle sound effects" (OpenGameArt; multi-licensed, used under its CC0 option)
+  https://opengameart.org/content/battle-sound-effects
+- boom: lentikula "Basic Spell Impacts" / "Druid Spell Impacts" (CC0), via "150 game effect sounds" (OpenGameArt)
+  https://opengameart.org/node/195932
+- blast / zap / beam / explode / charge / ultimate / ko / card / ui: Kenney (www.kenney.nl) Impact, Sci-fi and
+  Interface Sounds packs (CC0)
+
+Converted to 44.1 kHz mono WAV: leading silence trimmed, cut to length, faded and peak-normalised for the game.
