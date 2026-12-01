@@ -45,9 +45,22 @@ final class AIBattleTests: XCTestCase {
         b.timerPaused = true
         var ai = AIController(side: 0, difficulty: .challenge)
         var routes = 0, cards = 0, dashes = 0, sides = 0
+        var trace: [String] = []
+        var traceUntil = -1.0
         for _ in 0..<(60 * 40) {
             var ev = b.advance(1.0 / 60)
+            let openBefore = b.routeOpen(0)
             ai.update(&b, &ev)
+            if openBefore && trace.count < 6 {
+                let f = b.sides[0].current
+                trace.append(String(format: "t=%.3f open gap=%.2f phase=%@ ki=%.0f lock=%.2f stun1=%@",
+                                    b.time, b.gap, "\(f.phase)", b.sides[0].ki, max(0, f.cardLockUntil - b.time),
+                                    "\(b.sides[1].current.phase)"))
+            }
+            for e in ev {
+                if case .stepped(0, true, _) = e { traceUntil = b.time + 0.6 }
+                if b.time <= traceUntil { trace.append(String(format: "t=%.3f ", b.time) + "\(e)") }
+            }
             for e in ev {
                 switch e {
                 case .comboRoute(0, _): routes += 1
@@ -61,7 +74,7 @@ final class AIBattleTests: XCTestCase {
         }
         XCTAssertGreaterThan(cards, 5, "AI plays cards")
         XCTAssertGreaterThan(dashes, 0, "AI dashes into routes")
-        XCTAssertGreaterThan(routes, 0, "routes resolve (cards \(cards), dashes \(dashes), side-steps \(sides))")
+        XCTAssertGreaterThan(routes, 0, "routes resolve (cards \(cards), dashes \(dashes), side-steps \(sides))\n" + trace.joined(separator: "\n"))
     }
 
     func testChallengeAIUsesAdvancedSystems() {
