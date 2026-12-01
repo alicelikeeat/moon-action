@@ -87,6 +87,8 @@ final class BattleCameraController {
         static let punchOmega: Float = 26
         /// Arena boundary (Combat.arenaRadius); the camera keeps a margin inside the wall.
         static let arenaRadius: Float = 12
+        /// Minimum horizontal distance from the camera to a fighter's body axis.
+        static let bodyClearance: Float = 1.9
         static let cameraMargin: Float = 0.6
     }
 
@@ -192,6 +194,7 @@ final class BattleCameraController {
             }
         }
         p += shakeOffset
+        p = Self.keepClear(p, of: [c.player, c.enemy])
         p = Self.clampToArena(p, margin: Feel.cameraMargin)
         let lk = Self.clampToArena(look, margin: 0)
         node.simdPosition = p
@@ -201,6 +204,23 @@ final class BattleCameraController {
         let up = simd_quatf(angle: dutch * .pi / 180, axis: fwd).act(SIMD3<Float>(0, 1, 0))
         node.simdLook(at: lk, up: up, localFront: SIMD3<Float>(0, 0, -1))
         node.camera?.fieldOfView = CGFloat(max(20, fov + punch))
+    }
+
+    /// Never put the lens inside or right against a fighter (special shots sit close to the attacker; with the pair
+    /// at close range the camera could end up in a body — a black silhouette filling the screen). Pushes the camera
+    /// out horizontally to `Feel.bodyClearance` from each fighter's body axis.
+    static func keepClear(_ p: SIMD3<Float>, of bodies: [SIMD3<Float>]) -> SIMD3<Float> {
+        var q = p
+        for b in bodies {
+            var d = SIMD2<Float>(q.x - b.x, q.z - b.z)
+            let l = simd_length(d)
+            // Only near body height (the rig sits well above the heads).
+            guard l < Feel.bodyClearance, q.y < b.y + 2.6 else { continue }
+            if l < 1e-3 { d = SIMD2(1, 0) } else { d /= l }
+            q.x = b.x + d.x * Feel.bodyClearance
+            q.z = b.z + d.y * Feel.bodyClearance
+        }
+        return q
     }
 
     /// Keep a point inside the arena cylinder (radius 12, `margin` inside the wall).

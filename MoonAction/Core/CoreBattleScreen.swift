@@ -522,7 +522,7 @@ final class CoreBattleScreen: Screen {
             }
             return
         }
-        guard let mode = Demo.mode, mode.hasPrefix("sp-"), !demoSpecialPlayed, engine.time > 1.2,
+        guard let mode = Demo.mode, mode.hasPrefix("sp-"), !demoSpecialPlayed, engine.time > 0.1,
               engine.sides[0].current.action == nil, engine.sides[1].current.action == nil else { return }
         demoSpecialPlayed = true
         let def = engine.sides[0].current.def
@@ -1837,7 +1837,10 @@ final class CoreBattleScreen: Screen {
         let sparkScale: CGFloat = h.heavy ? 1.5 : (h.kind == .strike ? 1.25 : 1)
         VFX.impact(at: p, color: visual(a).aura, heavy: h.heavy || h.crit, in: fx, dir: dir, scale: camScale(p) * sparkScale)
         // Impact frame: a one-frame white flash (anime "hit frame"), plus speed lines on finishers.
-        impactFrame(h.kind == .special || h.kind == .ultimate ? 0.32 : (h.heavy ? 0.26 : (h.kind == .strike ? 0.1 : 0)))
+        // Specials already flood the screen with light: only their last hit flashes (and gently); a flash on every
+        // special hit stacked into white-outs.
+        let special = h.kind == .special || h.kind == .ultimate
+        impactFrame(special ? (h.heavy ? 0.16 : 0) : (h.heavy ? 0.2 : (h.kind == .strike ? 0.08 : 0)))
         if h.heavy { speedLines(0.12) }
         if Demo.mode == "contact", a == 0, !demoFrozen { freezeForContactDemo() }
         let sig = currentSig[a]
@@ -2304,6 +2307,12 @@ final class CoreBattleScreen: Screen {
         comboW += ((comboing ? 1 : 0) - comboW) * min(1, dt * 5)
         guardW += ((comboed ? 1 : 0) - guardW) * min(1, dt * 5)
         cam.update(cameraContext(), dt: dt, node: arena.camera)
+        // Specials stack bright energy (beams, orbs, explosions) close to the lens: ease the bloom down while one plays
+        // so the move stays readable instead of washing out to white.
+        if let c = arena.camera.camera, PerfGovernor.shared.tier != .critical {
+            let target: CGFloat = trackSide != nil || realTime < wideCamUntil || engine.inCinematic ? 0.38 : 0.7
+            c.bloomIntensity += (target - c.bloomIntensity) * CGFloat(min(1, dt * 6))
+        }
     }
 
     private func updateWarning() {

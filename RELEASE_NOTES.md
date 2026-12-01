@@ -1,3 +1,11 @@
+## 必杀动画修正 · Special-move fixes
+- 镜头不再穿进人物：必杀镜头离施法者较近，双方贴身时镜头会进到人物体内（整屏黑色剪影）或被手臂挡住；现在镜头与每个角色至少保持 1.9 米水平距离，会自动向外推开
+  The camera no longer goes inside fighters: the special shot sits close to the attacker and, at close range, could end up inside a body (a black silhouette filling the screen) or behind an arm; it now keeps at least 1.9 m horizontally from each fighter and is pushed out automatically
+- 不再整屏发白：必杀期间泛光强度自动降低；必杀的打击白闪只在最后一击出现且更弱（以前每一击都闪，叠加成整屏白），普通 / 终结一击的白闪也减弱
+  No more white-outs: bloom eases down while a special plays; specials flash only on their last hit and more gently (every hit flashing used to stack into a white screen); normal / finisher flashes toned down too
+- CI 必杀截图修正：开场动画变长后，演示要等战斗 1.2 秒才放必杀，截图在那之前就拍了，所以看不到必杀；现在开场后立即释放并延后截图
+  CI special screenshots fixed: with the longer intro, the demo fired the special after 1.2 s of battle and the shots were taken before that, so no special was visible; it now fires right after the intro and the shots wait for it
+
 ## 倒地起身 · 冲刺真正冲过去 · 专属换人动画 · Knockdowns, real dash-ins, signature tag-ins
 - 倒地不再瞬间站起：连招打完对手没被接上时，会背部着地、弹一下、躺在地上（约 0.55 秒，期间无敌、不能行动），然后坐起 → 单膝跪地 → 站回架势；连招在倒地时结束
   No more instant stand-up: when a knockback isn't chained, the fighter lands on their back, bounces, lies there (~0.55 s, invulnerable, no actions), then sits up → kneels → rises into guard; the combo ends at the knockdown

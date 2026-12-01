@@ -194,11 +194,11 @@ jobs:
           run coreresult; sleep 5; shot 26-core-result
           # Wave-2 fighters: a battle, then each one's special (rook is UL: +2.5 s entrance first)
           run wave2;    sleep 6;  shot 27-wave2-a; sleep 4; shot 28-wave2-b
-          run sp-nyx;   sleep 2.8; for k in a b c d e f g; do shot 29-nyx-$k; sleep 0.25; done
-          run sp-rook;  sleep 5.2; for k in a b c d e f; do shot 32-rook-$k; sleep 0.25; done
-          run sp-orion; sleep 2.8; for k in a b c d e f; do shot 35-orion-$k; sleep 0.25; done
-          run sp-ivy;   sleep 2.8; for k in a b c d e f; do shot 38-ivy-$k; sleep 0.25; done
-          run sp-orion-ult; sleep 5; shot 41-orion-ult
+          run sp-nyx;   sleep 5.6; for k in a b c d e f g; do shot 29-nyx-$k; sleep 0.25; done
+          run sp-rook;  sleep 8.0; for k in a b c d e f; do shot 32-rook-$k; sleep 0.25; done
+          run sp-orion; sleep 5.6; for k in a b c d e f; do shot 35-orion-$k; sleep 0.25; done
+          run sp-ivy;   sleep 5.6; for k in a b c d e f; do shot 38-ivy-$k; sleep 0.25; done
+          run sp-orion-ult; sleep 7.8; shot 41-orion-ult
           # Flight pose + whole-body tilt per fighting style (boxer, kicker, brawler, artist, dancer)
           for k in 0 1 2 3 4; do run fly-$k; sleep 6.5; shot 6$k-fly-$k; done
           # Melee contact: frozen on the first blow with the measured fist → body distance
