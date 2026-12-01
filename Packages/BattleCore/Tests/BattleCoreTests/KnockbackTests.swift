@@ -44,14 +44,16 @@ final class KnockbackTests: XCTestCase {
         _ = run(&b, 0.05)
         b.setHand(side: 0, slot: 0, card: strike)
         XCTAssertTrue(b.apply(.play(0), side: 0))
-        var ev = run(&b, 0.9)
+        let ev = run(&b, 0.9)
         XCTAssertTrue(ev.contains { if case .hit(let h) = $0 { return h.heavy && h.attacker == 0 } else { return false } })
         XCTAssertGreaterThanOrEqual(b.zone, .mid, "the finisher knocks the defender out of close range")
         // Chase: the next strike card dashes back in.
         b.setHand(side: 0, slot: 1, card: strike)
-        XCTAssertTrue(b.apply(.play(1), side: 0))
-        ev = run(&b, 0.5)
-        XCTAssertTrue(ev.contains { if case .dash(let s, _) = $0 { return s == 0 } else { return false } })
+        var played: [BattleEvent] = []
+        XCTAssertTrue(b.apply(.play(1), side: 0, events: &played))
+        XCTAssertTrue(played.contains { if case .dash(let s, _) = $0 { return s == 0 } else { return false } },
+                      "playing a strike from mid range dashes in")
+        _ = run(&b, 0.5)
         XCTAssertEqual(b.zone, .close)
     }
 }
