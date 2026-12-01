@@ -113,6 +113,11 @@ final class BattleCameraController {
     var kick = SIMD3<Float>(repeating: 0)
 
     private var dashUntil: Double = 0
+    /// Hero lock: the slowly-turning horizontal direction from your fighter towards the opponent.
+    private var lockDir = SIMD3<Float>(0, 0, 1)
+    private var lockLookY: Float = 1
+    private var lockLookYVel: Float = 0
+    private var heroLock: Bool { CameraSettings.shared.lockHero }
     /// Kept for the battle screen's rate (tracks no longer change time scale).
     let trackTimeScale: Double = 1
     let track = CameraTrack.special
@@ -144,13 +149,16 @@ final class BattleCameraController {
         if simd_length(d) < 1e-4 { d = lastImpulseDir }
         d = simd_normalize(d)
         lastImpulseDir = d
-        shakeVel += d * min(strength, 0.4) * Feel.shakeOmega * 0.9
+        shakeVel += d * min(strength, 0.4) * Feel.shakeOmega * (heroLock ? 0.45 : 0.9)
     }
 
     /// Instant FOV change that springs back (dash: wider, heavy hit: tighter).
-    func fovPunch(_ degrees: Float) { punch = max(-10, min(10, punch + degrees)) }
+    func fovPunch(_ degrees: Float) { punch = max(-10, min(10, punch + degrees * (heroLock ? 0.4 : 1))) }
 
     func snap(_ c: Context) {
+        lockDir = Self.heroDir(c, previous: SIMD3(0, 0, 1))
+        lockLookY = c.player.y + Self.heroChest(c)
+        lockLookYVel = 0
         follow = driftTarget(c)
         velFollow = .zero
         let t = target(c)
@@ -167,6 +175,10 @@ final class BattleCameraController {
     /// Advance and write to the camera node.
     func update(_ c: Context, dt: Float, node: SCNNode) {
         lastNow = c.now
+        if heroLock {
+            updateHeroLock(c, dt: dt, node: node)
+            return
+        }
         Self.spring(&follow, &velFollow, to: driftTarget(c), omega: Feel.followOmega, dt: dt)
         let t = target(c)
         let stiff: Float = c.closeUpSide != nil ? Feel.trackOmega : Feel.rigOmega
@@ -203,6 +215,71 @@ final class BattleCameraController {
         fwd = simd_length(fwd) > 1e-4 ? simd_normalize(fwd) : SIMD3(0, 0, 1)
         let up = simd_quatf(angle: dutch * .pi / 180, axis: fwd).act(SIMD3<Float>(0, 1, 0))
         node.simdLook(at: lk, up: up, localFront: SIMD3<Float>(0, 0, -1))
+        node.camera?.fieldOfView = CGFloat(max(20, fov + punch))
+    }
+
+    // MARK: Hero lock
+
+    private static func heroChest(_ c: Context) -> Float { 1.0 * max(1, c.playerScale) }
+
+    /// Horizontal direction from your fighter to the opponent; keeps the previous one when they overlap.
+    private static func heroDir(_ c: Context, previous: SIMD3<Float>) -> SIMD3<Float> {
+        var d = c.enemy - c.player
+        d.y = 0
+        return simd_length(d) > 0.6 ? simd_normalize(d) : previous
+    }
+
+    /// Your fighter is pinned to the screen centre every frame (the look point IS her chest, no lag), with the camera
+    /// behind her on a slowly turning line towards the opponent — so vanishes, blinks and knockbacks never swing the
+    /// view, and specials / clashes / Rising Rush play out in the same shot instead of cutting away.
+    private func updateHeroLock(_ c: Context, dt: Float, node: SCNNode) {
+        let user = CameraSettings.shared
+        // Turn towards the opponent at a capped rate (≈ 70°/s), easing in for small corrections.
+        let want = Self.heroDir(c, previous: lockDir)
+        let cosA = max(-1, min(1, simd_dot(lockDir, want)))
+        let angle = acos(cosA)
+        if angle > 1e-4 {
+            let maxStep = min(angle, max(angle * min(1, dt * 2.5), min(angle, 1.2 * dt)))
+            let sign: Float = simd_cross(lockDir, want).y >= 0 ? 1 : -1
+            lockDir = simd_normalize(simd_quatf(angle: maxStep * sign, axis: SIMD3(0, 1, 0)).act(lockDir))
+        }
+        // Vertical: follow jumps / launches softly so the horizon doesn't bob with every hop.
+        Self.spring(&lockLookY, &lockLookYVel, to: c.player.y + Self.heroChest(c), omega: 7, dt: dt)
+        Self.spring(&punch, &velPunch, to: 0, omega: Feel.punchOmega, dt: dt)
+        let k = max(1, c.playerScale)
+        let side = SIMD3<Float>(lockDir.z, 0, -lockDir.x)
+        let back = 5.4 * k * Float(user.distance)
+        let hero = SIMD3<Float>(c.player.x, lockLookY, c.player.z)
+        var p = hero - lockDir * back + SIMD3(0, 1.5 * k * Float(user.height), 0) + side * Float(user.side)
+        // Shake: gentle (half strength), never moving the look point.
+        shake = user.shake ? min(shake, 0.08) : 0
+        if shake > 0.001 {
+            lastImpulseDir.x = -lastImpulseDir.x
+            impulse(lastImpulseDir, strength: shake * 0.9)
+            shake = 0
+        }
+        if dt > 0 {
+            let w = Feel.shakeOmega, z = Feel.shakeDamping
+            let steps = max(1, Int((dt / 0.004).rounded(.up)))
+            let h = dt / Float(steps)
+            for _ in 0..<steps {
+                shakeVel += (-w * w * shakeOffset - 2 * z * w * shakeVel) * h
+                shakeOffset += shakeVel * h
+            }
+        }
+        p += shakeOffset + kick
+        kick *= max(0, 1 - dt * 12)
+        p = Self.clampToArena(p, margin: Feel.cameraMargin * 0.5)
+        pos = p
+        look = hero
+        fov = Float(user.fov) + 2
+        velPos = .zero
+        velLook = .zero
+        velFov = 0
+        dutch = 0
+        velDutch = 0
+        node.simdPosition = p
+        node.simdLook(at: hero, up: SIMD3<Float>(0, 1, 0), localFront: SIMD3<Float>(0, 0, -1))
         node.camera?.fieldOfView = CGFloat(max(20, fov + punch))
     }
 

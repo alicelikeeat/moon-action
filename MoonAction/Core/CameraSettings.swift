@@ -22,6 +22,9 @@ final class CameraSettings: ObservableObject {
     @Published var follow: Bool { didSet { save() } }
     /// Fighter the follow camera locks onto: 0 = your fighter, 1 = the opponent.
     @Published var followSide: Int { didSet { save() } }
+    /// Hero lock (default): your fighter is pinned to the centre of the screen at all times; the camera only orbits
+    /// slowly to keep the opponent ahead, and never cuts away for specials, clashes or wide shots.
+    @Published var lockHero: Bool { didSet { save() } }
 
     struct Preset: Identifiable {
         let id: String
@@ -49,11 +52,12 @@ final class CameraSettings: ObservableObject {
         shake = d["shake"] as? Bool ?? true
         follow = d["follow"] as? Bool ?? false
         followSide = d["followSide"] as? Int ?? 0
+        lockHero = d["lockHero"] as? Bool ?? true
     }
 
     private func save() {
         UserDefaults.standard.set(["distance": distance, "height": height, "side": side, "fov": fov, "shake": shake,
-                                   "follow": follow, "followSide": followSide], forKey: key)
+                                   "follow": follow, "followSide": followSide, "lockHero": lockHero], forKey: key)
     }
 
     func apply(_ p: Preset) {
@@ -67,5 +71,6 @@ final class CameraSettings: ObservableObject {
         apply(Self.presets[0])
         follow = false
         followSide = 0
+        lockHero = true
     }
 }

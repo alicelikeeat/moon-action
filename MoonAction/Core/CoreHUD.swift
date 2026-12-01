@@ -816,18 +816,26 @@ struct CorePauseOverlay: View {
                     }
                 }
             }
-            // Follow camera: lock onto one fighter (yours or the opponent) and ride behind them.
+            // Camera mode: hero lock (your fighter always centred, no cuts) / fixed arena rig / follow either fighter.
+            let lockOn = cam.lockHero, fixedOn = !cam.lockHero && !cam.follow
+            let meOn = !cam.lockHero && cam.follow && cam.followSide == 0, foeOn = !cam.lockHero && cam.follow && cam.followSide == 1
             HStack(spacing: 8) {
                 SwiftUI.Text(L10n.isZH ? "视角模式" : "Mode").font(.system(size: 13)).frame(width: 64, alignment: .leading)
-                Button(L10n.isZH ? "固定" : "Fixed") { cam.follow = false; Haptics.select() }
+                Button(L10n.isZH ? "锁定主角" : "Hero lock") { cam.lockHero = true; Haptics.select() }
                     .font(.system(size: 12, weight: .semibold))
-                    .lgButton(prominent: !cam.follow, tint: !cam.follow ? .white : nil)
-                Button(L10n.isZH ? "跟随我方" : "Follow me") { cam.follow = true; cam.followSide = 0; Haptics.select() }
+                    .lgButton(prominent: lockOn, tint: lockOn ? .white : nil)
+                Button(L10n.isZH ? "固定" : "Fixed") { cam.lockHero = false; cam.follow = false; Haptics.select() }
                     .font(.system(size: 12, weight: .semibold))
-                    .lgButton(prominent: cam.follow && cam.followSide == 0, tint: cam.follow && cam.followSide == 0 ? .white : nil)
-                Button(L10n.isZH ? "跟随对手" : "Follow foe") { cam.follow = true; cam.followSide = 1; Haptics.select() }
+                    .lgButton(prominent: fixedOn, tint: fixedOn ? .white : nil)
+            }
+            HStack(spacing: 8) {
+                Spacer().frame(width: 64)
+                Button(L10n.isZH ? "跟随我方" : "Follow me") { cam.lockHero = false; cam.follow = true; cam.followSide = 0; Haptics.select() }
                     .font(.system(size: 12, weight: .semibold))
-                    .lgButton(prominent: cam.follow && cam.followSide == 1, tint: cam.follow && cam.followSide == 1 ? .white : nil)
+                    .lgButton(prominent: meOn, tint: meOn ? .white : nil)
+                Button(L10n.isZH ? "跟随对手" : "Follow foe") { cam.lockHero = false; cam.follow = true; cam.followSide = 1; Haptics.select() }
+                    .font(.system(size: 12, weight: .semibold))
+                    .lgButton(prominent: foeOn, tint: foeOn ? .white : nil)
             }
             slider(L10n.isZH ? "距离" : "Distance", $cam.distance, 0.5...1.7, "×%.2f")
             slider(L10n.isZH ? "高度" : "Height", $cam.height, 0.4...1.8, "×%.2f")
