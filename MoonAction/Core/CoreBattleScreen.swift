@@ -571,6 +571,11 @@ final class CoreBattleScreen: Screen {
             case .special, .ultimate:
                 let ult = act.kind == .ultimate
                 let first = act.times.first ?? engine.time
+                // Ultimates: their own staged sequence for every character (style only flavours the finisher).
+                if ult {
+                    scheduleUltimate(s, act: act, sig: sig)
+                    break
+                }
                 switch Self.specialStyle[engine.sides[s].current.def.id] ?? .beam {
                 case .beam: break
                 case .rush: scheduleRushSpecial(s, act: act, sig: sig, ultimate: ult)
@@ -580,8 +585,8 @@ final class CoreBattleScreen: Screen {
                 case .bloom: scheduleBloomSpecial(s, act: act, ultimate: ult)
                 }
                 if (Self.specialStyle[engine.sides[s].current.def.id] ?? .beam) != .beam { break }
-                // Beam special: staged charge (sink → coil, aura swell, ground shock rings) → thrust + recoil → beam.
-                m.play(Moves.specialCharge)
+                // Beam special: step back and sink, hands cupped at the hip around crackling energy → thrust + recoil → beam.
+                m.play(Moves.kiChargeBig)
                 m.setAura(3)
                 let orb = VFX.chargeIn(color: def.aura, radius: ult ? 1.8 : 1.3)
                 m.fistR.addChildNode(orb)
@@ -599,10 +604,25 @@ final class CoreBattleScreen: Screen {
                     self?.cam.shake = max(self?.cam.shake ?? 0, 0.04)
                     Sound.play(.charge, pitch: 1.25)
                 })
+                // Crackle around the gathering energy while it charges.
+                for k in 0..<4 {
+                    let at = engine.time + max(0.05, first - engine.time) * (0.25 + 0.18 * Double(k))
+                    pending.append(Pending(at: at, side: s, start: act.start) { [weak self] in
+                        guard let self else { return }
+                        VFX.impact(at: m.handWorld, color: def.aura.lighter(0.4), heavy: false, in: self.fx, scale: 0.6)
+                    })
+                }
                 pending.append(Pending(at: first - 0.06, side: s, start: act.start) { [weak self] in
+                    guard let self else { return }
                     orb.removeFromParentNode()
                     BeamFX.blastAway(rocks, from: m.root.simdWorldPosition, forward: m.root.simdWorldFront)
-                    self?.fireBeam(s, duration: duration, ultimate: ult)
+                    self.fireBeam(s, duration: duration, ultimate: ult)
+                    // Release kicks up the ground under the fighter.
+                    let p = m.root.simdWorldPosition
+                    self.groundShock(s, big: true)
+                    VFX.dust(at: p + SIMD3(0, 0.1, 0), scale: 1.3, in: self.fx)
+                    FXDebris.rocks(at: p, count: 8, speed: 4, color: UIColor(white: 0.45, alpha: 1), in: self.fx)
+                    self.cam.fovPunch(5)
                 })
                 // Interrupted: drop the rocks.
                 pending.append(Pending(at: first + 0.05, side: s, start: nil) {
@@ -691,6 +711,190 @@ final class CoreBattleScreen: Screen {
         "kross": .rush, "kai": .rush, "lan": .rush,
         "nyx": .phantom, "rook": .meteor, "orion": .starRain, "ivy": .bloom,
     ]
+
+    /// Ultimate sequence (every character): power-up roar → dash + rush blows → launching uppercut → teleport above and
+    /// hammer them into the ground → jump back, charge and finish in the fighter's own style → slow-mo explosion.
+    /// Phases follow the engine's ultimate timeline (hits land on the matching beats); the camera holds one wide shot.
+    private func scheduleUltimate(_ s: Int, act: BattleCore.Action, sig: CardSig) {
+        let m = model(s), d = 1 - s, dm = model(d)
+        let def = visual(s)
+        let c = def.aura
+        let style = Self.specialStyle[engine.sides[s].current.def.id] ?? .beam
+        guard let first = act.times.first, let last = act.times.last else { return }
+        let rel = act.times.map { $0 - first }
+        let launch = rel.firstIndex { $0 >= 0.5 } ?? max(0, rel.count / 2)
+        let air = rel.indices.filter { rel[$0] >= 0.7 && rel[$0] < 1.2 }
+        let fin = rel.indices.filter { rel[$0] >= 1.2 }
+        let end = last + 0.6
+        // One stable wide shot for the whole sequence.
+        wideCamUntil = max(wideCamUntil, realTime + (end - engine.time) / (realTime < slowUntil ? Self.slowRate : 1) + 0.6)
+        let start = act.start
+
+        // 1. Power-up: crouch with crossed arms, then explode open in a roar; aura, pillar, rising rocks, darkened sky.
+        m.play(Moves.ultPowerUp)
+        m.setAura(3)
+        dimScreen(0.35, hold: max(0.3, first - engine.time + 0.4))
+        let rocks = BeamFX.levitate(around: m.root.simdWorldPosition, count: 16, duration: max(0.3, first - engine.time),
+                                    color: c, in: fx)
+        let burstAt = engine.time + max(0.1, (first - engine.time) * 0.5)
+        pending.append(Pending(at: burstAt, side: s, start: start) { [weak self] in
+            guard let self else { return }
+            let p = m.root.simdWorldPosition
+            VFX.pillar(at: p, color: c, in: self.fx)
+            self.groundShock(s, big: true)
+            FXLight.flash(in: self.fx, at: p + SIMD3(0, 1.4, 0), color: FXLight.hot(c), intensity: 2400, range: 8, duration: 0.6)
+            self.impactFrame(0.14)
+            self.cam.shake = max(self.cam.shake, 0.12)
+            Sound.play(.boom, pitch: 0.9, volume: 0.8)
+        })
+
+        // 2. Dash in and rush blows.
+        pending.append(Pending(at: first - 0.16, side: s, start: start) { [weak self] in
+            guard let self else { return }
+            BeamFX.blastAway(rocks, from: m.root.simdWorldPosition, forward: m.root.simdWorldFront)
+            self.rushUntil[s] = max(self.rushUntil[s], (act.times[launch]) + 0.15)
+            self.dashAura(s, duration: 0.16)
+            m.play(FightStyle.of(m.def).burst)
+            Sound.play(.whoosh, pitch: 0.8)
+        })
+        let blows = [Moves.ultRushBlow] + sig.strikes
+        for i in 0..<launch {
+            let t = act.times[i]
+            let clip = blows[i % blows.count]
+            pending.append(Pending(at: t - clip.impact, side: s, start: start) { m.play(clip) })
+            pending.append(Pending(at: t, side: s, start: start) { [weak self] in
+                guard let self else { return }
+                let fw = m.root.simdWorldFront
+                VFX.swingArc(at: m.chestWorld + fw * 0.55, forward: fw, color: c, size: 2.0, roll: i % 2 == 0 ? 0.5 : -2.3, in: self.fx)
+                self.cam.shake = max(self.cam.shake, 0.06)
+            })
+        }
+
+        // 3. Launching uppercut: the target is thrown into the air.
+        let tl = act.times[launch]
+        pending.append(Pending(at: tl - 0.16, side: s, start: start) { m.play(Moves.ultLaunch) })
+        pending.append(Pending(at: tl, side: s, start: start) { [weak self] in
+            guard let self else { return }
+            self.liftTarget[d] = 3.4; self.liftRate[d] = 9; self.liftUntil[d] = (air.last.map { act.times[$0] } ?? tl) + 0.02
+            self.liftTarget[s] = 1.2; self.liftRate[s] = 8; self.liftUntil[s] = tl + 0.2
+            VFX.pillar(at: dm.root.simdWorldPosition, color: c, in: self.fx)
+            Sound.play(.heavy, pitch: 0.9)
+        })
+
+        // 4. Teleport above and hammer them down.
+        if let a0 = air.first {
+            pending.append(Pending(at: act.times[a0] - 0.2, side: s, start: start) { [weak self] in
+                guard let self else { return }
+                Teleport.departFX(m, color: c, in: self.fx)
+                self.liftTarget[s] = 4.3; self.liftRate[s] = 30; self.liftUntil[s] = (air.last.map { act.times[$0] } ?? tl) + 0.05
+                realDelay(0.06) { [weak self] in
+                    guard let self else { return }
+                    Teleport.arriveFX(m, color: c, in: self.fx)
+                    m.play(Moves.hook)
+                }
+            })
+            for (k, i) in air.enumerated() {
+                let t = act.times[i]
+                let slam = k == air.count - 1
+                if slam {
+                    pending.append(Pending(at: t - 0.18, side: s, start: start) { m.play(Moves.ultAirSmash) })
+                }
+                pending.append(Pending(at: t, side: s, start: start) { [weak self] in
+                    guard let self else { return }
+                    VFX.impact(at: dm.chestWorld, color: c, heavy: slam, in: self.fx, scale: slam ? 1.8 : 1.2)
+                    guard slam else { return }
+                    // Slammed: the target drops into the ground — crater, rocks, shock.
+                    self.liftTarget[d] = 0; self.liftRate[d] = 22
+                    self.liftTarget[s] = 0; self.liftRate[s] = 6
+                    realDelay(0.14) { [weak self] in
+                        guard let self else { return }
+                        let g = dm.root.simdWorldPosition
+                        VFX.explosion(at: g + SIMD3(0, 0.3, 0), color: c, in: self.fx)
+                        FXDebris.rocks(at: g, count: 14, speed: 6, color: UIColor(white: 0.42, alpha: 1), in: self.fx)
+                        FXDebris.scorch(at: g, size: 3.2, in: self.fx)
+                        self.groundShock(d, big: true)
+                        self.cam.shake = max(self.cam.shake, 0.2)
+                        Haptics.hitstop(3)
+                        Sound.play(.explode, pitch: 0.9)
+                    }
+                })
+            }
+        }
+
+        // 5. Jump back, charge, and finish in the fighter's own style.
+        if let f0 = fin.first {
+            let tf = act.times[f0]
+            pending.append(Pending(at: tf - 0.5, side: s, start: start) { [weak self] in
+                guard let self else { return }
+                self.rushUntil[s] = 0
+                m.play(Moves.ultFinisherCharge)
+                let orb = VFX.chargeIn(color: c, radius: 1.6)
+                m.fistR.addChildNode(orb)
+                orb.runAction(.sequence([.scale(to: 1.8, duration: 0.45), .removeFromParentNode()]))
+                FXLight.follow(orb, in: self.fx, color: FXLight.hot(c), intensity: 1800, range: 6, duration: 0.45, pulse: 0.35)
+                Sound.play(.charge, pitch: 0.9)
+            })
+            pending.append(Pending(at: tf - 0.05, side: s, start: start) { [weak self] in
+                guard let self else { return }
+                let target = dm.root.simdWorldPosition
+                switch style {
+                case .beam:
+                    self.fireBeam(s, duration: (last - tf) + 0.4, ultimate: true)
+                    m.play(Moves.ultFinisherFire)
+                case .rush, .phantom:
+                    self.rushUntil[s] = last + 0.1
+                    self.dashAura(s, duration: 0.12)
+                    m.play(Moves.flyingPunch)
+                case .meteor:
+                    self.rushUntil[s] = last + 0.1
+                    m.play(Moves.ultAirSmash)
+                case .starRain, .bloom:
+                    m.play(Moves.ultFinisherFire)
+                    for k in 0..<6 {
+                        realDelay(0.05 * Double(k)) { [weak self] in
+                            guard let self else { return }
+                            let off = SIMD3<Float>(Float.random(in: -1...1), 0, Float.random(in: -1...1))
+                            VFX.pillar(at: target + off, color: c, in: self.fx)
+                        }
+                    }
+                }
+            })
+            // Final hit: slow motion, giant explosion, light pillar.
+            pending.append(Pending(at: last, side: s, start: start) { [weak self] in
+                guard let self else { return }
+                self.slowUntil = max(self.slowUntil, self.realTime + 0.7)
+                let p = dm.chestWorld
+                VFX.explosion(at: p, color: c, in: self.fx)
+                realDelay(0.12) { [weak self] in
+                    guard let self else { return }
+                    VFX.explosion(at: p + SIMD3(0.4, 0.5, 0), color: c.lighter(0.3), in: self.fx)
+                    VFX.pillar(at: dm.root.simdWorldPosition, color: c, in: self.fx)
+                }
+                FXLight.flash(in: self.fx, at: p, color: FXLight.hot(c), intensity: 3000, range: 10, duration: 0.8)
+                self.cam.shake = max(self.cam.shake, 0.22)
+                Sound.play(.explode, pitch: 0.8)
+            })
+        }
+        // Clean-up after the sequence (also when interrupted).
+        pending.append(Pending(at: end, side: s, start: nil) { [weak self] in
+            m.setAura(0)
+            self?.liftTarget[s] = 0
+            self?.liftTarget[d] = 0
+            self?.rushUntil[s] = 0
+        })
+    }
+
+    /// Darken the whole screen for a moment (ultimate power-up).
+    private func dimScreen(_ alpha: CGFloat, hold: Double) {
+        let v = UIView(frame: ui.bounds)
+        v.backgroundColor = .black
+        v.alpha = 0
+        v.isUserInteractionEnabled = false
+        ui.insertSubview(v, at: 0)
+        UIView.animate(withDuration: 0.2) { v.alpha = alpha } completion: { _ in
+            UIView.animate(withDuration: 0.35, delay: hold) { v.alpha = 0 } completion: { _ in v.removeFromSuperview() }
+        }
+    }
 
     private func fireBeam(_ s: Int, duration: Double, ultimate: Bool = false) {
         let m = model(s)

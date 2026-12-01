@@ -1,3 +1,13 @@
+## 究极动画重做 · 必杀动作加强 · Ultimates choreographed, specials strengthened
+- 究极改为专属演出（约 3 秒，所有角色）：横幅 → 蓄力（双臂交叉下蹲颤抖，然后猛然张开仰头怒吼，气场爆发、光柱、碎石浮起、画面压暗）→ 冲刺连打（全身力量的重拳）→ 上勾拳把对手打上天 → 瞬移到上方双拳下砸，把对手砸进地面（陨坑、碎石、冲击波）→ 后跳蓄力（双手合于腰间）→ 按角色风格终结（光束型发射巨型光束；突进 / 幻影型冲拳；陨石型下砸；星雨 / 花型连续光柱）→ 慢放大爆炸；全程一个稳定的远景镜头，伤害数字和动作节拍对齐
+  Ultimates are a dedicated ~3 s sequence for every character: cut-in → power-up (crouch with crossed arms trembling, then burst open in a roar; aura explosion, pillar, rising rocks, darkened screen) → dash and full-body rush blows → launching uppercut → teleport above and hammer the target into the ground (crater, rocks, shockwave) → jump back and charge with cupped hands → a finisher in the fighter's style (beam fighters fire a giant beam; rush / phantom fighters a flying punch; meteor a slam; star rain / bloom a volley of pillars) → slow-motion explosion. One steady wide shot throughout; damage lands on the matching beats
+- 新动作：究极蓄力怒吼、全身重拳、上勾拳击飞、双拳下砸、腰间蓄力、双掌推出
+  New moves: power-up roar, full-body rush blow, launching uppercut, double-fist hammer, hip charge, two-palm thrust
+- 光束型必杀加强：后撤下沉、双手在腰间合拢蓄力（能量火花不断迸出、姿势越压越低）→ 推出光束时地面冲击波、尘土、碎石飞溅，视野一冲
+  Beam specials strengthened: step back and sink with hands cupped at the hip (energy crackling, stance deepening) → on release a ground shockwave, dust and flying rocks, with an FOV punch
+- 新增 CI 截图：光束型与突进型究极的完整过程
+  New CI screenshot sequences of a beam and a rush fighter's ultimate
+
 ## 究极规则完善 · Ultimate rules
 - 主能力也会抽一张究极卡（不消耗究极次数）；加上究极按钮的次数（开局 1、每阵亡一名队友 +1，最多 3），每个角色最多 4 次究极
   The main ability also draws an ultimate card (doesn't spend a charge); with the button's charges (1 at the start, +1 per teammate KO, max 3) a fighter can use up to 4 ultimates

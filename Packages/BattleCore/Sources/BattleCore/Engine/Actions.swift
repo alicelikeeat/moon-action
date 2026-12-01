@@ -193,7 +193,10 @@ extension BattleEngine {
             let startup = card.kind == .ultimate ? 1.15 : 0.8
             cinematicUntil = time + startup
             events.append(.cinematic(side: s, card: card))
-            let times = (0..<max(1, card.hits)).map { time + startup + Double($0) * fp.intervalTime }
+            // Ultimates play a staged sequence (rush, launch, air slam, finisher): hits follow its timeline.
+            let times = card.kind == .ultimate
+                ? feel.ultimateOffsets(hits: max(1, card.hits)).map { time + startup + $0 }
+                : (0..<max(1, card.hits)).map { time + startup + Double($0) * fp.intervalTime }
             f.action = Action(card: card, kind: card.kind == .ultimate ? .ultimate : .special, start: time, times: times,
                               end: times.last! + fp.recoveryTime, dashUntil: 0, comboIndex: comboIndex,
                               perHit: card.power / Double(max(1, card.hits)), armor: true, bonus: 0, damageScale: ultScale)

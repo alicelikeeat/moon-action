@@ -199,6 +199,9 @@ jobs:
           run sp-orion; sleep 5.6; for k in a b c d e f; do shot 35-orion-$k; sleep 0.25; done
           run sp-ivy;   sleep 5.6; for k in a b c d e f; do shot 38-ivy-$k; sleep 0.25; done
           run sp-orion-ult; sleep 7.8; shot 41-orion-ult
+          # Ultimate choreography (power-up → rush → launch → air slam → finisher), beam and rush fighters
+          run sp-sephi-ult; sleep 5.4; for k in a b c d e f g h; do shot 42-sephi-ult-$k; sleep 0.4; done
+          run sp-kai-ult;   sleep 5.4; for k in a b c d e f g h; do shot 43-kai-ult-$k; sleep 0.4; done
           # Flight pose + whole-body tilt per fighting style (boxer, kicker, brawler, artist, dancer)
           for k in 0 1 2 3 4; do run fly-$k; sleep 6.5; shot 6$k-fly-$k; done
           # Melee contact: frozen on the first blow with the measured fist → body distance

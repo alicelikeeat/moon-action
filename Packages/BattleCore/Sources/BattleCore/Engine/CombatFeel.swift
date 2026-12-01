@@ -70,6 +70,16 @@ public struct CombatFeelConfig: Sendable, Equatable {
     /// Extra frames held before the finisher (the "beat" that sells the last blow).
     public var finisherBeat: Int = 4
 
+    /// Ultimate choreography (seconds after the first hit of a 10-hit ultimate): rush blows → launch → air hits ending
+    /// in a slam → the finisher. Other hit counts sample the same timeline.
+    public var ultimateTimeline: [Double] = [0, 0.14, 0.27, 0.40, 0.58, 0.85, 0.95, 1.05, 1.5, 1.62]
+
+    public func ultimateOffsets(hits n: Int) -> [Double] {
+        let p = ultimateTimeline
+        guard n > 1, p.count > 1 else { return [0] }
+        return (0..<n).map { i in p[Int((Double(i) / Double(n - 1) * Double(p.count - 1)).rounded())] }
+    }
+
     /// Impact times (seconds after the first blow) of an `n`-hit strike card.
     public func strikeOffsets(hits n: Int) -> [Double] {
         var out: [Double] = [0]
