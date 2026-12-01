@@ -42,6 +42,8 @@ final class CoreHUDModel: ObservableObject {
     @Published var enemyBench: [BenchVM] = []    // benched enemies: portrait, element, HP fraction, KO
     @Published var ki = 0
     @Published var vanish = 100
+    /// Counter gauge pips (0…3): full → the next vanish counter-attacks.
+    @Published var counter = 0
     /// Rising Rush guess / pick countdown (seconds left) and the player's hand names for picking.
     @Published var rushTimeLeft = 0.0
     @Published var cards: [CardVM?] = [nil, nil, nil, nil]
@@ -92,6 +94,7 @@ final class CoreHUDModel: ObservableObject {
         })
         set(\.ki, Int(p.ki))
         set(\.vanish, Int(p.current.vanish))
+        set(\.counter, p.current.counterGauge)
         set(\.combo, p.comboHits)
         set(\.zone, e.zone)
         set(\.orbs, p.orbs)
@@ -374,7 +377,7 @@ struct CoreBottomHUD: View {
                         }
                         .foregroundStyle(.white).shadow(color: .black.opacity(0.8), radius: 1.5)
                     }
-                    VanishGauge(value: m.vanish)
+                    VanishGauge(value: m.vanish, counter: m.counter)
                 }
                 .frame(width: 64)
                 HStack(spacing: 5) {
@@ -439,16 +442,33 @@ struct CoreBottomHUD: View {
 /// Vanish gauge as a liquid glass sphere; reads "READY" and glows when a vanish is available.
 private struct VanishGauge: View {
     let value: Int
+    var counter = 0
     var body: some View {
         let ready = value >= 100
         let c = Color(red: 0.45, green: 0.85, blue: 1)
-        LGSphereGauge(value: Double(min(100, value)) / 100, color: c, size: 44) {
-            VStack(spacing: -1) {
-                Image(systemName: "figure.run").font(.system(size: 12, weight: .black))
-                SwiftUI.Text(ready ? (L10n.isZH ? "可瞬移" : "READY") : "\(value)%")
-                    .font(.system(size: ready ? 7 : 9, weight: .heavy, design: .rounded))
+        VStack(spacing: 3) {
+            LGSphereGauge(value: Double(min(100, value)) / 100, color: c, size: 44) {
+                VStack(spacing: -1) {
+                    Image(systemName: "figure.run").font(.system(size: 12, weight: .black))
+                    SwiftUI.Text(ready ? (L10n.isZH ? "可瞬移" : "READY") : "\(value)%")
+                        .font(.system(size: ready ? 7 : 9, weight: .heavy, design: .rounded))
+                }
+                .foregroundStyle(.white).shadow(color: .black.opacity(0.8), radius: 1.5)
             }
-            .foregroundStyle(.white).shadow(color: .black.opacity(0.8), radius: 1.5)
+            // Counter gauge: three glass pips; full (all lit, glowing) = the next vanish counter-attacks.
+            HStack(spacing: 3) {
+                ForEach(0..<3, id: \.self) { i in
+                    Group {
+                        if i < counter {
+                            LGSphere(color: Color(red: 0.55, green: 0.9, blue: 1), size: 11)
+                        } else {
+                            LGSurface(shape: Circle()).frame(width: 11, height: 11)
+                        }
+                    }
+                    .shadow(color: counter >= 3 ? c : .clear, radius: 4)
+                }
+            }
+            .animation(.spring(response: 0.3, dampingFraction: 0.6), value: counter)
         }
     }
 }

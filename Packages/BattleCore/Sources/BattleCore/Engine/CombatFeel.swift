@@ -102,6 +102,19 @@ public struct CombatFeelConfig: Sendable, Equatable {
     public var perfectVanishTimeScale: Double = 0.30
     public var perfectVanishSlow: Double = 0.12
 
+    // Vanish rewards (risk → reward: a perfect read pays much more than a safe early one)
+    public var vanishKi: Double = 8
+    public var vanishHeal: Double = 0.02             // fraction of max HP
+    public var perfectVanishKi: Double = 15
+    public var perfectVanishHeal: Double = 0.04
+    public var perfectVanishRefund: Double = 25      // vanish gauge given back
+    /// Perfect vanish: the attacker reels (light hitstun) — a free punish window.
+    public var perfectVanishStagger: Double = 0.35
+    /// Counter gauge: +1 per vanish (+2 perfect); full → the next vanish counter-attacks automatically.
+    public var counterMax: Int = 3
+    /// Vanish counter: a heavy strike (card multiplier) that knocks the attacker away and starts a combo.
+    public var counterPower: Double = 0.9
+
     // Hit stop
     public var hitstopLight: Double = 0.035      // 2 frames: taps, single shots, inner strikes
     public var hitstopHeavy: Double = 0.085      // 5 frames: card finishers, heavy hits

@@ -66,6 +66,13 @@ public struct AIController: Sendable {
     var lastChainCheck: Double = -1
     var routeStart: Double?
     var routeStage = 0
+    /// Mind-game after its own vanish: hold for a moment, then a chosen follow-up (not an instant card).
+    var postVanishUntil: Double?
+    var postVanishPlan = PostVanish.wait
+    /// After whiffing into the opponent's vanish: a short read before acting.
+    var whiffReadUntil: Double?
+
+    enum PostVanish { case tap, wait, card, backDash }
 
     public init(side: Int, difficulty: Difficulty) {
         self.side = side
@@ -128,6 +135,32 @@ public struct AIController: Sendable {
         if let at = vanishAt, e.time >= at {
             vanishAt = nil
             e.apply(.sidestep(e.rng.chance(0.5) ? 1 : -1), side: side, events: &events)
+            if e.sides[side].current.phase == .vanishing { planAfterVanish(&e) }
+            return
+        }
+        // Whiffed into the opponent's vanish: no instant card (they're locked anyway) — read first.
+        if events.contains(.whiff(side: side)) {
+            whiffReadUntil = e.time + 0.2 + e.rng.unit() * 0.3
+        }
+        if let until = whiffReadUntil {
+            if e.time < until { return }
+            whiffReadUntil = nil
+            // Tap to stuff a slow follow-up, or hold (keeps options open; defense above still reacts).
+            if e.rng.chance(0.5) { e.apply(.tap, side: side, events: &events) }
+            nextThink = e.time + 0.25
+            return
+        }
+        // After its own vanish: hold the mind-game, then the chosen follow-up.
+        if let until = postVanishUntil {
+            if e.time < until { return }
+            postVanishUntil = nil
+            switch postVanishPlan {
+            case .tap: e.apply(.tap, side: side, events: &events)
+            case .card: if let slot = bestSlot(&e, chaining: false) { e.apply(.play(slot), side: side, events: &events) }
+            case .backDash: e.apply(.moveBack, side: side, events: &events)
+            case .wait: break
+            }
+            nextThink = e.time + 0.3 + e.rng.unit() * 0.3
             return
         }
         // Charging until the Ki target, unless threatened.
@@ -186,6 +219,21 @@ public struct AIController: Sendable {
             e.apply(.moveForward, side: side, events: &events)
         } else {
             e.apply(.tap, side: side, events: &events)
+        }
+    }
+
+    /// Choose what to do after a successful vanish. A counter / perfect-vanish stagger is a real opening: punish it
+    /// quickly (tap or card after a beat). Otherwise it's a read: mostly tap or wait, sometimes a delayed card or a
+    /// back-dash — never an instant card the opponent can see coming.
+    mutating func planAfterVanish(_ e: inout BattleEngine) {
+        let opening = e.sides[1 - side].current.phase == .stunned
+        let r = e.rng.unit()
+        if opening {
+            postVanishPlan = r < 0.5 ? .tap : .card
+            postVanishUntil = e.time + 0.1 + e.rng.unit() * 0.1
+        } else {
+            postVanishPlan = r < 0.4 ? .tap : (r < 0.65 ? .wait : (r < 0.9 ? .card : .backDash))
+            postVanishUntil = e.time + 0.3 + e.rng.unit() * 0.4
         }
     }
 

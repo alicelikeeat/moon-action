@@ -310,7 +310,12 @@ extension BattleEngine {
             }
             shots.removeAll { $0.target == s && $0.fromCard }
             events.append(.vanished(side: s))
-            if perfect { events.append(.perfectVanish(side: s)) }
+            if perfect {
+                events.append(.perfectVanish(side: s))
+                // The attacker reels: a short light hitstun (cover change only) — a free punish window.
+                stun(side: a, until: time + feel.perfectVanishStagger, type: .light)
+            }
+            vanishRewards(s, perfect: perfect, &events)
             return true
         }
         f.phase = .moving
@@ -319,6 +324,26 @@ extension BattleEngine {
         sides[s].current = f
         events.append(.sidestep(side: s, dir: dir))
         return true
+    }
+
+    /// Ki / HP / gauge rewards of a successful vanish; a full counter gauge turns it into a counter-attack.
+    mutating func vanishRewards(_ s: Int, perfect: Bool, _ events: inout [BattleEvent]) {
+        let ki = perfect ? feel.perfectVanishKi : feel.vanishKi
+        var f = sides[s].current
+        let heal = min(f.maxHP - f.hp, f.maxHP * (perfect ? feel.perfectVanishHeal : feel.vanishHeal))
+        f.hp += max(0, heal)
+        if perfect { f.vanish = min(Tune.vanishMax, f.vanish + feel.perfectVanishRefund) }
+        f.counterGauge = min(feel.counterMax, f.counterGauge + (perfect ? 2 : 1))
+        let counter = f.counterGauge
+        sides[s].current = f
+        sides[s].ki = min(Tune.kiMax, sides[s].ki + ki)
+        events.append(.vanishReward(side: s, ki: ki, heal: max(0, heal), counter: counter))
+        guard counter >= feel.counterMax else { return }
+        // Vanish counter: from behind, a heavy strike that knocks the attacker away and opens a combo.
+        sides[s].current.counterGauge = 0
+        events.append(.vanishCounter(side: s))
+        landHit(attacker: s, kind: .strike, power: feel.counterPower, heavy: true, index: 0, comboIndex: 1, bonus: 0,
+                cardTotal: feel.counterPower, &events)      // heavy → knocked away to mid range (finisher rule)
     }
 
     // MARK: Simulation of attacks

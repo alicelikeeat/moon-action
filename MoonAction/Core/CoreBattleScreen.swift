@@ -1585,6 +1585,19 @@ final class CoreBattleScreen: Screen {
             popup(L10n.isZH ? "连击中断" : "COMBO DROPPED", over: 1 - s, color: Theme.text2, size: 16)
         case .inputBuffered:
             if Haptics.enabled { Haptics.light.impactOccurred(intensity: 0.4) }
+        case .vanishReward(let side, let ki, let heal, let counter):
+            // Rewards readout over the vanisher: Ki / HP regained and the counter gauge.
+            var parts = ["+\(Int(ki)) " + (L10n.isZH ? "气" : "KI")]
+            let maxHP = engine.sides[side].current.maxHP
+            if heal > 0, maxHP > 0 { parts.append("+\(Int((heal / maxHP * 100).rounded()))% HP") }
+            if counter >= 3 { parts.append(L10n.isZH ? "反击就绪" : "COUNTER READY") }
+            popup(parts.joined(separator: "  "), over: side, color: UIColor(hex: 0x8FE3FF), size: 14, rise: 1.2)
+        case .vanishCounter(let side):
+            callout(side == 0 ? (L10n.isZH ? "瞬移反击！" : "VANISH COUNTER!") : (L10n.isZH ? "对手 · 瞬移反击" : "Foe · VANISH COUNTER"),
+                    color: UIColor(hex: 0x8FE3FF), symbol: "bolt.horizontal.fill")
+            ghostTrail(side, count: 3)
+            Sound.play(.crack, pitch: 0.9)
+            if side == 0 { Haptics.hitstop(2) }
         case .inputQueued:
             if Haptics.enabled { Haptics.light.impactOccurred(intensity: 0.3) }
         case .hitstop(let level, _):

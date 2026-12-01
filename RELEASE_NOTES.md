@@ -1,3 +1,13 @@
+## 瞬移成功的奖励与博弈 · Vanish rewards and mind-games
+- 普通瞬移（命中前 0.11–0.5 秒）：自己 +8 气、回复 2% 体力、反击量表 +1；对手出牌锁 0.45 秒（仍可轻击或反瞬移）
+  Normal vanish (0.11–0.5 s before impact): +8 Ki, +2 % HP, +1 counter pip; the attacker's cards lock for 0.45 s (they can still tap or vanish back)
+- 完美瞬移（命中前 0.11 秒内）：自己 +15 气、回复 4% 体力、返还 25 点瞬移量表、反击量表 +2；对手出牌和瞬移都被锁 0.8 秒并踉跄 0.35 秒（可以白打）
+  Perfect vanish (within 0.11 s): +15 Ki, +4 % HP, 25 vanish refunded, +2 counter pips; the attacker's cards and vanish lock for 0.8 s and they reel for 0.35 s (a free punish)
+- 反击量表（瞬移球下方 3 颗玻璃珠）：集满后下一次成功瞬移会自动绕到身后反击——重击打飞对手并开启自己的连击，量表清空
+  Counter gauge (3 glass pips under the vanish sphere): when full, the next successful vanish counter-attacks automatically from behind — a heavy hit that knocks the opponent away and starts your combo; the gauge empties
+- AI 瞬移成功后不再马上出卡：先停 0.3–0.7 秒博弈，再选择轻击 / 等待 / 延迟出卡 / 后撤；对手被反击或踉跄时才会快速追击。AI 自己挥空后也会先观察，再决定轻击或等待（或反瞬移）
+  The AI no longer fires a card right after vanishing: it holds 0.3–0.7 s, then taps, waits, plays a delayed card or back-dashes; it punishes fast only when you're staggered or countered. After whiffing into your vanish it reads first, then taps, waits or vanishes back
+
 ## 真实录音音效 · Recorded sound effects
 - 打击、气弹、光束、爆炸、蓄气、界面音效全部换成真实录音：来自 Kenney 的 Impact / Sci-fi / Interface 音效包（CC0 公共领域授权，可商用），每种音效 2–5 个不同录音轮流播放
   Hits, ki blasts, beams, explosions, charging and UI now use real recordings from Kenney's Impact / Sci-fi / Interface sound packs (CC0 public domain, commercial use OK), 2–5 different takes per effect in rotation

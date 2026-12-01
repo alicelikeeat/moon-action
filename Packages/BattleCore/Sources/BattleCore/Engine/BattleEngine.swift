@@ -34,6 +34,8 @@ public struct FighterState: Sendable {
     public internal(set) var cardLockUntil: Double = 0
     /// Perfect-vanish punish: no vanish until then.
     public internal(set) var vanishLockUntil: Double = 0
+    /// Counter gauge (0…`feel.counterMax`), filled by successful vanishes.
+    public internal(set) var counterGauge = 0
     /// Combo side-step in progress (Ki trickles back meanwhile).
     public internal(set) var sideStepUntil: Double = 0
     public var abilityUsed = false
@@ -203,6 +205,10 @@ public enum BattleEvent: Sendable, Equatable {
     case perfectVanish(side: Int)
     /// An input pressed at the end of a lock was queued (input buffer).
     case inputQueued(side: Int)
+    /// Successful vanish rewards: Ki and HP regained, counter gauge after the vanish.
+    case vanishReward(side: Int, ki: Double, heal: Double, counter: Int)
+    /// Full counter gauge: the vanish turned into an automatic counter-attack.
+    case vanishCounter(side: Int)
 }
 
 /// Deterministic fixed-step battle simulation. Side 0 = player, side 1 = enemy.
