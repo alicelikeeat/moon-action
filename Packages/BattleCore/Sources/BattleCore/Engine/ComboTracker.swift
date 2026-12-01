@@ -39,6 +39,8 @@ extension BattleEngine {
     /// Between cards of a live combo: route moves (dash / side-step / charge) are allowed and cancel recovery.
     public func routeOpen(_ s: Int) -> Bool {
         guard let end = sides[s].combo.lastCardEnd, time >= end, sides[1 - s].current.phase == .stunned else { return false }
+        // Specials / ultimates: their recovery cannot be cancelled into movement.
+        if let k = sides[s].combo.lastCardKind, k == .special || k == .ultimate { return false }
         let f = sides[s].current
         if f.phase == .acting { return f.action?.chainable(at: time) ?? false }
         return f.canAct
@@ -65,7 +67,7 @@ extension BattleEngine {
                 for i in 0..<4 { if let at = sides[s].refillAt[i] { sides[s].refillAt[i] = at - Tune.sideStepDraw } }
                 events.append(.comboRoute(side: s, route: .sideStep))
             } else if c.lastCardKind == .blast, c.steps.first == .dash, c.steps.contains(.charge),
-                      Tune.chargeStepHold.contains(c.chargeHeld) {
+                      feel.chargeStepHold.contains(c.chargeHeld) {
                 sides[s].ki = min(Tune.kiMax, sides[s].ki + Tune.chargeStepKi)
                 events.append(.comboRoute(side: s, route: .chargeStep))
             }

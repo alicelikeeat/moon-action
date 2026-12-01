@@ -1565,6 +1565,10 @@ final class CoreBattleScreen: Screen {
             popup(L10n.isZH ? "连击中断" : "COMBO DROPPED", over: 1 - s, color: Theme.text2, size: 16)
         case .inputBuffered:
             if Haptics.enabled { Haptics.light.impactOccurred(intensity: 0.4) }
+        case .inputQueued:
+            if Haptics.enabled { Haptics.light.impactOccurred(intensity: 0.3) }
+        case .hitstop, .perfectVanish:
+            break
         case .zoneChanged, .handChanged, .swing:
             break
         }

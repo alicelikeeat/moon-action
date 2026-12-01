@@ -32,6 +32,10 @@ public struct FighterState: Sendable {
     public internal(set) var attackBurstUntil: Double = 0
     /// After whiffing into a vanish: no cards until then, but taps and vanishes are allowed (post-vanish scramble).
     public internal(set) var cardLockUntil: Double = 0
+    /// Perfect-vanish punish: no vanish until then.
+    public internal(set) var vanishLockUntil: Double = 0
+    /// Combo side-step in progress (Ki trickles back meanwhile).
+    public internal(set) var sideStepUntil: Double = 0
     public var abilityUsed = false
     public var tenacityUsed = false
     /// Card / attack in progress.
@@ -87,6 +91,11 @@ public struct SideState: Sendable {
     /// A special cover change was used during the opponent's current combo.
     public internal(set) var specialCoverUsed = false
 
+    /// Input buffer: one movement / card / vanish / charge / switch input pressed in the last frames of a lock,
+    /// fired on the first frame it becomes legal (until `queuedUntil`).
+    public internal(set) var queuedInput: Input?
+    public internal(set) var queuedUntil: Double = 0
+
     public var current: FighterState {
         get { team[active] }
         set { team[active] = newValue }
@@ -130,6 +139,8 @@ public struct HitInfo: Sendable, Equatable {
     public let comboHits: Int
     /// Hitstun the defender was put in by this hit (`.none` under super armor).
     public var stun: Hitstun = .combo
+    /// Presentation class of the reaction (flinch / blast stagger / knockback spin / ground bounce).
+    public var reaction: HitReactionState = .flinchLight
 }
 
 public enum BattleEvent: Sendable, Equatable {
@@ -186,6 +197,12 @@ public enum BattleEvent: Sendable, Equatable {
     case legendaryFinish(side: Int)
     /// A card attack was stopped before its first hit landed (e.g. a quick tap beats a strike card's dash).
     case interrupted(side: Int, by: HitKind)
+    /// Hit stop started (only when `hitstopEnabled`): the simulation freezes for `duration`.
+    case hitstop(level: HitstopLevel, duration: Double)
+    /// Vanish inside the perfect window: the attacker is punished (whiff lock, no vanish), the renderer slows time.
+    case perfectVanish(side: Int)
+    /// An input pressed at the end of a lock was queued (input buffer).
+    case inputQueued(side: Int)
 }
 
 /// Deterministic fixed-step battle simulation. Side 0 = player, side 1 = enemy.
@@ -208,6 +225,11 @@ public struct BattleEngine: Sendable {
     public internal(set) var shots: [Shot] = []
 
     var accumulator: Double = 0
+    /// Feel tuning (frame data, buffer, cancel windows, hit stop, perfect vanish, combo compensation).
+    public var feel = CombatFeelConfig.standard
+    /// Hit stop freezes the simulation in `advance` (on for the game; off by default so rule tests run unpaused).
+    public var hitstopEnabled = false
+    public internal(set) var hitstop = HitstopController()
     var gapFrom: Double = 0
     var gapTo: Double = 0
     var gapStart: Double = 0
@@ -242,7 +264,9 @@ public struct BattleEngine: Sendable {
     @discardableResult
     public mutating func advance(_ dt: Double) -> [BattleEvent] {
         var events: [BattleEvent] = []
-        accumulator += min(max(0, dt), Tune.maxFrameDT)
+        var d = min(max(0, dt), Tune.maxFrameDT)
+        if hitstopEnabled { d = hitstop.consume(d) }
+        accumulator += d
         while accumulator >= Tune.step - 1e-12 {
             accumulator -= Tune.step
             tick(&events)
@@ -305,11 +329,13 @@ public struct BattleEngine: Sendable {
             case .ko: break
             default: side.ki = min(Tune.kiMax, side.ki + Tune.kiRegen * (1 + f.stats.kiRecoveryUp) * dt)
             }
+            if time < f.sideStepUntil { side.ki = min(Tune.kiMax, side.ki + feel.sideStepKiPerSecond * dt) }
             if !f.isKO { f.vanish = min(Tune.vanishMax, f.vanish + Tune.vanishRegen * dt) }
             side.current = f
             sides[s] = side
             stepParalysis(s, &events)
             refillHand(s, &events)
+            fireQueued(s, &events)
         }
         // A combo ends once the defender is free again.
         for s in 0..<2 where sides[s].comboCards > 0 || sides[s].comboHits > 0 {
@@ -332,9 +358,52 @@ public struct BattleEngine: Sendable {
         return apply(input, side: s, events: &events)
     }
 
-    /// Input with the events it produces (cards played, vanish, …).
+    /// Input with the events it produces (cards played, vanish, …). Pressed in the last `feel.inputBuffer` seconds of
+    /// a lock, movement / cards / vanish / charge / switch are queued and fire on the first legal frame.
     @discardableResult
     public mutating func apply(_ input: Input, side s: Int, events: inout [BattleEvent]) -> Bool {
+        if applyNow(input, side: s, events: &events) {
+            if sides[s].queuedInput != nil { sides[s].queuedInput = nil }
+            return true
+        }
+        return queueInput(input, side: s, &events)
+    }
+
+    /// Remaining lock that an input is waiting out (nil = not locked, the input was simply illegal).
+    func lockRemaining(_ s: Int, for input: Input) -> Double? {
+        let f = sides[s].current
+        switch f.phase {
+        case .acting, .stunned, .moving, .vanishing:
+            return f.phaseUntil - time
+        default:
+            if case .play = input, time < f.cardLockUntil { return f.cardLockUntil - time }
+            return nil
+        }
+    }
+
+    mutating func queueInput(_ input: Input, side s: Int, _ events: inout [BattleEvent]) -> Bool {
+        guard !over, clash == nil, rush == nil else { return false }
+        switch input {
+        case .moveForward, .moveBack, .sidestep, .chargeBegin, .play, .switchTo: break
+        default: return false
+        }
+        guard let left = lockRemaining(s, for: input), left > 0, left <= feel.inputBuffer else { return false }
+        sides[s].queuedInput = input
+        sides[s].queuedUntil = time + left + feel.inputBuffer
+        events.append(.inputQueued(side: s))
+        return true
+    }
+
+    mutating func fireQueued(_ s: Int, _ events: inout [BattleEvent]) {
+        guard let q = sides[s].queuedInput else { return }
+        if time > sides[s].queuedUntil {
+            sides[s].queuedInput = nil
+            return
+        }
+        if applyNow(q, side: s, events: &events) { sides[s].queuedInput = nil }
+    }
+
+    mutating func applyNow(_ input: Input, side s: Int, events: inout [BattleEvent]) -> Bool {
         guard !over else { return false }
         // Clash / rush lock all other input.
         if clash != nil { return input == .clashTap ? lockClash(s, &events) : false }

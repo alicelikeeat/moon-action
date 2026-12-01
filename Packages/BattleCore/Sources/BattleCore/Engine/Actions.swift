@@ -132,23 +132,27 @@ extension BattleEngine {
                 moveGap(to: Self.strikeStand, over: dash)
                 events.append(.dash(side: s, duration: dash))
             }
-            // DBL strike rush: quick hits ~0.1 s apart (6 per card).
-            let times = (0..<max(1, card.hits)).map { time + dash + 0.1 + Double($0) * 0.1 }
-            f.action = Action(card: card, kind: .strike, start: time, times: times, end: times.last! + 0.3,
+            // DBL strike rush: startup after the dash in, then quick hits 6 frames apart (frame data in `feel`).
+            let fp = feel.profile(.strike)
+            let times = (0..<max(1, card.hits)).map { time + dash + fp.startupTime + Double($0) * fp.intervalTime }
+            f.action = Action(card: card, kind: .strike, start: time, times: times, end: times.last! + fp.recoveryTime,
                               dashUntil: time + dash, comboIndex: comboIndex, perHit: card.power / Double(max(1, card.hits)),
                               armor: card.superArmor, bonus: bonus)
         case .blast:
-            let times = (0..<max(1, card.hits)).map { time + 0.15 + Double($0) * 0.13 }
-            f.action = Action(card: card, kind: .blast, start: time, times: times, end: times.last! + 0.3,
+            let fp = feel.profile(.blast)
+            let times = (0..<max(1, card.hits)).map { time + fp.startupTime + Double($0) * fp.intervalTime }
+            f.action = Action(card: card, kind: .blast, start: time, times: times, end: times.last! + fp.recoveryTime,
                               dashUntil: 0, comboIndex: comboIndex, perHit: card.power / Double(max(1, card.hits)),
                               armor: false, bonus: 0)
         case .special, .ultimate:
+            // Cinematic freeze (cut-in) + the special's own startup frames.
+            let fp = feel.profile(.special)
             let startup = card.kind == .ultimate ? 0.8 : 0.55
             cinematicUntil = time + startup
             events.append(.cinematic(side: s, card: card))
-            let times = (0..<max(1, card.hits)).map { time + startup + Double($0) * 0.07 }
+            let times = (0..<max(1, card.hits)).map { time + startup + Double($0) * fp.intervalTime }
             f.action = Action(card: card, kind: card.kind == .ultimate ? .ultimate : .special, start: time, times: times,
-                              end: times.last! + 0.45, dashUntil: 0, comboIndex: comboIndex,
+                              end: times.last! + fp.recoveryTime, dashUntil: 0, comboIndex: comboIndex,
                               perHit: card.power / Double(max(1, card.hits)), armor: true, bonus: 0)
         case .support:
             sides[s].current = f
@@ -219,13 +223,15 @@ extension BattleEngine {
     mutating func basicAttack(_ s: Int, _ events: inout [BattleEvent]) -> Bool {
         var f = sides[s].current
         guard f.canAct else { return false }
+        let fp = feel.profile(.tap)
         if zone == .close {
-            let times = (0..<3).map { time + 0.08 + Double($0) * 0.14 }
-            f.action = Action(card: nil, kind: .basic, start: time, times: times, end: times.last! + 0.2,
+            let times = (0..<3).map { time + fp.startupTime + Double($0) * fp.intervalTime }
+            f.action = Action(card: nil, kind: .basic, start: time, times: times, end: times.last! + fp.recoveryTime,
                               dashUntil: 0, comboIndex: 1, perHit: 0.55 / 3, armor: false, bonus: 0)
         } else {
             let pseudo = ArtsCard(id: "basic.shot", en: "Ki Shot", zh: "试探气弹", kind: .blast, cost: 0, power: 0.5, hits: 1)
-            f.action = Action(card: pseudo, kind: .basic, start: time, times: [time + 0.1], end: time + 0.35,
+            f.action = Action(card: pseudo, kind: .basic, start: time, times: [time + fp.startupTime],
+                              end: time + fp.startupTime + fp.recoveryTime + 0.1,
                               dashUntil: 0, comboIndex: 1, perHit: 0.5, armor: false, bonus: 0)
         }
         f.phase = .acting
@@ -252,24 +258,36 @@ extension BattleEngine {
 
     mutating func sidestep(_ s: Int, dir: Int, _ events: inout [BattleEvent]) -> Bool {
         var f = sides[s].current
+        // Tap cancel: from `cancelFrom` frames after a basic hit lands, the recovery cancels into a side-step / vanish.
+        let tp = feel.profile(.tap)
+        if f.phase == .acting, let act = f.action, act.kind == .basic, act.done > 0, let from = tp.cancelFrom,
+           time >= act.times[act.done - 1] + MoveFrameProfile.seconds(from) {
+            f.action = nil
+            f.phase = .idle
+            sides[s].current = f
+        }
         if routeOpen(s) {
             // Side-step combo route: arc around the stunned opponent (no vanish needed).
             noteRouteStep(s, .side)
             f.action = nil
             f.phase = .moving
             f.pendingRecovery = 0
-            f.phaseUntil = time + 0.12
+            let len = MoveFrameProfile.seconds(feel.sideStepFrames)
+            f.phaseUntil = time + len
+            f.sideStepUntil = time + len
             sides[s].current = f
             events.append(.sidestep(side: s, dir: dir))
             return true
         }
         guard f.canAct else { return false }
-        if let lead = incomingThreat(on: s), lead <= Tune.warningWindow.upperBound, f.vanish >= Tune.vanishCost {
+        if let lead = incomingThreat(on: s), lead <= Tune.warningWindow.upperBound, f.vanish >= Tune.vanishCost,
+           time >= f.vanishLockUntil {
+            let perfect = lead <= feel.perfectVanishWindow
             // Vanishing step: blink behind the attack, the attacker whiffs and is left open.
             f.vanish -= Tune.vanishCost
             f.phase = .vanishing
             f.phaseUntil = time + 0.35
-            f.invulnUntil = time + 0.4
+            f.invulnUntil = time + feel.vanishInvuln
             f.action = nil
             if f.def.has(.vanishCrit) { f.guaranteedCrit = true }
             sides[s].current = f
@@ -281,12 +299,18 @@ extension BattleEngine {
                 var at = sides[a].current
                 at.action = nil
                 at.phase = .idle
-                at.cardLockUntil = time + Tune.whiffCardLock
+                at.cardLockUntil = time + Tune.whiffCardLock + (perfect ? feel.perfectVanishPunish : 0)
                 sides[a].current = at
                 events.append(.whiff(side: a))
             }
+            if perfect {
+                // Perfect vanish: the attacker cannot vanish back during the punish window.
+                sides[a].current.vanishLockUntil = time + Tune.whiffCardLock + feel.perfectVanishPunish
+                sides[a].current.cardLockUntil = max(sides[a].current.cardLockUntil, time + Tune.whiffCardLock + feel.perfectVanishPunish)
+            }
             shots.removeAll { $0.target == s && $0.fromCard }
             events.append(.vanished(side: s))
+            if perfect { events.append(.perfectVanish(side: s)) }
             return true
         }
         f.phase = .moving
@@ -350,6 +374,7 @@ extension BattleEngine {
                 // Super-armored strikes plow through blasts; any card attack shrugs off basic shots.
                 if act.kind == .strike && act.armor && act.done == 0 {
                     events.append(.armorBreak(side: sh.target))
+                    triggerHitstop(.special, &events)
                     continue
                 }
                 if sh.kind == .basic && act.card != nil && act.kind != .basic { continue }
@@ -430,14 +455,20 @@ extension BattleEngine {
             sides[s].comboCards += 1
         }
         sides[s].comboHits += 1
+        let reaction: HitReactionState = heavy && (kind == .special || kind == .ultimate) ? .groundBounce
+            : (heavy ? .knockbackSpin : (kind == .blast ? .blastStagger : .flinchLight))
         events.append(.hit(HitInfo(attacker: s, kind: kind, damage: dmg, crit: crit,
                                    matchup: Element.matchup(attacker: a.def.element, defender: t.def.element),
-                                   heavy: heavy, hitIndex: index, comboHits: sides[s].comboHits, stun: stunType)))
+                                   heavy: heavy, hitIndex: index, comboHits: sides[s].comboHits, stun: stunType,
+                                   reaction: reaction)))
+        triggerHitstop(kind == .special || kind == .ultimate ? .special : (heavy ? .heavy : .light), &events)
         if reduction > 0 { events.append(.shieldBlocked(side: d)) }
         // Hit-lock: the defender cannot act or vanish until the combo ends.
         if stunType != .none {
             if interruptedCard { events.append(.interrupted(side: d, by: kind)) }
-            stun(side: d, until: time + stunType.duration, type: stunType)
+            // Combo compensation: long strings lock a little less per hit (never below the floor).
+            let scale = stunType == .combo ? feel.stunScale(comboHits: sides[s].comboHits) : 1
+            stun(side: d, until: time + stunType.duration * scale, type: stunType)
             shots.removeAll { $0.owner == d }
             if heavy {
                 // Finisher knockback: the defender is blown away (fast launch, sliding stop). A strike / blast rush
@@ -449,6 +480,15 @@ extension BattleEngine {
         }
         gaugeOnHitTaken(d, &events)
         events += damage(dmg, to: d)
+        if sides[d].current.isKO { triggerHitstop(.special, &events) }
         checkLegendaryFinish(attacker: s, kind: kind, &events)
+    }
+
+    /// Start a hit stop of `level` (the strongest wins); reported only when the game runs with hit stop on.
+    mutating func triggerHitstop(_ level: HitstopLevel, _ events: inout [BattleEvent]) {
+        guard hitstopEnabled else { return }
+        let before = hitstop.remaining
+        hitstop.trigger(level, duration: feel.hitstop(level))
+        if hitstop.remaining > before { events.append(.hitstop(level: level, duration: hitstop.remaining)) }
     }
 }
