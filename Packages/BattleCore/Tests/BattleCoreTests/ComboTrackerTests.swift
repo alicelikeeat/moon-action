@@ -69,6 +69,8 @@ final class ComboTrackerTests: XCTestCase {
         runToCardEnd(&b)
         b.sides[0].current.vanish = 50
         b.setHand(side: 0, slot: 1, card: strike)
+        // Slot 0 (the card just played) may already have been redrawn: re-arm its draw timer explicitly.
+        b.sides[0].refillAt[0] = b.time + 3
         let refill = b.sides[0].refillAt[0]!
         XCTAssertTrue(b.apply(.moveForward, side: 0))
         run(&b, 0.1)

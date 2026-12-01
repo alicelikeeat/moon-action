@@ -37,9 +37,36 @@ final class AIBattleTests: XCTestCase {
         }
     }
 
+    /// Deterministic: against a passive opponent the challenge AI's combo routes (dash → side-step / charge → card)
+    /// must resolve into a `.comboRoute` bonus.
+    func testChallengeAIRoutesAgainstAPassiveOpponent() {
+        var b = BattleEngine(player: [FighterRoster.kai, FighterRoster.sera, FighterRoster.lan],
+                             enemy: [FighterRoster.lan, FighterRoster.sephi, FighterRoster.kross], seed: 3)
+        b.timerPaused = true
+        var ai = AIController(side: 0, difficulty: .challenge)
+        var routes = 0, cards = 0, dashes = 0, sides = 0
+        for _ in 0..<(60 * 40) {
+            var ev = b.advance(1.0 / 60)
+            ai.update(&b, &ev)
+            for e in ev {
+                switch e {
+                case .comboRoute(0, _): routes += 1
+                case .cardPlayed(0, _, _): cards += 1
+                case .stepped(0, true, _): dashes += 1
+                case .sidestep(0, _): sides += 1
+                default: break
+                }
+            }
+            b.sides[1].current.hp = b.sides[1].current.maxHP     // keep the passive opponent alive
+        }
+        XCTAssertGreaterThan(cards, 5, "AI plays cards")
+        XCTAssertGreaterThan(dashes, 0, "AI dashes into routes")
+        XCTAssertGreaterThan(routes, 0, "routes resolve (cards \(cards), dashes \(dashes), side-steps \(sides))")
+    }
+
     func testChallengeAIUsesAdvancedSystems() {
         var seen = Set<String>()
-        for seed in 1...4 {
+        for seed in 1...8 {
             let (_, ev) = simulate(.challenge, .challenge, seed: UInt64(seed))
             for e in ev {
                 switch e {
