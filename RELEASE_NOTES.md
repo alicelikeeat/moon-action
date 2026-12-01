@@ -1,3 +1,13 @@
+## 拳头真正打到身上 · Fists actually connect
+- 找到"打击不实"的根本原因：规则上双方在出拳时中心相距 1.6 米，而拳头加前冲只能伸出约 0.85 米，每一拳在画面上都离身体还差约半米——看起来像打空
+  Root cause of "hits don't feel solid": the rules keep fighters 1.6 m apart (centre to centre) while trading blows, but a fist plus lunge reaches only ~0.85 m — on screen every punch stopped about half a metre short, reading as a whiff
+- 近身连打时攻击方在画面上贴近到拳头距离（约 1 米），连打结束后回位；规则距离不变
+  During a close-range strike / tap string the attacker closes to fist range (~1 m) on screen and steps back afterwards; the rule distance is unchanged
+- 打击瞬间加入一帧白闪（日漫"打击帧"），终结一击加速度线；打击火花放大
+  A one-frame white flash on impact (anime "hit frame"), speed lines on finishers, bigger hit sparks
+- 新增 CI 截图：定格在第一拳并标出拳头到身体的实测距离，用于验证
+  New CI screenshot: frozen on the first blow with the measured fist → body distance printed, to verify contact
+
 ## 打击更实、连招更快 · Solid hits, faster combos
 - 连招加快：拳卡每击间隔 8–12 帧 → 6–8 帧，终结前停顿 6 → 4 帧，前摇 7 → 6 帧；一张 6 击拳卡约 1.2 秒 → 0.8 秒；气弹连发 7 → 5 帧
   Faster combos: strike blows 8–12 → 6–8 frames apart, finisher beat 6 → 4, startup 7 → 6; a 6-hit card ≈ 1.2 s → 0.8 s; blasts 7 → 5 frames apart

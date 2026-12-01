@@ -879,6 +879,7 @@ final class FighterModel {
     }
 
     var handWorld: SIMD3<Float> { retarget?.handR?.simdWorldPosition ?? fistR.simdWorldPosition }
+    var handLWorld: SIMD3<Float> { retarget?.handL?.simdWorldPosition ?? fistL.simdWorldPosition }
     var isImported: Bool { importedHolder != nil }
     var chestWorld: SIMD3<Float> { root.simdWorldPosition + SIMD3(0, 1.35 * def.look.height, 0) }
 }

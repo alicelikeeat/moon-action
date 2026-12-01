@@ -201,6 +201,8 @@ jobs:
           run sp-orion-ult; sleep 5; shot 41-orion-ult
           # Flight pose + whole-body tilt per fighting style (boxer, kicker, brawler, artist, dancer)
           for k in 0 1 2 3 4; do run fly-$k; sleep 6.5; shot 6$k-fly-$k; done
+          # Melee contact: frozen on the first blow with the measured fist → body distance
+          run contact; sleep 7; shot 66-contact
           # Every stage (sky, fog, ground, props, weather)
           for k in 0 1 2 3 4 5 6 7; do run arena-$k; sleep 9; shot 5$k-arena-$k; done
           ls -la shots

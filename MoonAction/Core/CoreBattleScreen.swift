@@ -34,6 +34,15 @@ final class CoreBattleScreen: Screen {
     private var pvSlowUntil: Double = 0
     /// Hit-stop shake of the struck fighter (render-only): side, direction of the blow, amplitude (m).
     private var shakeSide: Int?
+    /// Melee contact (render-only): how far the attacker has closed in so fists actually reach the body. The rules
+    /// keep fighters 1.6 m apart (centre to centre) while a fist + lunge reaches ~0.85 m — blows visibly stopped short.
+    private var contactIn: [Float] = [0, 0]
+    static let contactGap: Float = 1.0
+    /// Full-screen impact frame (brief white flash on blows, stronger on finishers / specials).
+    private let impactFlash = UIView()
+    /// Demo "contact": frozen on the first blow, measuring fist → body.
+    private var demoFrozen = false
+    private let demoLabel = UILabel()
     private var shakeDir = SIMD3<Float>(0, 0, 1)
     private var shakeAmp: Float = 0
     /// Special camera track in progress (side, end of the cut-in, last hit; engine time).
@@ -368,6 +377,11 @@ final class CoreBattleScreen: Screen {
             updateIntro(dt: dt)
             return
         }
+        if demoFrozen {
+            setRates(0)
+            updateCamera(dt: Float(dt))
+            return
+        }
         if hitStop > 0 {
             hitStop -= dt
             setRates(0)
@@ -382,7 +396,7 @@ final class CoreBattleScreen: Screen {
         setRates(engine.hitstop.active ? 0 : scale)
         // Special demos (CI screenshots): the opponent stands still so the special plays out unbroken.
         // Stage demos too: nobody attacks, the screenshot shows the stage itself.
-        let staged = (Demo.mode?.hasPrefix("sp-") ?? false) || (Demo.mode?.hasPrefix("fly-") ?? false)
+        let staged = (Demo.mode?.hasPrefix("sp-") ?? false) || (Demo.mode?.hasPrefix("fly-") ?? false) || Demo.mode == "contact"
         if !staged && Demo.arenaOverride == nil { ai.update(&engine, &ev) }
         if hud.auto { autoAI.update(&engine, &ev) }
         if !hud.auto, let a = gesture.tick(time: realTime, location: { [weak self] id in self?.liveTouches[id]?.location(in: self?.ui) }) {
@@ -480,6 +494,16 @@ final class CoreBattleScreen: Screen {
     }
 
     private func demoSpecial() {
+        if Demo.mode == "contact", !demoSpecialPlayed, engine.time > 0.1 {
+            demoSpecialPlayed = true
+            engine.moveGap(to: 1.6, over: 0.05)
+            if let card = engine.sides[0].current.def.deck.first(where: { $0.kind == .strike }) {
+                engine.sides[0].ki = BattleCore.Tune.kiMax
+                engine.setHand(side: 0, slot: 0, card: card)
+                input(.play(0))
+            }
+            return
+        }
         if let mode = Demo.mode, mode.hasPrefix("fly-"), !demoSpecialPlayed, engine.time > 0.1,
            let n = Int(mode.dropFirst(4)), let style = FightStyle(rawValue: n) {
             demoSpecialPlayed = true
@@ -1705,6 +1729,37 @@ final class CoreBattleScreen: Screen {
         m.root.addChildNode(holder)
     }
 
+    private func impactFrame(_ alpha: CGFloat) {
+        guard alpha > 0, let v = host?.scnView else { return }
+        if impactFlash.superview == nil {
+            impactFlash.frame = v.bounds
+            impactFlash.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            impactFlash.isUserInteractionEnabled = false
+            impactFlash.backgroundColor = .white
+            impactFlash.alpha = 0
+            v.addSubview(impactFlash)
+        }
+        impactFlash.layer.removeAllAnimations()
+        impactFlash.alpha = alpha
+        UIView.animate(withDuration: 0.09, delay: 0.016, options: [.curveEaseOut, .beginFromCurrentState]) { self.impactFlash.alpha = 0 }
+    }
+
+    /// Demo "contact" (CI): freeze on the first blow and print how far the nearer fist is from the defender's body.
+    private func freezeForContactDemo() {
+        demoFrozen = true
+        let am = model(0), dm = model(1)
+        let body = dm.chestWorld - SIMD3(0, 0.25 * dm.def.look.height, 0)
+        let dist = min(simd_length(am.handWorld - body), simd_length(am.handLWorld - body))
+        let centre = abs(worldPos(0).z - worldPos(1).z)
+        demoLabel.text = String(format: "fist→body %.2f m · centres %.2f m · rule gap %.2f m", dist, centre, engine.gap)
+        demoLabel.textColor = .yellow
+        demoLabel.font = .monospacedSystemFont(ofSize: 13, weight: .bold)
+        demoLabel.backgroundColor = UIColor(white: 0, alpha: 0.6)
+        demoLabel.textAlignment = .center
+        demoLabel.frame = CGRect(x: 10, y: 120, width: ui.bounds.width - 20, height: 28)
+        ui.addSubview(demoLabel)
+    }
+
     private func speedLines(_ duration: Double) {
         guard let v = host?.scnView else { return }
         if speedLineView.superview == nil {
@@ -1760,7 +1815,12 @@ final class CoreBattleScreen: Screen {
         var dir = p - am.chestWorld
         dir.y = 0
         dir = simd_length(dir) > 1e-3 ? simd_normalize(dir) + SIMD3(0, 0.15, 0) : SIMD3(0, 0.15, 1)
-        VFX.impact(at: p, color: visual(a).aura, heavy: h.heavy || h.crit, in: fx, dir: dir, scale: camScale(p))
+        let sparkScale: CGFloat = h.heavy ? 1.5 : (h.kind == .strike ? 1.25 : 1)
+        VFX.impact(at: p, color: visual(a).aura, heavy: h.heavy || h.crit, in: fx, dir: dir, scale: camScale(p) * sparkScale)
+        // Impact frame: a one-frame white flash (anime "hit frame"), plus speed lines on finishers.
+        impactFrame(h.kind == .special || h.kind == .ultimate ? 0.32 : (h.heavy ? 0.26 : (h.kind == .strike ? 0.1 : 0)))
+        if h.heavy { speedLines(0.12) }
+        if Demo.mode == "contact", a == 0, !demoFrozen { freezeForContactDemo() }
         let sig = currentSig[a]
         switch h.kind {
         case .strike, .basic:
@@ -1977,6 +2037,7 @@ final class CoreBattleScreen: Screen {
         z += back * push[s] * (engine.sides[s].current.action?.kind == .strike ? -1 : 1)
         z += back * knockOffset(s).back
         z -= back * lungeOffset(s)
+        z -= back * contactIn[s]
         // Rush special: the attacker visually closes to striking range.
         if engine.time < rushUntil[s] {
             let reach = max(0, visualGap - 1.4)
@@ -1986,6 +2047,18 @@ final class CoreBattleScreen: Screen {
     }
 
     private func placeModels(dt: Float) {
+        // Melee contact: during a strike / tap string at close range the attacker closes to fist range.
+        for s in 0..<2 {
+            let k = engine.sides[s].current.action?.kind
+            let melee = (k == .strike || k == .basic) && engine.zone == .close && engine.sides[s].current.phase == .acting
+            var target: Float = 0
+            if melee {
+                let d = abs(worldPos(s).z - worldPos(1 - s).z)
+                let scale = (model(s).def.look.height + model(1 - s).def.look.height) / 2
+                target = max(0, min(1.2, contactIn[s] + d - Self.contactGap * scale))
+            }
+            contactIn[s] += (target - contactIn[s]) * min(1, dt * (melee ? 16 : 6))
+        }
         for s in 0..<2 {
             lateral[s] *= max(0, 1 - dt * 3)
             push[s] *= max(0, 1 - dt * 5)

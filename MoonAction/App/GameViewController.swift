@@ -119,6 +119,9 @@ enum Demo {
         case let m? where m.hasPrefix("arena-"):
             return CoreBattleScreen(player: ["kai", "sera", "rook"], enemy: ["nyx", "kross", "ivy"], seed: 21)
         case "wave2": return CoreBattleScreen(player: ["nyx", "orion", "rook"], enemy: ["ivy", "kross", "sephi"], seed: 5)
+        case "contact":
+            // Freeze on the first strike blow and print fist → body distance (melee contact check).
+            return CoreBattleScreen(player: ["kai", "sera", "lan"], enemy: ["kross", "nova", "sephi"], difficulty: .novice, seed: 11)
         case let m? where m.hasPrefix("fly-"):
             // "fly-<style>": both leads freeze in that fighting style's flight pose (pose / tilt check).
             return CoreBattleScreen(player: ["kai", "sera", "lan"], enemy: ["kross", "nova", "sephi"], difficulty: .novice, seed: 11)
