@@ -212,6 +212,8 @@ public struct BattleEngine: Sendable {
     var gapTo: Double = 0
     var gapStart: Double = 0
     var gapDuration: Double = 0
+    /// Knockbacks launch fast and slide to a stop (ease-out); ordinary moves ease in and out.
+    var gapEaseOut = false
     var lastZone: Zone
     var nextCardID = 1
 
@@ -262,7 +264,7 @@ public struct BattleEngine: Sendable {
         // Distance tween.
         if gapDuration > 0 {
             let t = min(1, (time - gapStart) / gapDuration)
-            let e = t * t * (3 - 2 * t)
+            let e = gapEaseOut ? 1 - (1 - t) * (1 - t) * (1 - t) : t * t * (3 - 2 * t)
             gap = gapFrom + (gapTo - gapFrom) * e
             if t >= 1 { gapDuration = 0 }
         }
@@ -402,7 +404,8 @@ public struct BattleEngine: Sendable {
         return true
     }
 
-    public mutating func moveGap(to target: Double, over duration: Double) {
+    public mutating func moveGap(to target: Double, over duration: Double, easeOut: Bool = false) {
+        gapEaseOut = easeOut
         gapFrom = gap
         gapTo = max(0.8, target)
         gapStart = time

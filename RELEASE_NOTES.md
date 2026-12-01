@@ -1,3 +1,12 @@
+## 击飞与追击冲刺 · Knockback and chase dash
+- 参照龙珠的打击节奏：每张卡的最后一击把对手击飞——先高速飞出（带弧线和残光拖尾），落地时双脚擦地扬起尘土和碎石，再滑行恢复；必杀 / 究极击飞到远距离，拳卡 / 气弹到中距离
+  Dragon Ball-style rhythm: the last hit of every card blows the opponent away — a fast launch on an arc with a streak trail, feet digging in on landing with dust and gravel, then a slide to recovery; specials / ultimates send them to long range, strikes / blasts to mid
+- 击飞改为"快速弹出、缓慢停下"的曲线，距离感更强；画面上的距离压缩减轻，远近差别更明显
+  Knockback now launches fast and slides to a stop; on-screen distance is less compressed so near and far read clearly
+- 追击冲刺带气场：下一张拳卡会冲过去追击，角色全身燃起气焰，前方有破风罩，身后拖出气流和长速度线，地面掀起尘土，出发点爆开冲击环并照亮周围；前滑冲刺同样有气场
+  Chase dash with an aura: the next strike card dashes in after the knockback — the fighter flares with aura, a bow shock in front, streams and long speed lines trailing behind, a dust wake on the ground, and a shock ring with a flash of light at the start; the swipe-forward dash gets the aura too
+- 旧版战斗界面的连击点也改成小圆点 / Classic screen combo pips are round dots
+
 ## 横条全部换成液态玻璃球体 · Horizontal bars and cards become Liquid Glass spheres
 - 取消所有横向长条（包括血条）：双方血量、气、瞬移量表、特殊量表、炸裂冲击、升龙倒计时、等级、旧版战斗界面的血量 / 魂量、结算等级，全部改为装着彩色液体的玻璃球
   Every horizontal bar is gone, HP included: both fighters' HP, Ki, vanish, unique gauges, Clash, Rising Rush timer, level, the classic battle screen's HP / soul and the results level are all glass spheres filled with coloured liquid

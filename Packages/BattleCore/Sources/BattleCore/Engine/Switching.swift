@@ -46,7 +46,7 @@ extension BattleEngine {
                 special = true
                 sides[s].specialCoverUsed = true
                 stun(side: o, until: time + 0.6)
-                moveGap(to: Tune.zoneGap[.long] ?? 11, over: 0.3)
+                moveGap(to: Tune.zoneGap[.long] ?? 11, over: 0.35, easeOut: true)
             }
         }
         events.append(.tagged(side: s, to: i, cover: cover, special: special))

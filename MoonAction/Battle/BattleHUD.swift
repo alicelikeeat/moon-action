@@ -157,8 +157,8 @@ final class BattleHUD {
         pipRow.spacing = 3
         for _ in 0..<4 {
             let pip = UIView()
-            pip.layer.cornerRadius = 1.5
-            Glass.size(pip, 12, 3)
+            pip.layer.cornerRadius = 3.5
+            Glass.size(pip, 7, 7)
             pipRow.addArrangedSubview(pip)
             pips.append(pip)
         }

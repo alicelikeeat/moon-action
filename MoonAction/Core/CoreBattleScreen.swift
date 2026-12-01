@@ -48,6 +48,11 @@ final class CoreBattleScreen: Screen {
     private var blinkAngle: [Float] = [0, 0]
     /// Render-only momentum: + pushes a fighter back (defender) / − steps it in; decays every frame.
     private var push: [Float] = [0, 0]
+    /// Finisher knockback flight (render-only, on top of the engine's gap): launch time, overshoot distance, arc height.
+    private var knockStart: [Double] = [-10, -10]
+    private var knockDist: [Float] = [0, 0]
+    private var knockHeight: [Float] = [0, 0]
+    private var knockSkidDone = [true, true]
     private var shotCount = [0, 0]
     private let speedLineView = SpeedLinesView()
     private var gesture = ArenaGesture()
@@ -1250,12 +1255,18 @@ final class CoreBattleScreen: Screen {
                 callout((L10n.isZH ? "对手 · " : "Foe · ") + CoreVisuals.cardName(card), color: CoreVisuals.kindColor(card.kind),
                         symbol: CoreVisuals.kindSymbol(card.kind))
             }
-        case .dash(let s, _):
+        case .dash(let s, let duration):
+            // Chase dash (the card's dash in, e.g. after a knockback): burst out of a shock ring wrapped in aura.
             let m = model(s)
             m.dash()
             m.afterimage(in: fx)
-            VFX.dust(at: m.root.simdWorldPosition + SIMD3(0, 0.1, 0), scale: 0.7, in: fx)
+            dashAura(s, duration: duration)
+            if s == 0 {
+                cam.dashPulse(now: engine.time, duration: duration)
+                speedLines(duration + 0.15)
+            }
             Sound.play(.dodge)
+            Sound.play(.charge, pitch: 1.6)
         case .shotFired(let s, let travel, let big):
             shot(from: s, travel: travel, big: big)
         case .hit(let h):
@@ -1348,6 +1359,7 @@ final class CoreBattleScreen: Screen {
             if forward {
                 m.play(m.forwardDashClip)
                 VFX.dashBurst(at: m.root.simdWorldPosition, forward: m.root.simdWorldFront, color: visual(s).aura, in: fx)
+                dashAura(s, duration: duration)
                 if s == 0 {
                     cam.dashPulse(now: engine.time, duration: duration)
                     speedLines(duration + 0.1)
@@ -1665,6 +1677,16 @@ final class CoreBattleScreen: Screen {
         hitStop = max(hitStop, min(0.14, (h.heavy ? 0.1 : (h.kind == .basic ? 0.04 : 0.06)) + (h.crit ? 0.03 : 0)))
         cam.shake = max(cam.shake, h.heavy ? 0.09 : 0.025)
         if h.heavy { cam.kick += SIMD3(dir.x, -0.1, dir.z) * 0.15 }
+        // Blown away: the finisher launches the defender back in an arc with a streak trail; feet dig in on landing.
+        if h.heavy, h.stun == .heavy, h.kind != .basic {
+            let big = h.kind == .special || h.kind == .ultimate
+            knockStart[d] = engine.time
+            knockDist[d] = big ? 2.4 : (h.kind == .blast ? 1.0 : 1.4)
+            knockHeight[d] = big ? 1.0 : (h.kind == .blast ? 0.3 : 0.55)
+            knockSkidDone[d] = false
+            DashFX.flyTrail(on: dm.root, height: dm.def.look.height, color: visual(a).aura, duration: Self.knockFly)
+            VFX.dashBurst(at: dm.root.simdWorldPosition, forward: -dir, color: UIColor.white, in: fx)
+        }
         Haptics.impact(heavy: h.heavy, crit: h.crit)
     }
 
@@ -1763,7 +1785,40 @@ final class CoreBattleScreen: Screen {
     }
 
     /// On-screen distance is compressed (DBL keeps both fighters large); rules use the real gap.
-    private var visualGap: Float { 1.6 + max(0, Float(engine.gap) - 1.6) * 0.5 }
+    private var visualGap: Float { 1.6 + max(0, Float(engine.gap) - 1.6) * 0.58 }
+
+    /// Knockback flight timing: airborne for `knockFly`, then a slide / air-recovery back over `knockSettle`.
+    static let knockFly = 0.32
+    static let knockSettle = 0.6
+
+    /// Extra knockback offset (back along the fighter's own side, and height) for the current flight.
+    private func knockOffset(_ s: Int) -> (back: Float, up: Float) {
+        let t = engine.time - knockStart[s]
+        guard t >= 0, t < Self.knockFly + Self.knockSettle else { return (0, 0) }
+        if t < Self.knockFly {
+            let u = Float(t / Self.knockFly)
+            return (knockDist[s] * (1 - (1 - u) * (1 - u)), knockHeight[s] * 4 * u * (1 - u))
+        }
+        let v = Float((t - Self.knockFly) / Self.knockSettle)
+        return (knockDist[s] * (1 - v * v * (3 - 2 * v)), 0)
+    }
+
+    /// Dragon-dash aura for a dash of `duration` (engine time): aura flare, bow shock, streaks, ground wake.
+    private func dashAura(_ s: Int, duration: Double) {
+        let m = model(s)
+        let p = worldPos(s), o = worldPos(1 - s)
+        var fw = o - p
+        fw.y = 0
+        fw = simd_length(fw) > 1e-3 ? simd_normalize(fw) : SIMD3(0, 0, s == 0 ? 1 : -1)
+        let d = max(0.22, duration)
+        m.setAura(3)
+        DashFX.aura(on: m.root, height: m.def.look.height, color: visual(s).aura, forward: fw, duration: d + 0.08, in: fx)
+        realDelay(d + 0.35) { [weak self] in
+            guard let self else { return }
+            let k = self.engine.sides[s].current.action?.kind
+            if k != .special && k != .ultimate { m.setAura(0) }
+        }
+    }
 
     private func worldPos(_ s: Int, blink: Bool = true) -> SIMD3<Float> {
         // Phantom rush: appear around the opponent (side, behind, above) instead of on our own side.
@@ -1778,6 +1833,7 @@ final class CoreBattleScreen: Screen {
         // Momentum: the defender is driven back by each blow, the attacker steps in behind it.
         let back = s == 0 ? -1 : 1 as Float
         z += back * push[s] * (engine.sides[s].current.action?.kind == .strike ? -1 : 1)
+        z += back * knockOffset(s).back
         // Rush special: the attacker visually closes to striking range.
         if engine.time < rushUntil[s] {
             let reach = max(0, visualGap - 1.4)
@@ -1797,7 +1853,15 @@ final class CoreBattleScreen: Screen {
             let bob = engine.sides[s].current.isKO ? 0 : 0.08 * Float(sin(realTime * 1.8 + Double(s) * 1.3))
             if engine.time > liftUntil[s] { liftTarget[s] = 0 }
             lift[s] += (liftTarget[s] - lift[s]) * min(1, dt * liftRate[s])
-            m.root.simdPosition = p + SIMD3(0, bob + lift[s], 0)
+            let knock = knockOffset(s)
+            m.root.simdPosition = p + SIMD3(0, bob + lift[s] + knock.up, 0)
+            if !knockSkidDone[s], engine.time - knockStart[s] >= Self.knockFly {
+                knockSkidDone[s] = true
+                var bk = p - o
+                bk.y = 0
+                DashFX.skid(at: p, back: simd_length(bk) > 1e-3 ? simd_normalize(bk) : SIMD3(0, 0, 1), in: fx)
+                cam.shake = max(cam.shake, 0.04)
+            }
             m.root.simdEulerAngles = SIMD3(0, atan2(o.x - p.x, o.z - p.z), 0)
         }
     }
