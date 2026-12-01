@@ -53,6 +53,10 @@ final class CoreBattleScreen: Screen {
     private var knockDist: [Float] = [0, 0]
     private var knockHeight: [Float] = [0, 0]
     private var knockSkidDone = [true, true]
+    /// Card lunge (前冲): every card opens with a forward lunge (render-only offset) unless the engine dashes in.
+    private var lungeStart: [Double] = [-10, -10]
+    private var lungeDist: [Float] = [0, 0]
+    private var lungeQueued: [ArtsCard?] = [nil, nil]
     private var shotCount = [0, 0]
     private let speedLineView = SpeedLinesView()
     private var gesture = ArenaGesture()
@@ -1246,19 +1250,56 @@ final class CoreBattleScreen: Screen {
 
     private func handle(_ events: [BattleEvent]) {
         for e in events { handle(e) }
+        // A card that did not dash in (blast / special / support, or a strike already in range) still opens with a lunge.
+        for s in 0..<2 {
+            if let card = lungeQueued[s] { startLunge(s, card: card) }
+            lungeQueued[s] = nil
+        }
+    }
+
+    private func startLunge(_ s: Int, card: ArtsCard) {
+        let m = model(s)
+        let style = FightStyle.of(m.def)
+        switch card.kind {
+        case .strike: lungeDist[s] = 0.55
+        case .blast: lungeDist[s] = 0.85
+        case .special: lungeDist[s] = 0.9
+        case .ultimate: lungeDist[s] = 1.2
+        case .support: lungeDist[s] = 0.5
+        }
+        lungeStart[s] = engine.time
+        // Specials / ultimates / supports stage their own body animation; strikes and blasts snap into the style's lunge
+        // pose (their first blow / shot takes over from it).
+        if card.kind == .strike || card.kind == .blast { m.play(style.forwardLunge) }
+        dashAura(s, duration: 0.2)
+        Sound.play(.whoosh, pitch: 1.15)
+    }
+
+    /// Forward lunge offset: snap out (0.1 s), hold, ease back by 0.55 s.
+    private func lungeOffset(_ s: Int) -> Float {
+        let t = Float(engine.time - lungeStart[s])
+        guard t >= 0, t < 0.55 else { return 0 }
+        if t < 0.1 { let u = t / 0.1; return lungeDist[s] * (1 - (1 - u) * (1 - u)) }
+        if t < 0.25 { return lungeDist[s] }
+        let v = (t - 0.25) / 0.3
+        return lungeDist[s] * (1 - v * v * (3 - 2 * v))
     }
 
     private func handle(_ e: BattleEvent) {
         switch e {
         case .cardPlayed(let s, let card, _):
+            lungeQueued[s] = card
             if s == 0 { Sound.play(.card) } else {
                 callout((L10n.isZH ? "对手 · " : "Foe · ") + CoreVisuals.cardName(card), color: CoreVisuals.kindColor(card.kind),
                         symbol: CoreVisuals.kindSymbol(card.kind))
             }
         case .dash(let s, let duration):
             // Chase dash (the card's dash in, e.g. after a knockback): burst out of a shock ring wrapped in aura.
+            // Long chase: the style's burst (coil → launch → held flight pose); short ones: the lunge pose.
+            lungeQueued[s] = nil
             let m = model(s)
-            m.dash()
+            let style = FightStyle.of(m.def)
+            m.play(duration >= 0.16 ? style.burst : style.forwardLunge)
             m.afterimage(in: fx)
             dashAura(s, duration: duration)
             if s == 0 {
@@ -1834,6 +1875,7 @@ final class CoreBattleScreen: Screen {
         let back = s == 0 ? -1 : 1 as Float
         z += back * push[s] * (engine.sides[s].current.action?.kind == .strike ? -1 : 1)
         z += back * knockOffset(s).back
+        z -= back * lungeOffset(s)
         // Rush special: the attacker visually closes to striking range.
         if engine.time < rushUntil[s] {
             let reach = max(0, visualGap - 1.4)

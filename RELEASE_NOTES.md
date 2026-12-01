@@ -1,3 +1,13 @@
+## 每张卡都有前冲 · 各流派的飞行 / 前冲 / 爆冲动作 · Every card lunges; per-style flight, lunge and burst
+- 每打出一张卡都会先前冲：拳卡、气弹、必杀、究极、辅助卡都会向前冲出一段再回位，同时燃起气场、扬起冲击环
+  Every card now opens with a forward lunge — strike, blast, special, ultimate and support — with an aura flare and a shock ring
+- 按龙珠动画的"有限动画"做法制作动作：先下蹲蓄力（重心下沉、双拳收在胸前），再瞬间弹出到关键姿势，冲刺途中保持姿势不动，由气场和速度线表现速度
+  Moves follow anime "limited animation": a coiled anticipation (centre of gravity down, fists at the chest), an explosive snap into the key pose, then the pose is held while the aura and speed lines carry the motion
+- 五种流派各有专属飞行姿势：拳击——超人式单拳前伸；踢技——双臂后掠滑翔；力量型——双臂交叉护脸的肩撞冲锋；武术——忍者式前倾；舞者——双臂过头的螺旋俯冲
+  Each of the five styles has its own flight pose: boxer — Superman fist forward; kicker — arms-swept glide; brawler — cross-guard shoulder charge; artist — ninja lean; dancer — arms-overhead corkscrew dive
+- 远距离追击用"爆冲"：蓄力 → 爆发 → 保持飞行姿势冲到对手面前；近距离用"前冲"
+  Long chases use the burst (coil → launch → held flight pose into the opponent); short ones use the lunge
+
 ## 击飞与追击冲刺 · Knockback and chase dash
 - 参照龙珠的打击节奏：每张卡的最后一击把对手击飞——先高速飞出（带弧线和残光拖尾），落地时双脚擦地扬起尘土和碎石，再滑行恢复；必杀 / 究极击飞到远距离，拳卡 / 气弹到中距离
   Dragon Ball-style rhythm: the last hit of every card blows the opponent away — a fast launch on an arc with a streak trail, feet digging in on landing with dust and gravel, then a slide to recovery; specials / ultimates send them to long range, strikes / blasts to mid
