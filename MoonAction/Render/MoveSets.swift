@@ -26,6 +26,10 @@ enum MoveSets {
 
     static func style(for modelID: String) -> FightStyle? { customStyles[modelID] ?? assignments[modelID] }
 
+    /// Hand-keyed move sets (animation pilot: 30 fps grid, 7–8 key poses per move). Model id → strikes / finishers.
+    @MainActor static func strikes(for modelID: String) -> [Clip]? { modelID == "kai" ? Moves.kaiStrikes : nil }
+    @MainActor static func finishers(for modelID: String) -> [Clip]? { modelID == "kai" ? Moves.kaiFinishers : nil }
+
     /// Move sets chosen for player-created fighters (set by CustomFighterStore).
     static var customStyles: [String: FightStyle] = [:]
 

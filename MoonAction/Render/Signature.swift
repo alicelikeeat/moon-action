@@ -117,11 +117,14 @@ enum Signatures {
         if let c = cache[key] { return c }
         let style = FightStyle.of(def)
         var r = RNG(state: hash(key))
-        var pool = style.strikes
+        // Fighters with a hand-keyed set (30 fps, 7–8 poses per move) use it instead of the shared style's blows.
+        let strikes = MoveSets.strikes(for: def.id) ?? style.strikes
+        let finishers = MoveSets.finishers(for: def.id) ?? style.finishers
+        var pool = strikes
         for i in stride(from: pool.count - 1, to: 0, by: -1) { pool.swapAt(i, r.int(i + 1)) }
         let sig = CardSig(
-            strikes: key.hasSuffix("|basic") ? Array(style.strikes.prefix(2)) : pool,
-            finisher: style.finishers[r.int(style.finishers.count)],
+            strikes: key.hasSuffix("|basic") ? Array(strikes.prefix(2)) : pool,
+            finisher: finishers[r.int(finishers.count)],
             shot: style.shots[r.int(style.shots.count)],
             impact: style.impacts[r.int(style.impacts.count)],
             heavyImpact: r.int(2) == 0 ? .heavy : .thud,

@@ -165,7 +165,7 @@ jobs:
       - name: Simulator screenshots
         if: always()
         continue-on-error: true
-        timeout-minutes: 15
+        timeout-minutes: 18
         run: |
           mkdir -p shots
           log() { echo "[$(date +%H:%M:%S)] $*"; }
@@ -204,6 +204,12 @@ jobs:
           run sp-kai-ult;   sleep 5.4; for k in a b c d e f g h; do shot 43-kai-ult-$k; sleep 0.4; done
           # Flight pose + whole-body tilt per fighting style (boxer, kicker, brawler, artist, dancer)
           for k in 0 1 2 3 4; do run fly-$k; sleep 6.5; shot 6$k-fly-$k; done
+          # Animation pilot: video of Kai's hand-keyed move set (full speed, then 0.4×) + a few stills
+          run moves-kai; sleep 2
+          xcrun simctl io "$UDID" recordVideo --codec=h264 --force shots/moves-kai.mp4 & rec=$!
+          sleep 4; shot 67-kai-moves-a; sleep 1.1; shot 67-kai-moves-b; sleep 28
+          kill -INT $rec 2>/dev/null; wait $rec 2>/dev/null || true
+          ls -la shots/moves-kai.mp4 || true
           # Melee contact: frozen on the first blow with the measured fist → body distance
           run contact; sleep 7; shot 66-contact
           # Every stage (sky, fog, ground, props, weather)
@@ -247,4 +253,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.APP_VERSION }}
-          files: shots/*.png
+          files: |
+            shots/*.png
+            shots/*.mp4

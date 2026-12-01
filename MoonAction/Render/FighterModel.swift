@@ -4,6 +4,9 @@ import simd
 
 enum Joint: CaseIterable {
     case spine, head, shoulderL, elbowL, shoulderR, elbowR, hipL, kneeL, hipR, kneeR
+    /// Upper body above the spine (twist / arch on top of it), wrists (fist snap) and ankles (feet planted / pointed).
+    /// Unauthored they default to 0; the animator adds procedural motion on top (see `Animator.secondary`).
+    case chest, wristL, wristR, ankleL, ankleR
 }
 
 typealias Pose = [Joint: SIMD3<Float>]
@@ -61,7 +64,10 @@ final class FighterModel {
     static let hover: Float = 0.28
 
     // Bone indices
-    private enum B { static let hips = 0, spine = 1, head = 2, shL = 3, elL = 4, fsL = 5, shR = 6, elR = 7, fsR = 8, hpL = 9, knL = 10, hpR = 11, knR = 12 }
+    private enum B {
+        static let hips = 0, spine = 1, head = 2, shL = 3, elL = 4, fsL = 5, shR = 6, elR = 7, fsR = 8, hpL = 9, knL = 10, hpR = 11, knR = 12
+        static let chest = 13, wrL = 14, wrR = 15, anL = 16, anR = 17
+    }
     // Material slots
     private enum S { static let skin = 0, primary = 1, secondary = 2, accent = 3, hair = 4, white = 5, iris = 6, dark = 7, coat = 8, boots = 9, brow = 10 }
 
@@ -107,18 +113,26 @@ final class FighterModel {
         body.simdPosition = SIMD3(0, FighterModel.hover, 0)
         _ = joint(nil, hips, parent: body, at: SIMD3(0, 0.95, 0))
         let spine = joint(.spine, parent: hips, at: SIMD3(0, 0.07, 0))
-        let head = joint(.head, parent: spine, at: SIMD3(0, 0.74, 0.01))
-        let shL = joint(.shoulderL, parent: spine, at: SIMD3(0.27 * b, 0.47, 0))
+        // Chest: a second torso bone 0.3 up the spine, carrying the head and shoulders (twist / arch through the body).
+        let chest = joint(.chest, parent: spine, at: SIMD3(0, 0.3, 0))
+        let head = joint(.head, parent: chest, at: SIMD3(0, 0.44, 0.01))
+        let shL = joint(.shoulderL, parent: chest, at: SIMD3(0.27 * b, 0.17, 0))
         let elL = joint(.elbowL, parent: shL, at: SIMD3(0, -0.3, 0))
-        _ = joint(nil, fistL, parent: elL, at: SIMD3(0, -0.32, 0.01))
-        let shR = joint(.shoulderR, parent: spine, at: SIMD3(-0.27 * b, 0.47, 0))
+        // Wrist 6 cm above the fist centre, the fist hangs off it (snap on punches, cocked on wind-ups).
+        let wrL = joint(.wristL, parent: elL, at: SIMD3(0, -0.26, 0.005))
+        _ = joint(nil, fistL, parent: wrL, at: SIMD3(0, -0.06, 0.005))
+        let shR = joint(.shoulderR, parent: chest, at: SIMD3(-0.27 * b, 0.17, 0))
         let elR = joint(.elbowR, parent: shR, at: SIMD3(0, -0.3, 0))
-        _ = joint(nil, fistR, parent: elR, at: SIMD3(0, -0.32, 0.01))
+        let wrR = joint(.wristR, parent: elR, at: SIMD3(0, -0.26, 0.005))
+        _ = joint(nil, fistR, parent: wrR, at: SIMD3(0, -0.06, 0.005))
         let hpL = joint(.hipL, parent: hips, at: SIMD3(0.1 * b, -0.05, 0))
         let knL = joint(.kneeL, parent: hpL, at: SIMD3(0, -0.44, 0))
+        // Ankle: the foot pivots here (planted flat on the ground, pointed in kicks and in the air).
+        let anL = joint(.ankleL, parent: knL, at: SIMD3(0, -0.4, 0))
         let hpR = joint(.hipR, parent: hips, at: SIMD3(-0.1 * b, -0.05, 0))
         let knR = joint(.kneeR, parent: hpR, at: SIMD3(0, -0.44, 0))
-        bones = [hips, spine, head, shL, elL, fistL, shR, elR, fistR, hpL, knL, hpR, knR]
+        let anR = joint(.ankleR, parent: knR, at: SIMD3(0, -0.4, 0))
+        bones = [hips, spine, head, shL, elL, fistL, shR, elR, fistR, hpL, knL, hpR, knR, chest, wrL, wrR, anL, anR]
         headTop.simdPosition = SIMD3(0, 0.3, 0)
         head.addChildNode(headTop)
         auraNode.simdPosition = SIMD3(0, 0.95, 0)
@@ -207,7 +221,9 @@ final class FighterModel {
         ]
         let zs: [Float] = [0, 0, 0, 0, 0.005, 0.012, 0.008, 0, 0]
         let path = ys.enumerated().map { hipsP + SIMD3(0, $0.element, zs[$0.offset]) }
-        let binds = ys.map { y -> Bd in Bd(B.hips, B.spine, simd_smoothstep(0.0, 0.18, y)) }
+        let binds = ys.map { y -> Bd in
+            y < 0.2 ? Bd(B.hips, B.spine, simd_smoothstep(0.0, 0.18, y)) : Bd(B.spine, B.chest, simd_smoothstep(0.25, 0.45, y))
+        }
         mb.loft(path: path, radii: rad, binds: binds,
                 slots: [S.secondary, S.secondary, S.accent, S.primary, S.primary, S.primary, S.primary, S.primary],
                 sides: 20, capStart: true)
@@ -216,12 +232,12 @@ final class FighterModel {
         for s in [Float(1), Float(-1)] {
             mb.strand(spineP + SIMD3(s * 0.11, 0.53, 0.07), spineP + SIMD3(s * 0.08, 0.46, 0.125),
                       spineP + SIMD3(s * 0.03, 0.36, 0.14), spineP + SIMD3(0, 0.28, 0.14),
-                      width: 0.03, flatten: 0.3, taper: 0.4, bind: Bd(B.spine), slot: S.accent, segments: 5, sides: 5, ref: SIMD3(0, 0, 1))
+                      width: 0.03, flatten: 0.3, taper: 0.4, bind: Bd(B.chest), slot: S.accent, segments: 5, sides: 5, ref: SIMD3(0, 0, 1))
         }
         // Neck
         mb.loft(path: [spineP + SIMD3(0, 0.55, 0), spineP + SIMD3(0, 0.63, 0.005), headP + SIMD3(0, -0.1, 0.0)],
                 radii: [SIMD2(0.062, 0.058), SIMD2(0.055, 0.052), SIMD2(0.055, 0.05)],
-                binds: [Bd(B.spine), Bd(B.spine, B.head, 0.5), Bd(B.head)], slots: [S.skin], sides: 12)
+                binds: [Bd(B.chest), Bd(B.chest, B.head, 0.5), Bd(B.head)], slots: [S.skin], sides: 12)
 
         // ---- Head (anime proportions: wide cranium, narrow V jaw)
         mb.ellipsoid(center: headP, radii: SIMD3(0.152, 0.17, 0.162), bind: Bd(B.head), slot: S.skin, rings: 18, sides: 22) { u in
@@ -243,8 +259,8 @@ final class FighterModel {
         buildHair(mb, headP)
 
         // ---- Arms
-        for (s, sh, el, fs, shoulder, elbow, fist) in [(Float(1), B.shL, B.elL, B.fsL, bones[B.shL], bones[B.elL], fistL),
-                                                     (Float(-1), B.shR, B.elR, B.fsR, bones[B.shR], bones[B.elR], fistR)] {
+        for (s, sh, el, wr, fs, shoulder, elbow, fist) in [(Float(1), B.shL, B.elL, B.wrL, B.fsL, bones[B.shL], bones[B.elL], fistL),
+                                                         (Float(-1), B.shR, B.elR, B.wrR, B.fsR, bones[B.shR], bones[B.elR], fistR)] {
             let S0 = P(shoulder), E = P(elbow), F = P(fist)
             let sleeve = L.sleeves
             let segSlots = [sleeve >= 1 ? S.primary : S.skin, sleeve >= 1 ? S.primary : S.skin,
@@ -252,11 +268,11 @@ final class FighterModel {
             mb.loft(path: [S0 + SIMD3(0, 0.03, 0), S0 + SIMD3(0, -0.13, 0), E, E + SIMD3(0, -0.14, 0), F + SIMD3(0, 0.065, 0)],
                     radii: [SIMD2(0.082 * b, 0.078 * b), SIMD2(0.07 * b, 0.068 * b), SIMD2(0.057 * b, 0.055 * b),
                             SIMD2(0.058 * b, 0.054 * b), SIMD2(0.044, 0.04)],
-                    binds: [Bd(sh), Bd(sh), Bd(sh, el, 0.5), Bd(el), Bd(el, fs, 0.3)],
+                    binds: [Bd(sh), Bd(sh), Bd(sh, el, 0.5), Bd(el), Bd(el, wr, 0.4)],
                     slots: segSlots, sides: 14)
             // Sleeve cuff / wristband
             mb.loft(path: [F + SIMD3(0, 0.09, 0), F + SIMD3(0, 0.035, 0)], radii: [SIMD2(0.052, 0.049), SIMD2(0.05, 0.047)],
-                    binds: [Bd(el), Bd(el, fs, 0.5)], slots: [S.accent], sides: 12)
+                    binds: [Bd(el, wr, 0.3), Bd(wr)], slots: [S.accent], sides: 12)
             let fistSlot = L.gloves ? S.accent : S.skin
             mb.ellipsoid(center: F + SIMD3(0, -0.012, 0.012), radii: SIMD3(0.056 * b, 0.062, 0.068), bind: Bd(fs), slot: fistSlot, rings: 8, sides: 12)
             mb.ellipsoid(center: F + SIMD3(-s * 0.038, 0.0, 0.04), radii: SIMD3(0.022, 0.03, 0.024), bind: Bd(fs), slot: fistSlot, rings: 5, sides: 8)
@@ -266,7 +282,7 @@ final class FighterModel {
         }
 
         // ---- Legs + boots
-        for (hp, kn, hipJ, knee) in [(B.hpL, B.knL, bones[B.hpL], bones[B.knL]), (B.hpR, B.knR, bones[B.hpR], bones[B.knR])] {
+        for (hp, kn, an, hipJ, knee) in [(B.hpL, B.knL, B.anL, bones[B.hpL], bones[B.knL]), (B.hpR, B.knR, B.anR, bones[B.hpR], bones[B.knR])] {
             let H = P(hipJ), K = P(knee)
             let A = K + SIMD3<Float>(0, -0.4, 0)
             mb.loft(path: [H + SIMD3(0, 0.06, 0), H + SIMD3(0, -0.12, 0), K, K + SIMD3(0, -0.14, 0), A + SIMD3(0, 0.08, 0)],
@@ -275,8 +291,8 @@ final class FighterModel {
                     binds: [Bd(hp), Bd(hp), Bd(hp, kn, 0.5), Bd(kn), Bd(kn)], slots: [S.secondary], sides: 14)
             mb.loft(path: [K + SIMD3(0, -0.2, 0), A + SIMD3(0, 0.02, 0), A + SIMD3(0, -0.05, 0)],
                     radii: [SIMD2(0.074, 0.078), SIMD2(0.066, 0.07), SIMD2(0.064, 0.07)],
-                    binds: [Bd(kn), Bd(kn), Bd(kn)], slots: [S.boots], sides: 14, capEnd: true)
-            mb.ellipsoid(center: A + SIMD3(0, -0.07, 0.055), radii: SIMD3(0.068, 0.052, 0.135), bind: Bd(kn), slot: S.boots, rings: 8, sides: 14)
+                    binds: [Bd(kn), Bd(kn, an, 0.6), Bd(an)], slots: [S.boots], sides: 14, capEnd: true)
+            mb.ellipsoid(center: A + SIMD3(0, -0.07, 0.055), radii: SIMD3(0.068, 0.052, 0.135), bind: Bd(an), slot: S.boots, rings: 8, sides: 14)
             mb.loft(path: [K + SIMD3(0, -0.17, 0), K + SIMD3(0, -0.22, 0)], radii: [SIMD2(0.082, 0.086), SIMD2(0.08, 0.084)],
                     binds: [Bd(kn), Bd(kn)], slots: [S.accent], sides: 14)
         }
@@ -292,7 +308,7 @@ final class FighterModel {
         if L.cape {
             mb.strand(spineP + SIMD3(0, 0.5, -0.13), spineP + SIMD3(0, 0.2, -0.2),
                       hipsP + SIMD3(0, -0.3, -0.27), hipsP + SIMD3(0, -0.72, -0.32),
-                      width: 0.24, flatten: 0.1, taper: -0.25, bind: Bd(B.spine), slot: S.coat, segments: 8, sides: 10, ref: SIMD3(0, 0, -1))
+                      width: 0.24, flatten: 0.1, taper: -0.25, bind: Bd(B.chest), slot: S.coat, segments: 8, sides: 10, ref: SIMD3(0, 0, -1))
         }
         if L.scarf {
             var ring: [SIMD3<Float>] = []
@@ -301,10 +317,10 @@ final class FighterModel {
                 ring.append(spineP + SIMD3(cos(a) * 0.088, 0.56, sin(a) * 0.082))
             }
             mb.loft(path: ring, radii: Array(repeating: SIMD2(0.036, 0.03), count: ring.count),
-                    binds: Array(repeating: Bd(B.spine), count: ring.count), slots: [S.accent], sides: 8, ref: SIMD3(0, 1, 0))
+                    binds: Array(repeating: Bd(B.chest), count: ring.count), slots: [S.accent], sides: 8, ref: SIMD3(0, 1, 0))
             mb.strand(spineP + SIMD3(0.05, 0.54, -0.08), spineP + SIMD3(0.09, 0.42, -0.2),
                       spineP + SIMD3(0.12, 0.25, -0.28), spineP + SIMD3(0.16, 0.08, -0.36),
-                      width: 0.05, flatten: 0.3, taper: 0.3, bind: Bd(B.spine), slot: S.accent, segments: 6, sides: 6, ref: SIMD3(0, 0, -1))
+                      width: 0.05, flatten: 0.3, taper: 0.3, bind: Bd(B.chest), slot: S.accent, segments: 6, sides: 6, ref: SIMD3(0, 0, -1))
         }
         if L.headband {
             var ring: [SIMD3<Float>] = []

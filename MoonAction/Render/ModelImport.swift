@@ -265,6 +265,7 @@ final class Retargeter {
             (.shoulderR, "shoulderR", "elbowR", restDown), (.elbowR, "elbowR", "handR", restDown),
             (.hipL, "hipL", "kneeL", restDown), (.kneeL, "kneeL", "footL", restDown),
             (.hipR, "hipR", "kneeR", restDown), (.kneeR, "kneeR", "footR", restDown),
+            (.wristL, "handL", nil, nil), (.wristR, "handR", nil, nil), (.ankleL, "footL", nil, nil), (.ankleR, "footR", nil, nil),
         ]
         for (joint, key, childKey, rest) in pairs {
             guard let bone = find(key) else { continue }

@@ -1,3 +1,15 @@
+## 动作系统升级（试点：凯）· Animation upgrade (pilot: Kai)
+- 骨骼从 10 个关节升级到 15 个：新增胸椎、左右手腕、左右脚踝（模型蒙皮同步重新绑定，导入模型也映射到手 / 脚骨）
+  Skeleton goes from 10 to 15 joints: chest, both wrists and both ankles (procedural skins rebound; imported models map them to their hand / foot bones)
+- 关键帧之间改用单调三次样条插值：同方向运动的关节在关键帧处保持速度，不再每个关键帧"停顿一下"；反向处自然停住，不会冲过设定姿势
+  Monotone cubic interpolation between keys: joints moving the same way keep their speed through a key instead of stopping at every pose; at a turn-around they stop cleanly with no overshoot
+- 程序化二级动作（所有角色）：胸椎分担脊柱扭转和弯曲，躯干是弧线而不是整块转动；手腕随前臂速度滞后再甩出（出拳末端的"抖腕"）；悬浮时双脚自然下垂，踢腿和腾空时绷直脚尖
+  Procedural secondary motion (every fighter): the chest carries part of the spine's twist and arch so the torso curves instead of turning as a block; wrists lag the forearm and whip through on punches; hovering feet hang relaxed and point on kicks and in the air
+- 凯的整套动作按 30 帧网格重新手 K，每招 7–8 个关键姿势：预备 → 蓄力 → 发力 → 命中 → 定格 → 回收 → 收招（刺拳、直拳、勾拳、腹击、回旋踢、背拳、膝撞、侧踹，终结技：升龙上勾拳、转身勾踢）；重心从脚经过髋、躯干传到拳脚
+  Kai's whole set re-keyed on a 30 fps grid, 7–8 poses per move: anticipation → load → drive → impact → hold → recoil → settle (jab, cross, hook, body blow, roundhouse, backfist, knee, side kick; finishers: rising uppercut, spinning hook kick), weight travelling from the feet through hips and torso into the blow
+- CI 新增凯的动作录像（全速一遍 + 0.4 倍慢放一遍），随版本发布
+  CI now records a video of Kai's moves (full speed, then 0.4×), attached to each release
+
 ## 大招分镜 · Special & ultimate storyboards
 - 锁定主角视角下，必杀和究极不再是同一个镜头，而是围绕施放者的分镜（参考动画格斗游戏的大招演出：几个固定机位 + 硬切，每个镜头内缓慢推拉，结束后 0.45 秒平滑回到锁定视角，不会甩镜头）：
   - 必杀：① 横幅时低角度 3/4 正面特写施放者面部并推近 → ② 越肩瞄准（施放者肩后看向对手）→ ③ 侧面双人镜头，随连击向对手跟移 → ④ 最后一击时对手面部特写（带倾斜）

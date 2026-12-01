@@ -56,6 +56,12 @@ final class ViewerScreen: Screen {
             looping = true
             refreshToggles()
         }
+        if Demo.mode == "moves-kai" {
+            // CI video: Kai's hand-keyed set from a ¾ side angle, once at full speed, then again at 40 %.
+            tYaw = 1.1
+            tPitch = 0.12
+            nextLoop = 1.0
+        }
         applyCamera(snap: true)
     }
 
@@ -241,6 +247,15 @@ final class ViewerScreen: Screen {
         clock += dt
         timeline.tick(dt)
         if turntable && touches.isEmpty { tYaw += Float(dt) * 0.45 }
+        if Demo.mode == "moves-kai", clock >= nextLoop, let m = model {
+            let set = Moves.kaiStrikes + Moves.kaiFinishers
+            let slow = loopStep >= set.count
+            let clip = set[loopStep % set.count]
+            m.play(clip, speed: slow ? 0.4 : 1)
+            nameLabel.text = (slow ? "0.4× " : "") + clip.name
+            loopStep += 1
+            nextLoop = clock + (clip.duration + clip.blendOut) / (slow ? 0.4 : 1) + 0.35
+        }
         if looping && clock >= nextLoop {
             let mv = ViewerScreen.loopMoves[loopStep % ViewerScreen.loopMoves.count]
             loopStep += 1

@@ -113,8 +113,9 @@ final class Animator {
 
     /// Follow-through / overlapping action: secondary joints arrive a little after the primary ones (head after the
     /// torso, forearms after the upper arms, shins after the thighs), so poses flow instead of locking all at once.
-    static let jointLag: [Joint: Double] = [.spine: 0.008, .head: 0.035, .elbowL: 0.022, .elbowR: 0.022,
-                                            .kneeL: 0.016, .kneeR: 0.016]
+    static let jointLag: [Joint: Double] = [.spine: 0.008, .chest: 0.018, .head: 0.035, .elbowL: 0.022, .elbowR: 0.022,
+                                            .wristL: 0.03, .wristR: 0.03, .kneeL: 0.016, .kneeR: 0.016,
+                                            .ankleL: 0.03, .ankleR: 0.03]
 
     static func isReaction(_ name: String) -> Bool {
         name.hasPrefix("hit") || name == "launched" || name == "blownAway" || name == "trip" || name == "slam"
@@ -256,11 +257,32 @@ final class Animator {
         while i < tr.times.count && tr.times[i] < time { i += 1 }
         let t0 = tr.times[i - 1], t1 = tr.times[i]
         let x = Float((time - t0) / max(1e-4, t1 - t0))
-        return simd_mix(tr.values[i - 1], tr.values[i], SIMD3(repeating: tr.eases[i].f(x)))
+        let e = tr.eases[i].f(x)
+        let v0 = tr.values[i - 1], v1 = tr.values[i]
+        // Monotone cubic (Fritsch–Carlson style) through the keys: velocity carries across a key when the joint keeps
+        // moving the same way (no robotic stop at every key), stops dead where it turns round (no overshoot past
+        // an authored pose). Tangents use the neighbouring segments; the key's ease still shapes the timing.
+        let prev = i >= 2 ? v0 - tr.values[i - 2] : SIMD3<Float>(repeating: 0)
+        let next = i + 1 < tr.values.count ? tr.values[i + 1] - v1 : SIMD3<Float>(repeating: 0)
+        let d = v1 - v0
+        let m0 = Self.tangent(prev, d), m1 = Self.tangent(d, next)
+        let e2 = e * e, e3 = e2 * e
+        let h00 = 2 * e3 - 3 * e2 + 1, h10 = e3 - 2 * e2 + e, h01 = -2 * e3 + 3 * e2, h11 = e3 - e2
+        return v0 * h00 + m0 * h10 + v1 * h01 + m1 * h11
+    }
+
+    /// Per-channel harmonic-mean tangent: 0 when the two segments move in opposite directions (or one is still).
+    private static func tangent(_ a: SIMD3<Float>, _ b: SIMD3<Float>) -> SIMD3<Float> {
+        var m = SIMD3<Float>(repeating: 0)
+        for k in 0..<3 where a[k] * b[k] > 0 {
+            m[k] = 2 * a[k] * b[k] / (a[k] + b[k])
+        }
+        return m
     }
 
     func tick(_ dt: Double) {
         guard dt > 0 else { return }
+        lastDt = Float(dt)
         if idling {
             idleT += dt
             idle(dt)
@@ -307,8 +329,54 @@ final class Animator {
         curRot = simd_mix(curRot, .zero, SIMD3(repeating: k))
     }
 
+    // MARK: Secondary motion (procedural, on top of the authored channels)
+
+    private var lastDt: Float = 1.0 / 60
+    private var prevElbow: [Float] = [0, 0]
+    private var wrist: [SIMD2<Float>] = [.zero, .zero]      // (angle, velocity) spring per wrist
+    private var ankle: [Float] = [0, 0]
+
+    /// Adds what animators layer on by hand:
+    /// - chest: carries part of the spine's twist / arch higher up, so the torso curves instead of turning as a block;
+    /// - wrists: the fist lags the forearm and whips through (a springy follow-through driven by elbow speed);
+    /// - ankles: hovering feet hang relaxed (toes slightly down whatever the leg's angle), and point on kicks / in the air.
+    private func secondary() -> [Joint: SIMD3<Float>] {
+        let dt = max(1.0 / 240, min(1.0 / 20, lastDt))
+        var out: [Joint: SIMD3<Float>] = [:]
+        let sp = cur[.spine] ?? .zero
+        out[.chest] = SIMD3(0.22 * sp.x, 0.3 * sp.y, 0.2 * sp.z)
+        for (i, (el, wr)) in [(Joint.elbowL, Joint.wristL), (.elbowR, .wristR)].enumerated() {
+            let e = cur[el]?.x ?? 0
+            let vel = (e - prevElbow[i]) / dt
+            prevElbow[i] = e
+            let target = max(-0.45, min(0.45, -0.012 * vel))
+            // Under-damped spring (ω 34, ζ 0.45): lags, then snaps a little past straight.
+            var w = wrist[i]
+            let omega: Float = 34, zeta: Float = 0.45
+            w.y += (omega * omega * (target - w.x) - 2 * zeta * omega * w.y) * dt
+            w.x += w.y * dt
+            w.x = max(-0.6, min(0.6, w.x))
+            wrist[i] = w
+            out[wr] = SIMD3(w.x, 0, 0)
+        }
+        let rotX = curRot.x
+        let airborne = min(1, max(0, (curBody.y - 0.1) / 0.25))
+        for (i, (hp, kn, an)) in [(Joint.hipL, Joint.kneeL, Joint.ankleL), (.hipR, .kneeR, .ankleR)].enumerated() {
+            let h = cur[hp]?.x ?? 0, k = cur[kn]?.x ?? 0
+            let kick = min(1, max(0, (-h - 0.8) / 0.5))           // leg raised forward past ~45°: kicking
+            let point = max(kick, airborne)
+            // Hang: the foot's world pitch ~0.3 rad toes-down; point: 0.85.
+            let hang = 0.3 - (rotX + h + k)
+            let target = max(-0.7, min(1.1, hang * (1 - point) + 0.85 * point))
+            ankle[i] += (target - ankle[i]) * min(1, dt * 22)
+            out[an] = SIMD3(ankle[i], 0, 0)
+        }
+        return out
+    }
+
     private func write() {
-        for (j, n) in joints { if let v = cur[j] { n.simdEulerAngles = v } }
+        let extra = secondary()
+        for (j, n) in joints { if let v = cur[j] { n.simdEulerAngles = v + (extra[j] ?? .zero) } else if let x = extra[j] { n.simdEulerAngles = x } }
         body.simdPosition = rest + curBody
         body.simdEulerAngles = curRot
     }
