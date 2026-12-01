@@ -476,7 +476,7 @@ final class CoreBattleScreen: Screen {
     }
 
     private func demoSpecial() {
-        if let mode = Demo.mode, mode.hasPrefix("fly-"), !demoSpecialPlayed, engine.time > 1.2,
+        if let mode = Demo.mode, mode.hasPrefix("fly-"), !demoSpecialPlayed, engine.time > 0.1,
            let n = Int(mode.dropFirst(4)), let style = FightStyle(rawValue: n) {
             demoSpecialPlayed = true
             for s in 0..<2 {
