@@ -1,3 +1,11 @@
+## 倒地起身 · 冲刺真正冲过去 · 专属换人动画 · Knockdowns, real dash-ins, signature tag-ins
+- 倒地不再瞬间站起：连招打完对手没被接上时，会背部着地、弹一下、躺在地上（约 0.55 秒，期间无敌、不能行动），然后坐起 → 单膝跪地 → 站回架势；连招在倒地时结束
+  No more instant stand-up: when a knockback isn't chained, the fighter lands on their back, bounces, lies there (~0.55 s, invulnerable, no actions), then sits up → kneels → rises into guard; the combo ends at the knockdown
+- 前冲真正冲过去：以前双方距离的变化在画面上平分给两人，冲刺的人只走一半、对手原地滑过来；现在距离变化归于移动的一方——冲刺者冲完全程，被击飞者飞完全程，另一方原地不动，没人移动时整体缓慢回到场地中央
+  Dashes actually travel: distance changes used to be split between both fighters (the dasher covered half while the opponent slid in); now the mover gets all of it — the dasher closes the whole gap, the knocked-back fighter flies the whole way, the other stays put; the pair drifts back to centre when nobody moves
+- 专属换人动画（按角色招牌必杀）：陨石型从天而降砸出碎石；幻影型瞬移现身；星雨型带星光缓缓降落；花型在花瓣中飘落；突进型从身后冲刺入场；光束型原地气柱爆发；下场的角色不再淡出，而是带气流一跃离场
+  Signature tag-ins (by each fighter's special): meteor drops from the sky in a rock burst; phantom blinks in; star rain descends in starlight; bloom floats down in petals; rush fighters dash in from behind; beam fighters power up in an aura pillar; the outgoing fighter leaps away in an aura trail instead of fading
+
 ## 拳头真正打到身上 · Fists actually connect
 - 找到"打击不实"的根本原因：规则上双方在出拳时中心相距 1.6 米，而拳头加前冲只能伸出约 0.85 米，每一拳在画面上都离身体还差约半米——看起来像打空
   Root cause of "hits don't feel solid": the rules keep fighters 1.6 m apart (centre to centre) while trading blows, but a fist plus lunge reaches only ~0.85 m — on screen every punch stopped about half a metre short, reading as a whiff

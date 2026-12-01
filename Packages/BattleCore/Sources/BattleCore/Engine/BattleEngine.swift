@@ -171,8 +171,10 @@ public enum BattleEvent: Sendable, Equatable {
     case tagged(side: Int, to: Int, cover: Bool, special: Bool)
     /// Swipe movement: forward dash (0.28 s) or back dash (with a 0.15 s recovery).
     case stepped(side: Int, forward: Bool, duration: Double)
-    /// Heavy knockback finished with an air recovery roll; the fighter is free again.
+    /// Back on their feet after a knockdown; the fighter is free again.
     case recovered(side: Int)
+    /// The knockback wasn't chained: the fighter lands and stays down (`feel.getUpTime`), invulnerable.
+    case knockedDown(side: Int)
     /// Status ailments.
     case stunApplied(side: Int, duration: Double)
     case paralyzed(side: Int, duration: Double)
@@ -262,6 +264,8 @@ public struct BattleEngine: Sendable {
     }
 
     public var zone: Zone { Zone.of(gap) }
+    /// Side `s` is in hitstun an attacker can follow up on (not knocked down / invulnerable on the ground).
+    public func isOpen(_ s: Int) -> Bool { sides[s].current.phase == .stunned && sides[s].current.hitstun != .down }
     public var inCinematic: Bool { time < cinematicUntil }
 
     // MARK: Loop
@@ -321,8 +325,14 @@ public struct BattleEngine: Sendable {
                     f.phase = .acting
                     f.phaseUntil = time + f.pendingRecovery
                     f.pendingRecovery = 0
+                } else if time >= f.phaseUntil, f.phase == .stunned, f.hitstun == .heavy, !f.isKO {
+                    // Nobody chained into the knockback: down on the ground, then get up (combo over).
+                    f.hitstun = .down
+                    f.phaseUntil = time + feel.getUpTime
+                    f.invulnUntil = max(f.invulnUntil, f.phaseUntil)
+                    events.append(.knockedDown(side: s))
                 } else if time >= f.phaseUntil {
-                    if f.phase == .stunned && f.hitstun == .heavy { events.append(.recovered(side: s)) }
+                    if f.phase == .stunned && f.hitstun == .down { events.append(.recovered(side: s)) }
                     f.phase = .idle
                     f.hitstun = .none
                     f.action = nil
@@ -346,7 +356,7 @@ public struct BattleEngine: Sendable {
         // A combo ends once the defender is free again.
         for s in 0..<2 where sides[s].comboCards > 0 || sides[s].comboHits > 0 {
             let d = sides[1 - s].current
-            if d.phase != .stunned && d.phase != .ko {
+            if (d.phase != .stunned || d.hitstun == .down) && d.phase != .ko {
                 events.append(.comboEnded(side: s, hits: sides[s].comboHits))
                 sides[1 - s].specialCoverUsed = false
                 sides[s].combo.reset()

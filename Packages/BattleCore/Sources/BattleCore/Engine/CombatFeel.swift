@@ -117,6 +117,10 @@ public struct CombatFeelConfig: Sendable, Equatable {
     /// Vanish counter: a heavy strike (card multiplier) that knocks the attacker away and starts a combo.
     public var counterPower: Double = 0.9
 
+    // Knockdown
+    /// After a knockback nobody chained into: time on the ground (invulnerable, no actions) before getting up.
+    public var getUpTime: Double = 0.55
+
     // Hit stop
     // Tuned after play feedback ("hits don't feel solid"): strike blows stop long enough to register.
     public var hitstopLight: Double = 0.035      // 2 frames: taps, single ki shots

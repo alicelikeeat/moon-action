@@ -98,4 +98,28 @@ extension Moves {
                      (.shoulderL, -0.6, 0, 0.7), (.shoulderR, -0.6, 0, -0.7)]),
             body: SIMD3(0, -0.18, -0.2), rot: SIMD3(-2 * .pi, 0, 0), ease: .inQuad),
     ], blendOut: 0.2)
+
+    /// Knockdown: hit the ground on the back, a small bounce, then lie still (held until the get-up).
+    static let downLand = Clip(name: "downLand", keys: [
+        Key(0.12, R([(.spine, 0.15, 0, 0), (.head, 0.35, 0, 0), (.shoulderL, -0.4, 0, 1.15), (.shoulderR, -0.4, 0, -1.15),
+                     (.elbowL, -0.5, 0, 0), (.elbowR, -0.5, 0, 0), (.hipL, -0.35, 0, 0.12), (.hipR, -0.2, 0, -0.12),
+                     (.kneeL, 0.5, 0, 0), (.kneeR, 0.3, 0, 0)]),
+            body: SIMD3(0, -0.13, -0.2), rot: SIMD3(-1.5, 0, 0), ease: .inQuad),
+        Key(0.2, R([(.spine, -0.1, 0, 0), (.head, 0.1, 0, 0)]), body: SIMD3(0, -0.05, -0.22), rot: SIMD3(-1.38, 0, 0), ease: .out),
+        Key(0.32, R([(.spine, 0.05, 0, 0), (.head, 0.25, 0, 0), (.kneeL, 0.6, 0, 0)]),
+            body: SIMD3(0, -0.14, -0.22), rot: SIMD3(-1.5, 0, 0), ease: .inQuad),
+    ], hold: true)
+
+    /// Get up from lying on the back: sit up, plant a knee, rise into the guard stance (~0.55 s).
+    static let getUp = Clip(name: "getUp", keys: [
+        Key(0.16, R([(.spine, 0.9, 0, 0), (.head, 0.2, 0, 0), (.shoulderL, -0.9, 0, 0.5), (.shoulderR, -0.9, 0, -0.5),
+                     (.elbowL, -1.2, 0, 0), (.elbowR, -1.2, 0, 0), (.hipL, -1.6, 0, 0.1), (.hipR, -1.5, 0, -0.1),
+                     (.kneeL, 2.0, 0, 0), (.kneeR, 1.9, 0, 0)]),
+            body: SIMD3(0, -0.2, -0.12), rot: SIMD3(-0.55, 0, 0), ease: .out),
+        Key(0.34, R([(.spine, 0.45, 0, 0), (.head, -0.1, 0, 0), (.shoulderL, -0.7, 0, 0.4), (.shoulderR, -0.6, 0, -0.4),
+                     (.elbowL, -1.5, 0, 0), (.elbowR, -1.5, 0, 0), (.hipL, -1.45, 0, 0.1), (.kneeL, 1.9, 0, 0),
+                     (.hipR, -0.15, 0, -0.1), (.kneeR, 1.7, 0, 0)]),
+            body: SIMD3(0, -0.36, 0), rot: SIMD3(0, 0, 0), ease: .inOut),
+        Key(0.5, FighterModel.stancePose, body: SIMD3(0, -0.04, 0), ease: .out),
+    ], blendOut: 0.12)
 }

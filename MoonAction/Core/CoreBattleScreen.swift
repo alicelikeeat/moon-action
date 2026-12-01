@@ -37,6 +37,14 @@ final class CoreBattleScreen: Screen {
     /// Melee contact (render-only): how far the attacker has closed in so fists actually reach the body. The rules
     /// keep fighters 1.6 m apart (centre to centre) while a fist + lunge reaches ~0.85 m — blows visibly stopped short.
     private var contactIn: [Float] = [0, 0]
+    /// Render centre of the pair. The rules only know the distance between the fighters; splitting every change
+    /// 50/50 made a dash cover half the way while the opponent slid in without moving its legs (and knockbacks
+    /// dragged the attacker back). Distance changes are now given to whoever moves: the dasher closes the whole
+    /// gap, the knocked-back fighter flies the whole way; the centre drifts back home when nobody is moving.
+    private var center: Float = 0
+    private var lastVisualGap: Float = -1
+    /// Entrance offset (render): a tagged-in rush fighter dashes in from behind.
+    private var enterBack: [Float] = [0, 0]
     static let contactGap: Float = 1.0
     /// Full-screen impact frame (brief white flash on blows, stronger on finishers / specials).
     private let impactFlash = UIView()
@@ -1481,9 +1489,20 @@ final class CoreBattleScreen: Screen {
                 VFX.dust(at: m.root.simdWorldPosition + SIMD3(0, 0.1, 0), scale: 0.5, in: fx)
             }
             Sound.play(.dodge, pitch: forward ? 1.1 : 0.9)
+        case .knockedDown(let s):
+            // Combo over: land on the back and stay down for a beat (invulnerable in the rules).
+            let m = model(s)
+            m.play(Moves.downLand)
+            realDelay(0.1) { [weak self] in
+                guard let self else { return }
+                VFX.dust(at: m.root.simdWorldPosition + SIMD3(0, 0.1, 0), scale: 1.0, in: self.fx)
+                Sound.play(.thud, pitch: 0.85, volume: 0.7)
+                self.cam.shake = max(self.cam.shake, 0.03)
+            }
         case .recovered(let s):
-            model(s).play(Moves.airRecover)
-            Sound.play(.dodge, pitch: 1.4)
+            // Back up: sit up, plant a knee, rise into guard.
+            model(s).play(Moves.getUp)
+            Sound.play(.dodge, pitch: 0.9, volume: 0.6)
         case .stunApplied(let s, let duration):
             stunStars(s, duration: duration)
             popup(L10n.isZH ? "眩晕" : "STUN", over: s, color: Theme.accent, size: 18)
@@ -1807,7 +1826,7 @@ final class CoreBattleScreen: Screen {
             dm.react(react == .gut ? .gut : .head, heavy: false, dir: blowSide, k: 0.8)
         case .combo:
             dm.react(react, heavy: false, dir: blowSide, k: k)
-        case .heavy, .stun, .jolt:
+        case .heavy, .stun, .jolt, .down:
             dm.react(react, heavy: h.heavy, dir: blowSide, k: k)
         }
         let p = dm.chestWorld + SIMD3(0, 0.1, 0)
@@ -1926,8 +1945,20 @@ final class CoreBattleScreen: Screen {
     private func showMember(_ s: Int, _ i: Int, cover: Bool = false) {
         guard i != shown[s], i < models[s].count else { return }
         let old = models[s][shown[s]]
-        if !engine.sides[s].team[shown[s]].isKO { old.play(cover ? Moves.backflip : Moves.stepBack) }
-        old.root.runAction(.sequence([.wait(duration: 0.12), .fadeOut(duration: 0.22), .removeFromParentNode(), .run { $0.opacity = 1 }]))
+        let oldDef = visuals[s][shown[s]]
+        if engine.sides[s].team[shown[s]].isKO {
+            old.root.runAction(.sequence([.wait(duration: 0.12), .fadeOut(duration: 0.22), .removeFromParentNode(), .run { $0.opacity = 1 }]))
+        } else {
+            // Tag out: a super jump away in a column of aura (not a fade).
+            old.play(cover ? Moves.backflip : Moves.powerUp)
+            let base = old.root.simdWorldPosition
+            VFX.pillar(at: base, color: oldDef.aura, in: fx)
+            DashFX.flyTrail(on: old.root, height: old.def.look.height, color: oldDef.aura, duration: 0.35)
+            let up = SCNAction.moveBy(x: 0, y: 9, z: CGFloat(s == 0 ? -2 : 2), duration: 0.4)
+            up.timingMode = .easeIn
+            old.root.runAction(.sequence([.wait(duration: cover ? 0.05 : 0.15), up, .removeFromParentNode(),
+                                          .run { $0.opacity = 1 }]))
+        }
         shown[s] = i
         let n = models[s][i]
         n.revive()
@@ -1941,14 +1972,65 @@ final class CoreBattleScreen: Screen {
             n.afterimage(in: fx)
             Sound.play(.slap, pitch: 0.8)
         } else {
-            n.play(Moves.tagDrop)
-            realDelay(0.2) { [weak self] in
-                guard let self else { return }
-                VFX.dust(at: n.root.simdWorldPosition + SIMD3(0, 0.1, 0), scale: 0.8, in: self.fx)
-                Sound.play(.thud, pitch: 1.1)
-            }
+            tagEntrance(s, n)
         }
         banner(CoreVisuals.name(engine.sides[s].current.def), size: 18)
+    }
+
+    /// Each fighter's own entrance, keyed to their signature special: meteor drops from the sky, phantom blinks in,
+    /// star rain descends in sparkles, bloom floats down in petals, rush fighters dash in from behind, beam fighters
+    /// power up in a pillar of aura.
+    private func tagEntrance(_ s: Int, _ n: FighterModel) {
+        let def = n.def
+        let color = visual(s).aura
+        switch Self.specialStyle[def.id] ?? .beam {
+        case .meteor:
+            lift[s] = 9; liftTarget[s] = 0; liftRate[s] = 7; liftUntil[s] = engine.time
+            n.play(Moves.tagDrop)
+            realDelay(0.28) { [weak self] in
+                guard let self else { return }
+                let p = n.root.simdWorldPosition
+                VFX.explosion(at: p + SIMD3(0, 0.2, 0), color: color, in: self.fx)
+                FXDebris.rocks(at: p, count: 10, speed: 5, color: UIColor(white: 0.45, alpha: 1), in: self.fx)
+                self.cam.shake = max(self.cam.shake, 0.1)
+                Sound.play(.boom, pitch: 1.1, volume: 0.8)
+            }
+        case .phantom:
+            Teleport.arriveFX(n, color: color, in: fx)
+            n.teleportIn(duration: Teleport.inTime)
+            n.afterimage(in: fx)
+            Sound.play(.dodge, pitch: 0.8)
+        case .starRain:
+            lift[s] = 4.5; liftTarget[s] = 0; liftRate[s] = 2.6; liftUntil[s] = engine.time
+            n.play(FightStyle.of(def).flight)
+            DashFX.flyTrail(on: n.root, height: def.look.height, color: UIColor(hex: 0xFFF3C0), duration: 0.7)
+            realDelay(0.75) { [weak self] in
+                guard let self else { return }
+                n.play(Moves.tagDrop)
+                VFX.dust(at: n.root.simdWorldPosition + SIMD3(0, 0.1, 0), scale: 0.7, in: self.fx)
+            }
+            Sound.play(.charge, pitch: 1.4, volume: 0.6)
+        case .bloom:
+            lift[s] = 3; liftTarget[s] = 0; liftRate[s] = 2.2; liftUntil[s] = engine.time
+            n.play(Moves.powerUp)
+            DashFX.flyTrail(on: n.root, height: def.look.height, color: UIColor(hex: 0xFFB7D5), duration: 0.8)
+            Sound.play(.ui, pitch: 0.7, volume: 0.6)
+        case .rush:
+            enterBack[s] = 5
+            let style = FightStyle.of(def)
+            n.play(style.burst)
+            flightUntil[s] = engine.time + 0.35
+            flightTilt[s] = style.flightPitch
+            dashAura(s, duration: 0.35)
+            Sound.play(.whoosh, pitch: 0.9)
+        case .beam:
+            n.play(Moves.powerUp)
+            n.setAura(3)
+            realDelay(0.9) { n.setAura(0) }
+            VFX.pillar(at: n.root.simdWorldPosition, color: color, in: fx)
+            groundShock(s, big: true)
+            Sound.play(.charge)
+        }
     }
 
     private func finish(winner: Int?) {
@@ -2031,13 +2113,14 @@ final class CoreBattleScreen: Screen {
             return o + SIMD3(home * sin(a), 0, home * cos(a)) * 1.25
         }
         let half = visualGap / 2
-        var z = s == 0 ? -half : half
+        var z = (s == 0 ? -half : half) + center
         // Momentum: the defender is driven back by each blow, the attacker steps in behind it.
         let back = s == 0 ? -1 : 1 as Float
         z += back * push[s] * (engine.sides[s].current.action?.kind == .strike ? -1 : 1)
         z += back * knockOffset(s).back
         z -= back * lungeOffset(s)
         z -= back * contactIn[s]
+        z += back * enterBack[s]
         // Rush special: the attacker visually closes to striking range.
         if engine.time < rushUntil[s] {
             let reach = max(0, visualGap - 1.4)
@@ -2046,7 +2129,34 @@ final class CoreBattleScreen: Screen {
         return SIMD3(lateral[s], 0, z)
     }
 
+    /// Who is moving the distance right now (dash in / step / knockback), if anyone.
+    private func distanceMover() -> Int? {
+        for s in 0..<2 {
+            if engine.time - knockStart[1 - s] < 0.45 { continue }
+            let f = engine.sides[s].current
+            if let a = f.action, engine.time < a.dashUntil { return s }
+            if f.phase == .moving, engine.time >= f.sideStepUntil { return s }
+        }
+        for s in 0..<2 where engine.time - knockStart[s] < 0.45 { return s }     // flying back
+        return nil
+    }
+
+    private func updateCenter(dt: Float) {
+        let g = visualGap
+        defer { lastVisualGap = g }
+        guard lastVisualGap >= 0 else { return }
+        let dg = g - lastVisualGap
+        if let m = distanceMover() {
+            // The other fighter stays put: shift the centre so only the mover's end moves.
+            center += m == 0 ? -dg / 2 : dg / 2
+        } else if dt > 0 {
+            center *= max(0, 1 - dt * 0.6)          // drift home when nobody is moving
+        }
+        center = max(-4, min(4, center))
+    }
+
     private func placeModels(dt: Float) {
+        updateCenter(dt: dt)
         // Melee contact: during a strike / tap string at close range the attacker closes to fist range.
         for s in 0..<2 {
             let k = engine.sides[s].current.action?.kind
@@ -2058,6 +2168,7 @@ final class CoreBattleScreen: Screen {
                 target = max(0, min(1.2, contactIn[s] + d - Self.contactGap * scale))
             }
             contactIn[s] += (target - contactIn[s]) * min(1, dt * (melee ? 16 : 6))
+            enterBack[s] *= max(0, 1 - dt * 7)
         }
         for s in 0..<2 {
             lateral[s] *= max(0, 1 - dt * 3)

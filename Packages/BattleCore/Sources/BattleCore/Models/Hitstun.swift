@@ -12,6 +12,9 @@ public enum Hitstun: Sendable, Equatable {
     case stun
     /// Paralysis jolt: a short action interruption while paralyzed. No switching.
     case jolt
+    /// Knocked down: the combo ended with the fighter on the ground — they lie there, invulnerable, then get up
+    /// (`CombatFeelConfig.getUpTime`). The combo is over.
+    case down
 
     public var duration: Double {
         switch self {
@@ -21,6 +24,7 @@ public enum Hitstun: Sendable, Equatable {
         case .heavy: return 30.0 / 60      // = the 0.5 s chain window after a card
         case .stun: return 2.5
         case .jolt: return 0.4
+        case .down: return CombatFeelConfig.standard.getUpTime
         }
     }
 

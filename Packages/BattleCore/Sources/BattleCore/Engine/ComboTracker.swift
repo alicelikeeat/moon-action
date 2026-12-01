@@ -38,7 +38,8 @@ extension Tune {
 extension BattleEngine {
     /// Between cards of a live combo: route moves (dash / side-step / charge) are allowed and cancel recovery.
     public func routeOpen(_ s: Int) -> Bool {
-        guard let end = sides[s].combo.lastCardEnd, time >= end, sides[1 - s].current.phase == .stunned else { return false }
+        guard let end = sides[s].combo.lastCardEnd, time >= end, sides[1 - s].current.phase == .stunned,
+              sides[1 - s].current.hitstun != .down else { return false }
         // Specials / ultimates: their recovery cannot be cancelled into movement.
         if let k = sides[s].combo.lastCardKind, k == .special || k == .ultimate { return false }
         let f = sides[s].current
@@ -59,7 +60,7 @@ extension BattleEngine {
             c.chargeStart = nil
             if c.steps.last != .charge { c.steps.append(.charge) }
         }
-        if let end = c.lastCardEnd, sides[1 - s].current.phase == .stunned {
+        if let end = c.lastCardEnd, isOpen(1 - s) {
             let elapsed = time - end
             if c.steps.count >= 2, c.steps[0] == .dash, c.steps.contains(.side), elapsed <= Tune.sideStepWindow {
                 sides[s].ki = min(Tune.kiMax, sides[s].ki + Tune.sideStepKi)
@@ -114,7 +115,7 @@ extension BattleEngine {
             let limit = c.chargeStart.map { max(Tune.dropWindow, ($0 - (c.lastCardEnd ?? $0)) + feel.chargeStepHold.upperBound) }
                 ?? Tune.dropWindow
             if let end = c.lastCardEnd, !c.steps.isEmpty || c.chargeStart != nil, time - end > limit,
-               sides[d].current.phase == .stunned, !sides[d].current.hitstun.isAilment {
+               isOpen(d), !sides[d].current.hitstun.isAilment {
                 sides[d].current.phase = .idle
                 sides[d].current.hitstun = .none
                 sides[d].current.phaseUntil = time

@@ -104,7 +104,7 @@ public struct AIController: Sendable {
             return
         }
         // Unleash the Rising Rush on an opening.
-        if e.canRush(side: side), e.sides[1 - side].current.phase == .stunned || e.rng.chance(0.002) {
+        if e.canRush(side: side), e.isOpen(1 - side) || e.rng.chance(0.002) {
             e.apply(.risingRush, side: side, events: &events)
             return
         }
@@ -186,7 +186,7 @@ public struct AIController: Sendable {
             return
         }
         // Rising Rush on a stunned opponent.
-        if e.canRush(side: side), e.sides[1 - side].current.phase == .stunned, e.routeOpen(side) {
+        if e.canRush(side: side), e.isOpen(1 - side), e.routeOpen(side) {
             e.apply(.risingRush, side: side, events: &events)
             return
         }
@@ -202,7 +202,7 @@ public struct AIController: Sendable {
         // Offense: chain off a connecting card.
         if me.phase == .acting, let act = me.action, act.chainable(at: e.time), e.time > lastChainCheck {
             lastChainCheck = act.lastHitTime + 1
-            if e.sides[1 - side].current.phase == .stunned, e.rng.chance(difficulty.chainChance),
+            if e.isOpen(1 - side), e.rng.chance(difficulty.chainChance),
                let slot = bestSlot(&e, chaining: true) {
                 e.apply(.play(slot), side: side, events: &events)
             }
@@ -226,7 +226,7 @@ public struct AIController: Sendable {
     /// quickly (tap or card after a beat). Otherwise it's a read: mostly tap or wait, sometimes a delayed card or a
     /// back-dash — never an instant card the opponent can see coming.
     mutating func planAfterVanish(_ e: inout BattleEngine) {
-        let opening = e.sides[1 - side].current.phase == .stunned
+        let opening = e.isOpen(1 - side)
         let r = e.rng.unit()
         if opening {
             postVanishPlan = r < 0.5 ? .tap : .card

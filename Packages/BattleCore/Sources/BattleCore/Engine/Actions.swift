@@ -117,7 +117,7 @@ extension BattleEngine {
         sides[s].refillAt[slot] = time + drawDelay(s)
         if hc.orb { sides[s].orbs = min(7, sides[s].orbs + 1) }
         let d = 1 - s
-        let comboIndex = sides[d].current.phase == .stunned ? sides[s].comboCards + 1 : 1
+        let comboIndex = isOpen(d) ? sides[s].comboCards + 1 : 1
         events.append(.cardPlayed(side: s, card: card, comboIndex: comboIndex))
         gaugeOnCardPlayed(s, card, &events)
         events.append(.handChanged(side: s))
@@ -168,7 +168,7 @@ extension BattleEngine {
         sides[s].current = f
         resolveRoute(s, card: card, action: f.action, &events)
         // Chaining keeps the defender locked through the new card's startup.
-        if sides[d].current.phase == .stunned, let first = f.action?.times.first {
+        if isOpen(d), let first = f.action?.times.first {
             let impact = card.kind == .blast ? first + gap / Self.shotSpeed : first
             sides[d].current.phaseUntil = max(sides[d].current.phaseUntil, impact + 0.05)
         }
