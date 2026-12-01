@@ -2,7 +2,8 @@ import AVFoundation
 import AudioToolbox
 import QuartzCore
 
-/// All sound effects are synthesized at launch — no audio assets ship with the game.
+/// Sound effects: recorded CC0 sounds from Kenney (www.kenney.nl — Impact, Sci-fi and Interface Sounds packs) for
+/// hits, energy, explosions and UI; swings and vanishes stay synthesized (filtered noise).
 enum SFX: CaseIterable {
     case hit, heavy, blast, beam, dodge, card, ko, charge, ui, explode, ultimate
     case whoosh, crack, thud, slap, zap, boom
@@ -40,6 +41,12 @@ final class Sound {
     private init() {
         guard let format = AVAudioFormat(standardFormatWithSampleRate: Double(Sound.rate), channels: 1) else { return }
         for s in SFX.allCases {
+            // Recorded sounds first (Kenney CC0 packs, bundled as sfx_<name>_<n>.wav); synthesis only where none ship.
+            let recorded = Sound.loadRecorded(s, format: format)
+            if !recorded.isEmpty {
+                buffers[s] = recorded
+                continue
+            }
             var list: [AVAudioPCMBuffer] = []
             for v in 0..<Sound.variants {
                 let samples = Sound.synth(s, variant: v)
@@ -83,6 +90,37 @@ final class Sound {
         start()
         NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { _ in
             Task { @MainActor in Sound.shared.start() }
+        }
+    }
+
+    /// Load `sfx_<name>_0…7.wav` from the bundle into PCM buffers in the voices' format (scaled by the mix volume).
+    private static func loadRecorded(_ s: SFX, format: AVAudioFormat) -> [AVAudioPCMBuffer] {
+        var out: [AVAudioPCMBuffer] = []
+        let gain = recordedVolume(s)
+        for i in 0..<8 {
+            guard let url = Bundle.main.url(forResource: "sfx_\(s)_\(i)", withExtension: "wav"),
+                  let file = try? AVAudioFile(forReading: url),
+                  let src = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)),
+                  (try? file.read(into: src)) != nil else { continue }
+            // Files are 44.1 kHz mono; copy the first channel into the voices' format.
+            guard let dst = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: src.frameLength),
+                  let a = src.floatChannelData?[0], let b = dst.floatChannelData?[0] else { continue }
+            for k in 0..<Int(src.frameLength) { b[k] = a[k] * gain }
+            dst.frameLength = src.frameLength
+            out.append(dst)
+        }
+        return out
+    }
+
+    /// Mix balance for the recorded set (files are normalised to −1 dBFS).
+    private static func recordedVolume(_ s: SFX) -> Float {
+        switch s {
+        case .ui, .card: return 0.3
+        case .charge: return 0.35
+        case .beam: return 0.5
+        case .hit, .crack, .slap: return 0.6
+        case .zap, .blast: return 0.45
+        default: return 0.65
         }
     }
 

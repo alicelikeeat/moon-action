@@ -1,3 +1,11 @@
+## 真实录音音效 · Recorded sound effects
+- 打击、气弹、光束、爆炸、蓄气、界面音效全部换成真实录音：来自 Kenney 的 Impact / Sci-fi / Interface 音效包（CC0 公共领域授权，可商用），每种音效 2–5 个不同录音轮流播放
+  Hits, ki blasts, beams, explosions, charging and UI now use real recordings from Kenney's Impact / Sci-fi / Interface sound packs (CC0 public domain, commercial use OK), 2–5 different takes per effect in rotation
+  - 轻拳 / 重拳：真实拳击打击声；腹击 / 掌击：闷沉的肉体打击声；气弹：大型能量射击声；电击：小型能量声；光束：持续的推进器轰鸣；爆炸：碎裂爆炸声；终极 / 击倒：低频爆炸；蓄气：能量场嗡鸣；卡牌 / 界面：清脆点击声
+    Punches: real punch impacts; body blows / palms: muffled body hits; ki blasts: large energy shots; zaps: small energy shots; beams: sustained thruster roar; explosions: crunchy blasts; ultimate / KO: low-frequency explosions; charging: force-field hum; cards / UI: crisp clicks
+- 挥拳风声和瞬移仍为合成（音效包里没有挥空声，滤波噪声的风声效果更自然）
+  Swing whooshes and vanishes stay synthesized (the packs have no swing sounds; filtered noise reads naturally as air)
+
 ## 音效重做 · 必杀镜头稳定 · Sound redesign; steady special camera
 - 音效全部重新合成（44.1 kHz）：每个音效由多层组成——瞬态咔哒声、音高下坠的主体、经过滤波的噪声尾音、低频冲击；使用带通 / 低通 / 高通滤波的白、粉、棕噪声和扫频振荡器，加软饱和让声音更有分量；每个音效生成 3 个变体轮流播放并带轻微随机音高，连击不再像机关枪
   All sound effects re-synthesised at 44.1 kHz from layers — transient click, pitch-dropping body, filtered-noise tail, sub thump — using filtered white / pink / brown noise, swept oscillators and soft saturation; 3 variants per sound, round-robined with a little random pitch so combos don't machine-gun

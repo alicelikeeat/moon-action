@@ -1,0 +1,4 @@
+Sound effects (sfx_*.wav) are derived from Kenney's "Impact Sounds", "Sci-fi Sounds" and "Interface Sounds" packs
+by Kenney (www.kenney.nl), licensed Creative Commons Zero (CC0 1.0):
+http://creativecommons.org/publicdomain/zero/1.0/
+Converted to 44.1 kHz mono WAV, trimmed, faded and peak-normalised for the game.
