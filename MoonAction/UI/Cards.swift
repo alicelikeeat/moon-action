@@ -31,48 +31,73 @@ enum CardArt {
         }
     }
 
+    /// Sphere geometry inside a card-sized image (shared with `CardView` for the hint ring).
+    static func sphereRect(in size: CGSize) -> CGRect {
+        let d = size.width * 0.9
+        return CGRect(x: (size.width - d) / 2, y: size.width * 0.05, width: d, height: d)
+    }
+
+    /// The card face is a glossy sphere in the kind's colour (KFC-button style): radial body, dark terminator,
+    /// specular cap, glass rim and the kind glyph in white. Transparent around it; the name sits below.
     static func image(_ card: Card, size: CGSize = CGSize(width: 90, height: 126)) -> UIImage {
-        let key = "\(card.id)-\(Int(size.width))"
+        let key = "\(card.id)-\(Int(size.width))-sphere"
         if let c = cache[key] { return c }
         let st = style(card)
         let premium = card.kind == .ultimate || card.kind == .eclipse
-        let img = UIGraphicsImageRenderer(size: size).image { ctx in
+        let fmt = UIGraphicsImageRendererFormat.default()
+        fmt.opaque = false
+        let img = UIGraphicsImageRenderer(size: size, format: fmt).image { ctx in
             let c = ctx.cgContext
-            let rect = CGRect(origin: .zero, size: size)
-            let r: CGFloat = 12
-            let path = UIBezierPath(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), cornerRadius: r)
+            let r = sphereRect(in: size)
+            let cs = CGColorSpaceCreateDeviceRGB()
+            // glow
             c.saveGState()
-            path.addClip()
-            let base = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(),
-                                  colors: [UIColor(hex: 0x1D2130).cgColor, UIColor(hex: 0x0E1018).cgColor] as CFArray, locations: [0, 1])!
-            c.drawLinearGradient(base, start: .zero, end: CGPoint(x: 0, y: size.height), options: [])
-            // soft color bloom behind the glyph
-            let center = CGPoint(x: size.width / 2, y: size.height * 0.4)
-            let bloom = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(),
-                                   colors: [st.color.withAlphaComponent(0.32).cgColor, st.color.withAlphaComponent(0).cgColor] as CFArray,
-                                   locations: [0, 1])!
-            c.drawRadialGradient(bloom, startCenter: center, startRadius: 0, endCenter: center, endRadius: size.width * 0.62, options: [])
-            // top edge
+            c.setShadow(offset: CGSize(width: 0, height: 3), blur: r.width * 0.18, color: st.color.withAlphaComponent(0.7).cgColor)
             c.setFillColor(st.color.cgColor)
-            c.fill(CGRect(x: 0, y: 0, width: size.width, height: 3))
+            c.fillEllipse(in: r)
             c.restoreGState()
-
+            c.saveGState()
+            c.addEllipse(in: r)
+            c.clip()
+            let body = CGGradient(colorsSpace: cs, colors: [st.color.lighter(0.35).cgColor, st.color.cgColor,
+                                                            st.color.darker(0.45).cgColor] as CFArray, locations: [0, 0.55, 1])!
+            let lc = CGPoint(x: r.minX + r.width * 0.36, y: r.minY + r.height * 0.3)
+            c.drawRadialGradient(body, startCenter: lc, startRadius: 0, endCenter: CGPoint(x: r.midX, y: r.midY),
+                                 endRadius: r.width * 0.62, options: [.drawsAfterEndLocation])
+            // bounce light from below
+            let bounce = CGGradient(colorsSpace: cs, colors: [st.color.lighter(0.25).withAlphaComponent(0.55).cgColor,
+                                                              st.color.withAlphaComponent(0).cgColor] as CFArray, locations: [0, 1])!
+            let bc = CGPoint(x: r.midX, y: r.maxY + r.height * 0.05)
+            c.drawRadialGradient(bounce, startCenter: bc, startRadius: 0, endCenter: bc, endRadius: r.width * 0.45, options: [])
+            c.restoreGState()
+            // specular cap
+            let cap = CGRect(x: r.midX - r.width * 0.28, y: r.minY + r.height * 0.07, width: r.width * 0.56, height: r.height * 0.32)
+            c.saveGState()
+            c.addEllipse(in: cap)
+            c.clip()
+            let spec = CGGradient(colorsSpace: cs, colors: [UIColor.white.withAlphaComponent(0.85).cgColor,
+                                                            UIColor.white.withAlphaComponent(0).cgColor] as CFArray, locations: [0, 1])!
+            c.drawLinearGradient(spec, start: CGPoint(x: cap.midX, y: cap.minY), end: CGPoint(x: cap.midX, y: cap.maxY), options: [])
+            c.restoreGState()
+            // rim
+            let rimW: CGFloat = premium ? 2 : 1.2
+            c.setStrokeColor((premium ? Theme.accent : UIColor.white.withAlphaComponent(0.55)).cgColor)
+            c.setLineWidth(rimW)
+            c.strokeEllipse(in: r.insetBy(dx: rimW / 2, dy: rimW / 2))
+            // glyph
             let sym = UIImage(systemName: st.symbol) != nil ? st.symbol : st.fallback
-            if let glyph = UIImage(systemName: sym, withConfiguration: UIImage.SymbolConfiguration(pointSize: size.width * 0.3, weight: .semibold))?
-                .withTintColor(st.color, renderingMode: .alwaysOriginal) {
-                glyph.draw(at: CGPoint(x: center.x - glyph.size.width / 2, y: center.y - glyph.size.height / 2))
+            if let glyph = UIImage(systemName: sym, withConfiguration: UIImage.SymbolConfiguration(pointSize: r.width * 0.3, weight: .bold))?
+                .withTintColor(.white, renderingMode: .alwaysOriginal) {
+                c.setShadow(offset: CGSize(width: 0, height: 1), blur: 2, color: UIColor.black.withAlphaComponent(0.5).cgColor)
+                glyph.draw(at: CGPoint(x: r.midX - glyph.size.width / 2, y: r.midY - glyph.size.height / 2))
             }
-            let border = UIBezierPath(roundedRect: rect.insetBy(dx: 0.75, dy: 0.75), cornerRadius: r)
-            border.lineWidth = premium ? 1.5 : 1
-            (premium ? Theme.accent : UIColor(white: 1, alpha: 0.16)).setStroke()
-            border.stroke()
         }
         cache[key] = img
         return img
     }
 }
 
-/// A hand card: minimal face, cost badge, name; tap to play.
+/// A hand card: a glossy sphere in the kind colour, cost badge, name below; tap to play.
 final class CardView: UIControl {
     private let art = UIImageView()
     private let name = UILabel()
@@ -97,9 +122,7 @@ final class CardView: UIControl {
         layer.shadowOffset = CGSize(width: 0, height: 4)
 
         art.contentMode = .scaleToFill
-        art.layer.cornerRadius = 12
-        art.layer.cornerCurve = .continuous
-        art.clipsToBounds = true
+        art.clipsToBounds = false
         addSubview(art)
 
         kind.font = Glass.font(8, .semibold)
@@ -114,7 +137,7 @@ final class CardView: UIControl {
         name.minimumScaleFactor = 0.7
         addSubview(name)
 
-        badge.backgroundColor = UIColor(hex: 0x0E1018)
+        badge.backgroundColor = UIColor(hex: 0x0E1018).withAlphaComponent(0.75)
         badge.layer.cornerRadius = 10
         badge.layer.borderWidth = 1
         addSubview(badge)
@@ -123,12 +146,11 @@ final class CardView: UIControl {
         cost.textAlignment = .center
         addSubview(cost)
 
-        dim.backgroundColor = UIColor(white: 0, alpha: 0.55)
-        dim.layer.cornerRadius = 12
+        dim.backgroundColor = .clear
+        dim.isHidden = true
         addSubview(dim)
+        hintBorder.isUserInteractionEnabled = false
 
-        hintBorder.layer.cornerRadius = 12
-        hintBorder.layer.cornerCurve = .continuous
         hintBorder.layer.borderWidth = 2
         hintBorder.layer.borderColor = Theme.energy.cgColor
         hintBorder.isHidden = true
@@ -148,7 +170,7 @@ final class CardView: UIControl {
         chaseTag.clipsToBounds = true
         chaseTag.isHidden = true
         addSubview(chaseTag)
-        for v in [art, name, kind, badge, cost, dim, hintBorder, linkIcon, chaseTag] {
+        for v in [art, name, kind, badge, cost, dim, linkIcon, chaseTag] {
             v.isUserInteractionEnabled = false
             v.translatesAutoresizingMaskIntoConstraints = false
         }
@@ -172,10 +194,6 @@ final class CardView: UIControl {
             badge.topAnchor.constraint(equalTo: topAnchor, constant: 7),
             cost.centerXAnchor.constraint(equalTo: badge.centerXAnchor),
             cost.centerYAnchor.constraint(equalTo: badge.centerYAnchor),
-            hintBorder.leadingAnchor.constraint(equalTo: leadingAnchor, constant: -2),
-            hintBorder.trailingAnchor.constraint(equalTo: trailingAnchor, constant: 2),
-            hintBorder.topAnchor.constraint(equalTo: topAnchor, constant: -2),
-            hintBorder.bottomAnchor.constraint(equalTo: bottomAnchor, constant: 2),
             linkIcon.widthAnchor.constraint(equalToConstant: 16),
             linkIcon.heightAnchor.constraint(equalToConstant: 16),
             linkIcon.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -5),
@@ -190,6 +208,13 @@ final class CardView: UIControl {
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let r = CardArt.sphereRect(in: bounds.size).insetBy(dx: -3, dy: -3)
+        hintBorder.frame = r
+        hintBorder.layer.cornerRadius = r.width / 2
+    }
 
     @objc private func down() {
         UIView.animate(withDuration: 0.08) { self.art.transform = CGAffineTransform(scaleX: 0.95, y: 0.95) }
@@ -208,12 +233,12 @@ final class CardView: UIControl {
         self.card = card
         guard let card else {
             art.image = nil
-            art.backgroundColor = UIColor(white: 1, alpha: 0.05)
+            art.backgroundColor = nil
             name.text = nil
             kind.text = nil
             badge.isHidden = true
             cost.isHidden = true
-            dim.isHidden = true
+            art.alpha = 1
             layer.removeAnimation(forKey: "glow")
             return
         }
@@ -228,7 +253,9 @@ final class CardView: UIControl {
         cost.isHidden = free
         badge.layer.borderColor = st.color.withAlphaComponent(0.8).cgColor
         cost.text = "\(card.cost)"
-        dim.isHidden = affordable
+        let restAlpha: CGFloat = affordable ? 1 : 0.42
+        art.alpha = restAlpha
+        name.alpha = affordable ? 1 : 0.6
         if free {
             layer.shadowColor = Theme.accent.cgColor
             layer.shadowOpacity = 0.8
@@ -248,7 +275,7 @@ final class CardView: UIControl {
             art.alpha = 0
             transform = restTransform.translatedBy(x: 30, y: 0)
             UIView.animate(withDuration: 0.32, delay: 0, usingSpringWithDamping: 0.8, initialSpringVelocity: 0) {
-                self.art.alpha = 1
+                self.art.alpha = restAlpha
                 self.transform = self.restTransform
             }
         }

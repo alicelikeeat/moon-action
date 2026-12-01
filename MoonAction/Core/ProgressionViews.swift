@@ -392,7 +392,13 @@ struct CharacterDetailView: View {
                 Spacer()
                 SwiftUI.Text("\(p.stars)★ / 14★").font(.system(size: 15, weight: .heavy, design: .monospaced)).foregroundStyle(.yellow)
             }
-            LGGauge(fraction: Double(p.level) / 5000, color: .cyan, height: 8)
+            HStack {
+                LGSphereGauge(value: Double(p.level) / 5000, color: .cyan, size: 54) {
+                    SwiftUI.Text("Lv").font(.system(size: 13, weight: .black)).foregroundStyle(.white)
+                        .shadow(color: .black.opacity(0.8), radius: 1.5)
+                }
+                Spacer()
+            }
             HStack(spacing: 8) {
                 ForEach([10, 100, 1000], id: \.self) { n in
                     Button("+\(n)") { save.data.levelUp(def.id, by: n); Haptics.select() }

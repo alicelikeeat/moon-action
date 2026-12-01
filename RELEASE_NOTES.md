@@ -1,3 +1,12 @@
+## 横条全部换成液态玻璃球体 · Horizontal bars and cards become Liquid Glass spheres
+- 取消所有横向长条（包括血条）：双方血量、气、瞬移量表、特殊量表、炸裂冲击、升龙倒计时、等级、旧版战斗界面的血量 / 魂量、结算等级，全部改为装着彩色液体的玻璃球
+  Every horizontal bar is gone, HP included: both fighters' HP, Ki, vanish, unique gauges, Clash, Rising Rush timer, level, the classic battle screen's HP / soul and the results level are all glass spheres filled with coloured liquid
+- 球体特效加强：前后两层流动液面、受伤时液体晃动、上升气泡、内发光与高光、受伤残留（白色液体缓慢下降）、低血量红色脉冲光环、满值发光
+  Stronger sphere effects: two flowing liquid layers, the liquid sloshes on hits, rising bubbles, inner glow and specular highlights, a pale damage trail that drains slowly, a pulsing red ring when low, a glow when full
+- 所有卡牌（拳卡、气弹、必杀、辅助、究极、组队）都换成带高光的彩色球体按钮：球体颜色 = 卡牌类型，中间是类型图标，左上玻璃小球显示气消耗，龙珠卡带星标，名字在球下方；不可用时变暗缩小
+  All cards (strike, blast, special, support, ultimate, team) are glossy sphere buttons: colour = card type, type icon inside, Ki cost on a small glass badge, a star for orb cards, name below; unplayable cards dim and shrink
+- 升龙的选择也是球体按钮 / Rising Rush choices are sphere buttons too
+
 ## 全面原生液态玻璃 · Native Liquid Glass everywhere
 - 所有按钮改用系统原生液态玻璃按钮（`.glass` / `.glassProminent`）：战斗里的暂停、自动、主能力、升龙、援护、出牌，暂停菜单、养成、编辑器、模型鉴赏；原来点图块的地方都改成玻璃按钮；开启状态为纯白（像控制中心的开关）
   Every button is a native Liquid Glass button (`.glass` / `.glassProminent`): pause, auto, main ability, Rising Rush, tag-in, cards, pause menu, hub, editor, viewer; tappable tiles are glass buttons now; "on" states turn solid white like Control Center toggles

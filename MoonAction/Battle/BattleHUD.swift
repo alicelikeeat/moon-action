@@ -95,10 +95,10 @@ final class BattleHUD {
         let eNameRow = UIStackView(arrangedSubviews: [eName, eElem, eLevel, UIView(), eHPText])
         eNameRow.spacing = 6
         eNameRow.alignment = .firstBaseline
-        let eBars = UIStackView(arrangedSubviews: [eNameRow, eHP, eSoul])
+        let eBars = UIStackView(arrangedSubviews: [eNameRow])
         eBars.axis = .vertical
         eBars.spacing = 4
-        let eRow = UIStackView(arrangedSubviews: [ePortrait, eBars])
+        let eRow = UIStackView(arrangedSubviews: [ePortrait, eBars, eSoul, eHP])
         eRow.spacing = 10
         eRow.alignment = .center
         eRow.translatesAutoresizingMaskIntoConstraints = false
@@ -165,10 +165,10 @@ final class BattleHUD {
         let pNameRow = UIStackView(arrangedSubviews: [pName, pElem, pSpeed, UIView(), pipRow, pHPText])
         pNameRow.spacing = 6
         pNameRow.alignment = .center
-        let pBars = UIStackView(arrangedSubviews: [pNameRow, pHP, pSoul])
+        let pBars = UIStackView(arrangedSubviews: [pNameRow])
         pBars.axis = .vertical
         pBars.spacing = 5
-        let pRow = UIStackView(arrangedSubviews: [pPortrait, pBars])
+        let pRow = UIStackView(arrangedSubviews: [pPortrait, pBars, pSoul, pHP])
         pRow.spacing = 10
         pRow.alignment = .center
         pRow.translatesAutoresizingMaskIntoConstraints = false
@@ -244,7 +244,7 @@ final class BattleHUD {
         hand.distribution = .fillEqually
         hand.alignment = .bottom
         hand.translatesAutoresizingMaskIntoConstraints = false
-        let tilts: [CGFloat] = [-0.05, -0.017, 0.017, 0.05]
+        let tilts: [CGFloat] = [0, 0, 0, 0]
         let lifts: [CGFloat] = [5, 0, 0, 5]
         for i in 0..<4 {
             let cv = CardView()
@@ -252,7 +252,7 @@ final class BattleHUD {
                 guard let sc = self?.screen else { return }
                 sc.playCard(sc.player, i)
             }
-            cv.heightAnchor.constraint(equalTo: cv.widthAnchor, multiplier: 1.4).isActive = true
+            cv.heightAnchor.constraint(equalTo: cv.widthAnchor, multiplier: 1.3).isActive = true
             cv.restTransform = CGAffineTransform(translationX: 0, y: lifts[i]).rotated(by: tilts[i])
             hand.addArrangedSubview(cv)
             cards.append(cv)
@@ -315,8 +315,8 @@ final class BattleHUD {
             eRow.leadingAnchor.constraint(equalTo: ePanel.contentView.leadingAnchor, constant: 10),
             eRow.trailingAnchor.constraint(equalTo: ePanel.contentView.trailingAnchor, constant: -14),
             eRow.centerYAnchor.constraint(equalTo: ePanel.contentView.centerYAnchor),
-            eHP.heightAnchor.constraint(equalToConstant: 5),
-            eSoul.heightAnchor.constraint(equalToConstant: 2),
+            eHP.heightAnchor.constraint(equalToConstant: 44), eHP.widthAnchor.constraint(equalToConstant: 44),
+            eSoul.heightAnchor.constraint(equalToConstant: 28), eSoul.widthAnchor.constraint(equalToConstant: 28),
 
             eBenchRow.trailingAnchor.constraint(equalTo: ePanel.trailingAnchor, constant: -6),
             eBenchRow.topAnchor.constraint(equalTo: ePanel.bottomAnchor, constant: 8),
@@ -347,8 +347,8 @@ final class BattleHUD {
             pRow.leadingAnchor.constraint(equalTo: pPanel.contentView.leadingAnchor, constant: 10),
             pRow.trailingAnchor.constraint(equalTo: pPanel.contentView.trailingAnchor, constant: -14),
             pRow.centerYAnchor.constraint(equalTo: pPanel.contentView.centerYAnchor),
-            pHP.heightAnchor.constraint(equalToConstant: 5),
-            pSoul.heightAnchor.constraint(equalToConstant: 2),
+            pHP.heightAnchor.constraint(equalToConstant: 48), pHP.widthAnchor.constraint(equalToConstant: 48),
+            pSoul.heightAnchor.constraint(equalToConstant: 30), pSoul.widthAnchor.constraint(equalToConstant: 30),
 
             energyPanel.leadingAnchor.constraint(equalTo: safe.leadingAnchor, constant: 16),
             energyPanel.bottomAnchor.constraint(equalTo: pPanel.topAnchor, constant: -16),

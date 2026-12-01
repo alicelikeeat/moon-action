@@ -163,7 +163,26 @@ struct ElementBadge: View {
 struct HPBar: View {
     let fraction: Double
     let color: Color
-    var body: some View { LGGauge(fraction: fraction, color: color, height: 7, sphere: true) }
+    var body: some View { LGSphereGauge(value: fraction, color: color, size: 24) }
+}
+
+/// HP as a big Liquid Glass sphere of liquid (colour follows the HP state), percentage in the middle.
+struct HPSphere: View {
+    let hp: Int
+    let maxHP: Int
+    var size: CGFloat
+    var body: some View {
+        let f = Double(hp) / Double(max(1, maxHP))
+        LGSphereGauge(value: f, color: hpColor(f), size: size, warn: true) {
+            VStack(spacing: -2) {
+                SwiftUI.Text("\(Int((f * 100).rounded()))")
+                    .font(.system(size: size * 0.3, weight: .black, design: .rounded))
+                SwiftUI.Text("HP").font(.system(size: size * 0.13, weight: .heavy)).opacity(0.85)
+            }
+            .foregroundStyle(.white)
+            .shadow(color: .black.opacity(0.8), radius: 1.5)
+        }
+    }
 }
 
 /// DBL-style health color: green → yellow → red as HP drops.
@@ -179,7 +198,7 @@ struct SlantBar: View {
     var skew: CGFloat = 8
     var fromRight = false
     var body: some View {
-        LGGauge(fraction: fraction, color: hpColor(fraction), height: height, skew: skew, fromRight: fromRight, sphere: true)
+        LGSphereGauge(value: fraction, color: hpColor(fraction), size: max(24, height * 3), warn: true)
     }
 }
 
@@ -214,8 +233,10 @@ private struct RoundPortrait: View {
                 }
             }
             .frame(width: size, height: size)
-            if let hp {
-                SlantBar(fraction: ko ? 0 : hp, height: 4, skew: 2).frame(width: size)
+            .overlay(alignment: .bottomTrailing) {
+                if let hp, !ko {
+                    LGSphereGauge(value: hp, color: hpColor(hp), size: size * 0.42, warn: true).offset(x: 4, y: 4)
+                }
             }
         }
     }
@@ -248,12 +269,15 @@ struct CoreTopHUD: View {
             }
             Spacer(minLength: 0)
             VStack(alignment: .trailing, spacing: 3) {
-                SlantBar(fraction: Double(m.enemy.hp) / Double(max(1, m.enemy.maxHP)), height: 14, skew: 10, fromRight: true)
-                    .frame(maxWidth: 270)
-                HStack(spacing: 6) {
-                    ElementBadge(element: m.enemy.element)
-                    SwiftUI.Text(m.enemy.name).font(.system(size: 11, weight: .bold)).lineLimit(1)
-                    OutlinedNumber(text: m.enemy.hp.formatted(), size: 14)
+                HStack(alignment: .center, spacing: 8) {
+                    VStack(alignment: .trailing, spacing: 3) {
+                        HStack(spacing: 6) {
+                            ElementBadge(element: m.enemy.element)
+                            SwiftUI.Text(m.enemy.name).font(.system(size: 11, weight: .bold)).lineLimit(1)
+                        }
+                        OutlinedNumber(text: m.enemy.hp.formatted(), size: 14)
+                    }
+                    HPSphere(hp: m.enemy.hp, maxHP: m.enemy.maxHP, size: 58)
                 }
                 HStack(alignment: .top, spacing: 8) {
                     Spacer(minLength: 0)
@@ -340,31 +364,25 @@ struct CoreBottomHUD: View {
                 SwiftUI.Text(rushPrompt).font(.system(size: 13, weight: .heavy)).foregroundStyle(Color(Theme.accent))
                     .shadow(color: .black, radius: 2)
             }
-            VanishGauge(value: m.vanish)
             HStack(alignment: .bottom, spacing: 6) {
-                // Ki ring with the number beside it.
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(alignment: .lastTextBaseline, spacing: 2) {
-                        // Ki carries a colour → a glass sphere filled with teal liquid.
-                        LGSphereGauge(value: Double(m.ki) / 100, color: Color(red: 0.2, green: 0.85, blue: 0.8), size: 42)
-                        OutlinedNumber(text: "\(m.ki)", size: 22)
+                // Ki and vanish as liquid glass spheres (no bars).
+                VStack(spacing: 6) {
+                    LGSphereGauge(value: Double(m.ki) / 100, color: Color(red: 0.2, green: 0.85, blue: 0.8), size: 50) {
+                        VStack(spacing: -3) {
+                            SwiftUI.Text("\(m.ki)").font(.system(size: 17, weight: .black, design: .rounded))
+                            SwiftUI.Text(L10n.isZH ? "气" : "KI").font(.system(size: 7, weight: .heavy)).opacity(0.85)
+                        }
+                        .foregroundStyle(.white).shadow(color: .black.opacity(0.8), radius: 1.5)
                     }
+                    VanishGauge(value: m.vanish)
                 }
-                .frame(width: 84, alignment: .leading)
+                .frame(width: 64)
                 HStack(spacing: 5) {
                     ForEach(0..<4, id: \.self) { i in
                         CardSlot(card: m.cards[i]) { m.onPlay(i) }
                     }
                 }
-                .transformEffect(CGAffineTransform(a: 1, b: -0.06, c: 0, d: 1, tx: 0, ty: 8))
-            }
-            if let g = m.gaugeType {
-                HStack(spacing: 6) {
-                    SwiftUI.Text(m.overload ? (L10n.isZH ? "超载" : "OVERLOAD") : (L10n.isZH ? g.nameZH : g.rawValue.uppercased()))
-                        .font(.system(size: 9, weight: .heavy)).foregroundStyle(Self.gaugeColor(g))
-                    HPBar(fraction: m.overload ? 1 : Double(m.gauge) / 100, color: Self.gaugeColor(g))
-                }
-                .padding(.leading, 64)
+
             }
             HStack(alignment: .bottom, spacing: 6) {
                 RoundPortrait(image: playerImage, element: m.player.element, size: 56)
@@ -372,11 +390,21 @@ struct CoreBottomHUD: View {
                     HStack(spacing: 6) {
                         SwiftUI.Text(m.player.name).font(.system(size: 11, weight: .bold)).lineLimit(1)
                         ElementBadge(element: m.player.element)
-                        Spacer()
-                        OutlinedNumber(text: m.player.hp.formatted(), size: 15)
                     }
-                    SlantBar(fraction: Double(m.player.hp) / Double(max(1, m.player.maxHP)), height: 14, skew: 10)
+                    OutlinedNumber(text: m.player.hp.formatted(), size: 15)
                 }
+                Spacer(minLength: 0)
+                if let g = m.gaugeType {
+                    VStack(spacing: 2) {
+                        LGSphereGauge(value: m.overload ? 1 : Double(m.gauge) / 100, color: Self.gaugeColor(g), size: 40) {
+                            Image(systemName: m.overload ? "bolt.fill" : "sparkle").font(.system(size: 13, weight: .black))
+                                .foregroundStyle(.white).shadow(color: .black.opacity(0.7), radius: 1)
+                        }
+                        SwiftUI.Text(m.overload ? (L10n.isZH ? "超载" : "OVERLOAD") : (L10n.isZH ? g.nameZH : g.rawValue.uppercased()))
+                            .font(.system(size: 8, weight: .heavy)).foregroundStyle(Self.gaugeColor(g)).lineLimit(1)
+                    }
+                }
+                HPSphere(hp: m.player.hp, maxHP: m.player.maxHP, size: 68)
             }
         }
         .foregroundStyle(.white)
@@ -408,25 +436,20 @@ struct CoreBottomHUD: View {
 }
 
 /// Vanish gauge: a full-width Liquid Glass bar above the cards; glows and reads "READY" when a vanish is available.
+/// Vanish gauge as a liquid glass sphere; reads "READY" and glows when a vanish is available.
 private struct VanishGauge: View {
     let value: Int
     var body: some View {
         let ready = value >= 100
         let c = Color(red: 0.45, green: 0.85, blue: 1)
-        HStack(spacing: 8) {
-            Image(systemName: "figure.run").font(.system(size: 12, weight: .bold)).foregroundStyle(.white)
-            SwiftUI.Text(L10n.isZH ? "瞬移" : "VANISH").font(.system(size: 11, weight: .heavy)).foregroundStyle(.white)
-                .shadow(color: .black.opacity(0.6), radius: 1)
-            LGGauge(fraction: Double(min(100, value)) / 100, color: c, height: 9, sphere: ready)
-            SwiftUI.Text(ready ? (L10n.isZH ? "可瞬移" : "READY") : "\(value)%")
-                .font(.system(size: 11, weight: .heavy, design: .rounded))
-                .foregroundStyle(ready ? c : .white)
-                .shadow(color: .black.opacity(0.6), radius: 1)
-                .frame(width: 52, alignment: .trailing)
+        LGSphereGauge(value: Double(min(100, value)) / 100, color: c, size: 44) {
+            VStack(spacing: -1) {
+                Image(systemName: "figure.run").font(.system(size: 12, weight: .black))
+                SwiftUI.Text(ready ? (L10n.isZH ? "可瞬移" : "READY") : "\(value)%")
+                    .font(.system(size: ready ? 7 : 9, weight: .heavy, design: .rounded))
+            }
+            .foregroundStyle(.white).shadow(color: .black.opacity(0.8), radius: 1.5)
         }
-        .padding(.horizontal, 12).padding(.vertical, 7)
-        .lgCapsule(tint: ready ? c.opacity(0.35) : nil)
-        .animation(.easeOut(duration: 0.2), value: value)
     }
 }
 
@@ -441,12 +464,14 @@ struct CoreClashOverlay: View {
                     .font(.system(size: 30, weight: .black)).italic()
                     .foregroundStyle(LinearGradient(colors: [.yellow, .orange], startPoint: .top, endPoint: .bottom))
                     .shadow(color: .orange.opacity(0.8), radius: 8)
-                // 0–999 on a white glass slider; the marker is the sweet spot near the top of the range.
-                LGGauge(fraction: Double(v) / 999, color: .orange, height: 18, marker: 0.9)
-                SwiftUI.Text("\(v)")
-                    .font(.system(size: 46, weight: .heavy, design: .rounded))
-                    .foregroundStyle(m.clashLocked != nil ? Color(Theme.accent) : .white)
-                    .contentTransition(.numericText())
+                // 0–999 as a sphere filling with liquid; the line is the sweet spot near the top.
+                LGSphereGauge(value: Double(v) / 999, color: v > 899 ? .yellow : .orange, size: 150, marker: 0.9) {
+                    SwiftUI.Text("\(v)")
+                        .font(.system(size: 44, weight: .heavy, design: .rounded))
+                        .foregroundStyle(m.clashLocked != nil ? Color(Theme.accent) : .white)
+                        .shadow(color: .black.opacity(0.8), radius: 2)
+                        .contentTransition(.numericText())
+                }
                 SwiftUI.Text(m.clashLocked != nil ? (L10n.isZH ? "已锁定！等待对手" : "LOCKED! waiting…") : (L10n.isZH ? "点击屏幕锁定！" : "TAP TO LOCK!"))
                     .font(.system(size: 15, weight: .heavy))
                     .scaleEffect(pulse && m.clashLocked == nil ? 1.12 : 1)
@@ -477,25 +502,33 @@ struct CoreRushOverlay: View {
                     .font(.system(size: 12, weight: .semibold)).opacity(0.85)
                 HStack(spacing: 10) {
                     ForEach(0..<4, id: \.self) { i in
-                        Button { m.onPlay(i) } label: {
-                            VStack(spacing: 6) {
-                                if guessing {
-                                    SwiftUI.Text("?").font(.system(size: 34, weight: .black, design: .rounded))
-                                } else if let c = m.cards[i] {
-                                    Image(systemName: CoreVisuals.kindSymbol(c.kind)).font(.system(size: 22, weight: .bold))
-                                    SwiftUI.Text(c.name).font(.system(size: 10, weight: .semibold)).lineLimit(2).multilineTextAlignment(.center)
-                                } else {
-                                    SwiftUI.Text("—")
+                        let sphereColor: Color = guessing ? .purple : (m.cards[i].map { Color(CoreVisuals.kindColor($0.kind)) } ?? .orange)
+                        VStack(spacing: 4) {
+                            Button { m.onPlay(i) } label: {
+                                ZStack {
+                                    LGSphere(color: sphereColor, size: 62)
+                                    if guessing {
+                                        SwiftUI.Text("?").font(.system(size: 30, weight: .black, design: .rounded))
+                                    } else if let c = m.cards[i] {
+                                        Image(systemName: CoreVisuals.kindSymbol(c.kind)).font(.system(size: 22, weight: .bold))
+                                    }
                                 }
+                                .foregroundStyle(.white).shadow(color: .black.opacity(0.5), radius: 1.5)
+                                .frame(width: 62, height: 62)
                             }
-                            .frame(maxWidth: .infinity, minHeight: 84)
+                            .lgButton(tint: sphereColor, shape: .circle)
+                            if !guessing, let c = m.cards[i] {
+                                SwiftUI.Text(c.name).font(.system(size: 10, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6)
+                            }
                         }
-                        .lgButton(tint: guessing ? Color.purple : Color.orange, shape: .rounded(16))
+                        .frame(maxWidth: .infinity)
                     }
                 }
                 if guessing {
-                    LGGauge(fraction: max(0, min(1, m.rushTimeLeft / 3)), color: .yellow, height: 8)
-                    SwiftUI.Text(String(format: "%.1f s", m.rushTimeLeft)).font(.system(size: 12, weight: .semibold, design: .monospaced))
+                    LGSphereGauge(value: max(0, min(1, m.rushTimeLeft / 3)), color: .yellow, size: 52, warn: true) {
+                        SwiftUI.Text(String(format: "%.1f", m.rushTimeLeft)).font(.system(size: 14, weight: .black, design: .rounded))
+                            .foregroundStyle(.white).shadow(color: .black.opacity(0.8), radius: 1.5)
+                    }
                 }
             }
             .padding(20)
@@ -517,10 +550,8 @@ private struct BenchButton: View {
     var body: some View {
         Button(action: tap) {
             ZStack {
-                // HP as a white glass ring around the portrait (Control Center style).
-                LGRing(value: vm.hp, color: .white, size: 44, thickness: 4)
                 if let img = vm.image {
-                    Image(uiImage: img).resizable().scaledToFill().clipShape(Circle()).padding(5)
+                    Image(uiImage: img).resizable().scaledToFill().clipShape(Circle()).padding(3)
                 }
                 Circle().stroke(Color(CoreVisuals.color(vm.element)).opacity(0.9), lineWidth: 1).padding(5)
                 if vm.ko {
@@ -532,6 +563,10 @@ private struct BenchButton: View {
                 }
             }
             .frame(width: 44, height: 44)
+            .overlay(alignment: .bottomTrailing) {
+                // HP as a little liquid sphere.
+                if !vm.ko { LGSphereGauge(value: vm.hp, color: hpColor(vm.hp), size: 18, warn: true).offset(x: 6, y: 6) }
+            }
             .overlay(Circle().stroke(Color(Theme.accent), lineWidth: highlight && cooldown == 0 && !vm.ko ? 2 : 0).padding(-3))
         }
         .lgButton(shape: .circle)
@@ -552,40 +587,54 @@ private struct KiGauge: View {
     }
 }
 
+/// A card as a glossy sphere in its kind's colour (strike red, blast gold, special blue, support green, ultimate
+/// purple) inside a native glass button: kind icon in the sphere, Ki cost on a small glass badge, orb star, name below.
 private struct CardSlot: View {
     let card: CoreHUDModel.CardVM?
     let tap: () -> Void
+    private let size: CGFloat = 58
 
     var body: some View {
-        Button(action: tap) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(tint.opacity(0.85), lineWidth: 1.2)
-                if let c = card {
-                    VStack(spacing: 4) {
-                        HStack {
-                            SwiftUI.Text("\(c.cost)").font(.system(size: 13, weight: .heavy, design: .rounded))
-                                .frame(width: 24, height: 24).background(LGSurface(shape: Circle()))
-                            Spacer()
-                            if c.orb { Image(systemName: "star.circle.fill").font(.system(size: 14)).foregroundStyle(Color(Theme.accent)) }
-                        }
-                        Spacer(minLength: 0)
-                        Image(systemName: CoreVisuals.kindSymbol(c.kind)).font(.system(size: 20, weight: .semibold)).foregroundStyle(tint)
-                        Spacer(minLength: 0)
-                        SwiftUI.Text(CoreVisuals.kindName(c.kind)).font(.system(size: 8, weight: .bold)).foregroundStyle(tint)
-                        SwiftUI.Text(c.name).font(.system(size: 11, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+        VStack(spacing: 3) {
+            Button(action: tap) {
+                ZStack {
+                    if let c = card {
+                        LGSphere(color: tint, size: size)
+                        Image(systemName: CoreVisuals.kindSymbol(c.kind)).font(.system(size: 22, weight: .bold))
+                            .foregroundStyle(.white).shadow(color: .black.opacity(0.5), radius: 1.5)
+                    } else {
+                        LGSurface(shape: Circle()).frame(width: size, height: size)
+                        ProgressView().tint(.white.opacity(0.6))
                     }
-                    .padding(6)
-                } else {
-                    ProgressView().tint(.white.opacity(0.5))
+                }
+                .frame(width: size, height: size)
+                .overlay(alignment: .topLeading) {
+                    if let c = card {
+                        SwiftUI.Text("\(c.cost)").font(.system(size: 11, weight: .heavy, design: .rounded))
+                            .foregroundStyle(.white)
+                            .frame(width: 22, height: 22).background(LGSurface(shape: Circle()))
+                            .offset(x: -4, y: -4)
+                    }
+                }
+                .overlay(alignment: .topTrailing) {
+                    if card?.orb == true {
+                        LGSphere(color: Color(Theme.accent), size: 16)
+                            .overlay(Image(systemName: "star.fill").font(.system(size: 8, weight: .black)).foregroundStyle(.red))
+                            .offset(x: 3, y: -3)
+                    }
                 }
             }
-            .aspectRatio(0.72, contentMode: .fit)
+            .lgButton(tint: tint, shape: .circle)
+            .disabled(card == nil)
+            if let c = card {
+                SwiftUI.Text(c.name).font(.system(size: 10, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6)
+                    .foregroundStyle(.white).shadow(color: .black.opacity(0.7), radius: 1)
+            }
         }
-        .lgButton(tint: tint, shape: .rounded(14))
+        .frame(maxWidth: .infinity)
         .opacity(card?.playable == true ? 1 : 0.45)
-        .scaleEffect(card?.playable == true ? 1 : 0.96)
-        .animation(.easeOut(duration: 0.15), value: card?.playable)
-        .disabled(card == nil)
+        .scaleEffect(card?.playable == true ? 1 : 0.9)
+        .animation(.spring(response: 0.25, dampingFraction: 0.7), value: card?.playable)
     }
 
     private var tint: Color { card.map { Color(CoreVisuals.kindColor($0.kind)) } ?? .gray }

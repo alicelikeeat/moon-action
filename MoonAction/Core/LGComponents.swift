@@ -168,43 +168,159 @@ struct LGSphere: View {
     }
 }
 
-/// Sphere gauge: a Liquid Glass sphere filled with coloured liquid up to `value` (0…1), with a highlight on top —
-/// the coloured counterpart of the white glass sliders (Ki, unique gauges, HP state).
+/// Liquid body with a moving wave surface (`level` 0…1 from the bottom).
+struct LiquidWave: Shape {
+    var level: CGFloat
+    var phase: CGFloat
+    var amplitude: CGFloat       // fraction of the height
+    var frequency: CGFloat = 1.3
+
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        let y0 = r.maxY - r.height * level
+        let amp = r.height * amplitude
+        p.move(to: CGPoint(x: r.minX, y: r.maxY))
+        let steps = 28
+        for i in 0...steps {
+            let u = CGFloat(i) / CGFloat(steps)
+            let x = r.minX + u * r.width
+            let y = y0 + sin(u * 2 * .pi * frequency + phase) * amp
+            p.addLine(to: CGPoint(x: x, y: y))
+        }
+        p.addLine(to: CGPoint(x: r.maxX, y: r.maxY))
+        p.closeSubpath()
+        return p
+    }
+}
+
+/// Just the wave surface line (highlight on the liquid).
+struct LiquidSurface: Shape {
+    var level: CGFloat
+    var phase: CGFloat
+    var amplitude: CGFloat
+    var frequency: CGFloat = 1.3
+
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        let y0 = r.maxY - r.height * level
+        let amp = r.height * amplitude
+        let steps = 28
+        for i in 0...steps {
+            let u = CGFloat(i) / CGFloat(steps)
+            let pt = CGPoint(x: r.minX + u * r.width, y: y0 + sin(u * 2 * .pi * frequency + phase) * amp)
+            if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
+        }
+        return p
+    }
+}
+
+/// Sphere gauge: a native Liquid Glass shell holding animated coloured liquid — two moving wave layers with a lit
+/// surface, rising bubbles, inner glow, specular highlights and a rim reflection. The liquid sloshes when the value
+/// changes, the sphere glows when full and pulses red when `warn` is set and the level is low. Replaces every bar.
 struct LGSphereGauge<Center: View>: View {
     let value: Double
     let color: Color
     var size: CGFloat
+    var warn = false
+    /// Optional mark (0…1) drawn across the sphere, e.g. the Clash sweet spot.
+    var marker: Double? = nil
     @ViewBuilder var center: Center
+
+    @State private var sloshAt = Date.distantPast
+
+    init(value: Double, color: Color, size: CGFloat, warn: Bool = false, marker: Double? = nil, @ViewBuilder center: () -> Center) {
+        self.value = value
+        self.color = color
+        self.size = size
+        self.warn = warn
+        self.marker = marker
+        self.center = center()
+    }
 
     var body: some View {
         let v = CGFloat(min(1, max(0, value)))
-        ZStack {
-            LGSurface(shape: Circle())
-            // Liquid: a coloured body rising from the bottom, clipped to the sphere, with a lighter surface line.
-            ZStack(alignment: .bottom) {
-                Color.clear
-                LinearGradient(colors: [color.opacity(0.95), color], startPoint: .top, endPoint: .bottom)
-                    .frame(height: size * v)
-                    .overlay(alignment: .top) {
-                        Rectangle().fill(.white.opacity(0.5)).frame(height: v > 0.02 && v < 0.98 ? 1.5 : 0)
+        TimelineView(.animation(minimumInterval: 1.0 / 30)) { ctx in
+            let t = ctx.date.timeIntervalSinceReferenceDate
+            let since = ctx.date.timeIntervalSince(sloshAt)
+            let slosh = CGFloat(exp(-max(0, since) * 2.6))
+            let amp: CGFloat = (v > 0.02 && v < 0.99 ? 0.022 : 0.008) + 0.07 * slosh
+            let low = warn && v < 0.25
+            let pulse = CGFloat(0.5 + 0.5 * sin(t * (low ? 7 : 2.5)))
+            let full = v >= 0.999
+            let glowBase: Double = low ? 0.6 * Double(pulse) : 0.25
+            let glowOpacity: Double = full ? 0.45 + 0.35 * Double(pulse) : glowBase
+            let glowColor: Color = low ? .red : color
+            let glowRadius: CGFloat = size * (full ? 0.22 : 0.14)
+            ZStack {
+                // Native glass shell + dark cavity so the liquid reads on any background.
+                LGSurface(shape: Circle())
+                Circle().fill(Color.black.opacity(0.28)).padding(size * 0.05)
+                ZStack {
+                    // Inner glow from the liquid.
+                    RadialGradient(colors: [color.opacity(0.55 * Double(v) + 0.1), .clear],
+                                   center: .bottom, startRadius: 0, endRadius: size * 0.75)
+                    // Back wave (lighter, out of phase) for depth.
+                    LiquidWave(level: v, phase: CGFloat(t * 2.1 + 1.7), amplitude: amp * 0.8, frequency: 1.1)
+                        .fill(color.opacity(0.45))
+                    // Front wave: bright at the surface, deep at the bottom.
+                    LiquidWave(level: v, phase: CGFloat(t * 3.1), amplitude: amp)
+                        .fill(LinearGradient(colors: [color.opacity(0.8), color, color.opacity(0.95)], startPoint: .top, endPoint: .bottom))
+                    LiquidWave(level: v, phase: CGFloat(t * 3.1), amplitude: amp)
+                        .fill(LinearGradient(colors: [.clear, .black.opacity(0.35)], startPoint: .top, endPoint: .bottom))
+                    LiquidSurface(level: v, phase: CGFloat(t * 3.1), amplitude: amp)
+                        .stroke(Color.white.opacity(0.7), lineWidth: max(1, size * 0.025))
+                    // Rising bubbles.
+                    if v > 0.08 {
+                        ForEach(0..<5, id: \.self) { i in
+                            let period = 1.8 + Double(i) * 0.37
+                            let k = CGFloat((t / period + Double(i) * 0.29).truncatingRemainder(dividingBy: 1))
+                            let lane: CGFloat = CGFloat((Double(i) * 0.618).truncatingRemainder(dividingBy: 1))
+                            let x: CGFloat = size * (0.22 + 0.56 * lane)
+                            let rise: CGFloat = k * (size * v * 0.85)
+                            let y: CGFloat = size - size * 0.08 - rise
+                            let sway: CGFloat = sin(CGFloat(t) * 3 + CGFloat(i)) * size * 0.02
+                            let bubble: CGFloat = size * (0.04 + 0.025 * CGFloat(i % 3))
+                            Circle()
+                                .stroke(Color.white.opacity(0.6 * Double(1 - k)), lineWidth: 0.8)
+                                .background(Circle().fill(Color.white.opacity(0.18 * Double(1 - k))))
+                                .frame(width: bubble, height: bubble)
+                                .position(x: x + sway, y: y)
+                        }
                     }
+                }
+                .frame(width: size, height: size)
+                .clipShape(Circle().inset(by: size * 0.055))
+                if let marker {
+                    let my: CGFloat = size - size * 0.055 - (size * 0.89) * CGFloat(marker)
+                    Rectangle().fill(Color.white.opacity(0.9)).frame(width: size * 0.62, height: 1.5)
+                        .position(x: size / 2, y: my)
+                }
+                // Glass: big soft top highlight, a sharp secondary glint, bottom rim reflection, rim.
+                Ellipse().fill(LinearGradient(colors: [.white.opacity(0.75), .white.opacity(0)], startPoint: .top, endPoint: .bottom))
+                    .frame(width: size * 0.6, height: size * 0.34)
+                    .offset(y: -size * 0.25)
+                Circle().fill(Color.white.opacity(0.9)).frame(width: size * 0.07, height: size * 0.07)
+                    .offset(x: -size * 0.22, y: -size * 0.2)
+                Circle().trim(from: 0.15, to: 0.35)
+                    .stroke(Color.white.opacity(0.35), style: StrokeStyle(lineWidth: max(1, size * 0.03), lineCap: .round))
+                    .padding(size * 0.08)
+                Circle().stroke(Color.white.opacity(0.5), lineWidth: max(0.8, size * 0.03))
+                if low {
+                    Circle().stroke(Color.red.opacity(0.5 + 0.5 * Double(pulse)), lineWidth: max(1.5, size * 0.05)).padding(-size * 0.04)
+                }
+                center
             }
-            .clipShape(Circle().inset(by: size * 0.06))
-            Ellipse().fill(LinearGradient(colors: [.white.opacity(0.7), .white.opacity(0)], startPoint: .top, endPoint: .bottom))
-                .frame(width: size * 0.55, height: size * 0.3)
-                .offset(y: -size * 0.25)
-            Circle().stroke(.white.opacity(0.45), lineWidth: max(0.8, size * 0.035))
-            center
+            .frame(width: size, height: size)
+            .shadow(color: glowColor.opacity(glowOpacity), radius: glowRadius)
         }
         .frame(width: size, height: size)
-        .shadow(color: color.opacity(v >= 0.999 ? 0.7 : 0.25), radius: size * 0.15)
-        .animation(.easeOut(duration: 0.25), value: value)
+        .onChange(of: value) { _ in sloshAt = Date() }
     }
 }
 
 extension LGSphereGauge where Center == EmptyView {
-    init(value: Double, color: Color, size: CGFloat) {
-        self.init(value: value, color: color, size: size) { EmptyView() }
+    init(value: Double, color: Color, size: CGFloat, warn: Bool = false, marker: Double? = nil) {
+        self.init(value: value, color: color, size: size, warn: warn, marker: marker) { EmptyView() }
     }
 }
 

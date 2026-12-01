@@ -101,11 +101,13 @@ final class ResultScreen: Screen {
             let lvl = Glass.label(leveled ? "Lv \(info.level) ↑" : "Lv \(info.level)", size: 11, weight: .medium,
                                   color: leveled ? Theme.hp : Theme.text2, mono: true)
             let meter = MeterView(color: Theme.accent)
-            meter.heightAnchor.constraint(equalToConstant: 3).isActive = true
+            meter.heightAnchor.constraint(equalToConstant: 40).isActive = true
+            meter.widthAnchor.constraint(equalToConstant: 40).isActive = true
             meter.set(CGFloat(info.into) / CGFloat(info.need), immediate: true)
             let st = UIStackView(arrangedSubviews: [name, lvl, meter])
             st.axis = .vertical
             st.spacing = 4
+            st.alignment = .center
             st.translatesAutoresizingMaskIntoConstraints = false
             card.contentView.addSubview(st)
             NSLayoutConstraint.activate([

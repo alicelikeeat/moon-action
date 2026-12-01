@@ -205,12 +205,19 @@ final class PassthroughView: UIView {
     }
 }
 
-/// Meter on native Liquid Glass (HP / energy / gauges), Control Center slider style: a `UIGlassEffect` track with a
-/// solid white fill and a lagging damage trail. The meter's colour tints the glass track lightly.
+/// Liquid sphere gauge (UIKit twin of SwiftUI `LGSphereGauge`): a glass orb filled from the bottom with a coloured,
+/// gently sloshing liquid; a pale "trail" liquid shows recent damage draining away. Replaces the old horizontal bars —
+/// give it a square frame.
 final class MeterView: UIView {
-    private let fill = UIView()
-    private let trail = UIView()
-    private let track = Glass.panel(radius: 4)
+    private let track = Glass.panel(radius: 20)
+    private let cavity = CALayer()
+    private let liquidHost = CALayer()
+    private let trailWave = CAShapeLayer()
+    private let wave = CAShapeLayer()
+    private let backWave = CAShapeLayer()
+    private let gloss = CAGradientLayer()
+    private let rim = CAShapeLayer()
+    private let warnRing = CAShapeLayer()
     private var tint: UIColor = .white
     var fromRight = false
     private(set) var value: CGFloat = 1
@@ -218,7 +225,7 @@ final class MeterView: UIView {
 
     var color: UIColor {
         get { tint }
-        set { tint = newValue }
+        set { guard newValue != tint else { return }; tint = newValue; applyColor() }
     }
 
     init(color: UIColor, fromRight: Bool = false) {
@@ -226,25 +233,46 @@ final class MeterView: UIView {
         super.init(frame: .zero)
         tint = color
         backgroundColor = .clear
-        layer.cornerCurve = .continuous
-        clipsToBounds = true
         track.translatesAutoresizingMaskIntoConstraints = true
+        track.isUserInteractionEnabled = false
         addSubview(track)
-        trail.backgroundColor = UIColor(white: 1, alpha: 0.4)
-        fill.backgroundColor = UIColor(white: 1, alpha: 0.93)
-        addSubview(trail)
-        addSubview(fill)
+        cavity.backgroundColor = UIColor(white: 0, alpha: 0.35).cgColor
+        layer.addSublayer(cavity)
+        liquidHost.masksToBounds = true
+        for l in [trailWave, backWave, wave] { liquidHost.addSublayer(l) }
+        layer.addSublayer(liquidHost)
+        gloss.colors = [UIColor.white.withAlphaComponent(0.75).cgColor, UIColor.white.withAlphaComponent(0).cgColor]
+        layer.addSublayer(gloss)
+        rim.fillColor = UIColor.clear.cgColor
+        rim.strokeColor = UIColor.white.withAlphaComponent(0.45).cgColor
+        layer.addSublayer(rim)
+        warnRing.fillColor = UIColor.clear.cgColor
+        warnRing.strokeColor = UIColor.systemRed.cgColor
+        warnRing.opacity = 0
+        layer.addSublayer(warnRing)
+        layer.shadowOffset = .zero
+        layer.shadowRadius = 6
         translatesAutoresizingMaskIntoConstraints = false
         isUserInteractionEnabled = false
+        applyColor()
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
+    private func applyColor() {
+        wave.fillColor = tint.cgColor
+        backWave.fillColor = tint.darker(0.35).withAlphaComponent(0.85).cgColor
+        trailWave.fillColor = UIColor(white: 1, alpha: 0.4).cgColor
+        layer.shadowColor = tint.cgColor
+    }
+
     func set(_ v: CGFloat, immediate: Bool = false) {
         let nv = min(1, max(0, v))
         if abs(nv - value) < 0.001 && !immediate { return }
+        if nv < value - 0.02 { slosh() }
         value = nv
         if immediate || trailValue < value { trailValue = value }
+        layer.shadowOpacity = value >= 0.999 ? 0.8 : 0.35
         setNeedsLayout()
     }
 
@@ -255,19 +283,84 @@ final class MeterView: UIView {
         }
     }
 
+    /// Wave path two periods wide so a horizontal scroll loops seamlessly; filled down to the bottom.
+    private func wavePath(width w: CGFloat, height h: CGFloat, level: CGFloat, amp: CGFloat, phase: CGFloat) -> CGPath {
+        let p = UIBezierPath()
+        let y0 = h * (1 - level)
+        p.move(to: CGPoint(x: 0, y: h))
+        let steps = 32
+        for i in 0...steps {
+            let x = CGFloat(i) / CGFloat(steps) * w * 2
+            let y = y0 + sin(x / w * 2 * .pi * 2 + phase) * amp
+            p.addLine(to: CGPoint(x: x, y: y))
+        }
+        p.addLine(to: CGPoint(x: w * 2, y: h))
+        p.close()
+        return p.cgPath
+    }
+
+    private func scroll(_ l: CALayer, width w: CGFloat, duration: CFTimeInterval, reverse: Bool) {
+        guard l.animation(forKey: "flow") == nil else { return }
+        let a = CABasicAnimation(keyPath: "transform.translation.x")
+        a.fromValue = reverse ? -w : 0
+        a.toValue = reverse ? 0 : -w
+        a.duration = duration
+        a.repeatCount = .infinity
+        l.add(a, forKey: "flow")
+    }
+
+    private func slosh() {
+        let a = CAKeyframeAnimation(keyPath: "transform.rotation.z")
+        a.values = [0, 0.12, -0.08, 0.04, 0]
+        a.duration = 0.7
+        liquidHost.add(a, forKey: "slosh")
+    }
+
     override func layoutSubviews() {
         super.layoutSubviews()
-        layer.cornerRadius = bounds.height / 2
-        track.frame = bounds
-        track.layer.cornerRadius = bounds.height / 2
-        let w = bounds.width
-        let h = bounds.height
-        let fw = w * value
-        let tw = w * trailValue
-        fill.frame = fromRight ? CGRect(x: w - fw, y: 0, width: fw, height: h) : CGRect(x: 0, y: 0, width: fw, height: h)
-        trail.frame = fromRight ? CGRect(x: w - tw, y: 0, width: tw, height: h) : CGRect(x: 0, y: 0, width: tw, height: h)
-        fill.layer.cornerRadius = h / 2
-        trail.layer.cornerRadius = h / 2
+        let d = min(bounds.width, bounds.height)
+        let b = CGRect(x: bounds.midX - d / 2, y: bounds.midY - d / 2, width: d, height: d)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        track.frame = b
+        track.layer.cornerRadius = d / 2
+        track.clipsToBounds = true
+        let inset = max(1.5, d * 0.06)
+        let inner = b.insetBy(dx: inset, dy: inset)
+        cavity.frame = inner
+        cavity.cornerRadius = inner.width / 2
+        liquidHost.frame = inner
+        liquidHost.cornerRadius = inner.width / 2
+        let w = inner.width, h = inner.height
+        let amp = max(0.8, h * 0.045)
+        for (l, lv, ph) in [(trailWave, trailValue, CGFloat(0.6)), (backWave, value, CGFloat(1.9)), (wave, value, CGFloat(0))] {
+            l.frame = CGRect(x: 0, y: 0, width: w * 2, height: h)
+            l.path = lv <= 0.001 ? nil : wavePath(width: w, height: h, level: lv, amp: lv >= 0.999 ? 0 : amp, phase: ph)
+        }
+        scroll(wave, width: w, duration: 2.4, reverse: false)
+        scroll(backWave, width: w, duration: 3.4, reverse: true)
+        scroll(trailWave, width: w, duration: 3.0, reverse: false)
+        gloss.frame = CGRect(x: b.midX - d * 0.27, y: b.minY + d * 0.09, width: d * 0.54, height: d * 0.3)
+        gloss.cornerRadius = d * 0.15
+        rim.frame = bounds
+        rim.lineWidth = max(0.7, d * 0.025)
+        rim.path = UIBezierPath(ovalIn: b.insetBy(dx: rim.lineWidth / 2, dy: rim.lineWidth / 2)).cgPath
+        warnRing.frame = bounds
+        warnRing.lineWidth = max(1, d * 0.05)
+        warnRing.path = UIBezierPath(ovalIn: b.insetBy(dx: -warnRing.lineWidth, dy: -warnRing.lineWidth)).cgPath
+        CATransaction.commit()
+        let low = value > 0 && value < 0.25
+        if low, warnRing.animation(forKey: "pulse") == nil {
+            let a = CABasicAnimation(keyPath: "opacity")
+            a.fromValue = 0.15
+            a.toValue = 0.9
+            a.duration = 0.5
+            a.autoreverses = true
+            a.repeatCount = .infinity
+            warnRing.add(a, forKey: "pulse")
+        } else if !low {
+            warnRing.removeAnimation(forKey: "pulse")
+        }
     }
 }
 
