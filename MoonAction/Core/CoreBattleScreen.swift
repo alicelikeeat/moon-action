@@ -31,6 +31,7 @@ final class CoreBattleScreen: Screen {
 
     private var realTime: Double = 0
     private var hitStop: Double = 0
+    private var pvSlowUntil: Double = 0
     private var slowUntil: Double = 0
     private let cam = BattleCameraController()
     private var comboW: Float = 0
@@ -91,6 +92,7 @@ final class CoreBattleScreen: Screen {
         let e = enemy.compactMap { FighterRoster.byID($0) }
         engine = BattleEngine(player: p.isEmpty ? [FighterRoster.sera] : p, enemy: e.isEmpty ? [FighterRoster.nova] : e,
                               startZone: .mid, seed: seed)
+        engine.hitstopEnabled = true
         arenaIndex = Int(seed % UInt64(Arena.themes.count))
         self.difficulty = difficulty
         ai = AIController(side: 1, difficulty: difficulty)
@@ -104,6 +106,7 @@ final class CoreBattleScreen: Screen {
         let p = playerLoadouts.isEmpty ? [FighterLoadout(def: FighterRoster.sera)] : playerLoadouts
         let e = enemyLoadouts.isEmpty ? [FighterLoadout(def: FighterRoster.nova)] : enemyLoadouts
         engine = BattleEngine(player: p, enemy: e, startZone: .mid, seed: seed)
+        engine.hitstopEnabled = true
         arenaIndex = Int(seed % UInt64(Arena.themes.count))
         self.difficulty = difficulty
         ai = AIController(side: 1, difficulty: difficulty)
@@ -354,9 +357,11 @@ final class CoreBattleScreen: Screen {
             updateCamera(dt: Float(dt))
             return
         }
-        let scale = realTime < slowUntil ? Self.slowRate : 1.0
-        setRates(scale)
+        // Perfect vanish: a short 0.3× beat; staged specials: the longer slow motion.
+        let scale = realTime < pvSlowUntil ? engine.feel.perfectVanishTimeScale : (realTime < slowUntil ? Self.slowRate : 1.0)
         var ev = engine.advance(dt * scale)
+        // Hit stop is owned by BattleCore: while it runs the fighters' animation freezes, effects / camera keep going.
+        setRates(engine.hitstop.active ? 0 : scale)
         // Special demos (CI screenshots): the opponent stands still so the special plays out unbroken.
         // Stage demos too: nobody attacks, the screenshot shows the stage itself.
         let staged = (Demo.mode?.hasPrefix("sp-") ?? false) || (Demo.mode?.hasPrefix("fly-") ?? false)
@@ -372,7 +377,7 @@ final class CoreBattleScreen: Screen {
         tickRushFlurry()
         updateLetterbox()
         syncCharging()
-        placeModels(dt: Float(dt))
+        placeModels(dt: engine.hitstop.active ? 0 : Float(dt))   // positions freeze with the hit stop
         updateCamera(dt: Float(dt))
         updateWarning()
         updateCombo()
@@ -1321,9 +1326,9 @@ final class CoreBattleScreen: Screen {
             let m = model(s)
             let style = FightStyle.of(m.def)
             m.play(duration >= 0.16 ? style.burst : style.forwardLunge)
+            ghostTrail(s)
             flightUntil[s] = engine.time + duration + 0.04
             flightTilt[s] = duration >= 0.16 ? style.flightPitch : style.flightPitch * 0.7
-            m.afterimage(in: fx)
             dashAura(s, duration: duration)
             if s == 0 {
                 cam.dashPulse(now: engine.time, duration: duration)
@@ -1364,6 +1369,7 @@ final class CoreBattleScreen: Screen {
         case .sidestep(let s, let dir):
             lateral[s] += Float(dir) * 0.9
             model(s).sidestep(Float(dir))
+            ghostTrail(s, count: 2)
             Sound.play(.dodge, pitch: 1.3)
         case .support(let s, let effect):
             let m = model(s)
@@ -1567,8 +1573,13 @@ final class CoreBattleScreen: Screen {
             if Haptics.enabled { Haptics.light.impactOccurred(intensity: 0.4) }
         case .inputQueued:
             if Haptics.enabled { Haptics.light.impactOccurred(intensity: 0.3) }
-        case .hitstop, .perfectVanish:
-            break
+        case .hitstop(let level, _):
+            // Haptics on the stop's first frame, by tier.
+            Haptics.hitstop(level.rawValue)
+        case .perfectVanish(let s):
+            pvSlowUntil = realTime + engine.feel.perfectVanishSlow
+            popup(L10n.isZH ? "完美瞬身！" : "PERFECT!", over: s, color: Theme.accent, size: 24)
+            if s == 0 { Haptics.hitstop(2) }
         case .zoneChanged, .handChanged, .swing:
             break
         }
@@ -1607,7 +1618,7 @@ final class CoreBattleScreen: Screen {
         arena.camera.simdPosition = p + SIMD3(-sin(a) * r, 1.3 + 0.4 * t, cos(a) * r)
         arena.camera.simdLook(at: model(0).chestWorld, up: SIMD3(0, 1, 0), localFront: SIMD3(0, 0, -1))
         arena.camera.camera?.fieldOfView = 44
-        placeModels(dt: Float(dt))
+        placeModels(dt: engine.hitstop.active ? 0 : Float(dt))   // positions freeze with the hit stop
         if introLeft <= 0 { snapCamera() }
     }
 
@@ -1628,15 +1639,12 @@ final class CoreBattleScreen: Screen {
 
     /// Three fading translucent copies left behind on a vanish.
     private func ghostTrail(_ m: FighterModel) {
-        let back = -m.root.simdWorldFront
+        // Pooled afterimages (no per-call clones).
         for i in 0..<3 {
-            let g = m.root.clone()
-            g.simdPosition = m.root.simdWorldPosition + back * Float(i) * 0.18
-            g.simdOrientation = m.root.simdWorldOrientation
-            g.opacity = CGFloat(0.5 - Double(i) * 0.14)
-            g.enumerateHierarchy { n, _ in n.removeAllParticleSystems() }
-            fx.addChildNode(g)
-            g.runAction(.sequence([.wait(duration: Double(i) * 0.04), .fadeOut(duration: 0.3), .removeFromParentNode()]))
+            realDelay(0.04 * Double(i)) { [weak self] in
+                guard let self else { return }
+                m.afterimage(in: self.fx)
+            }
         }
     }
 
@@ -1747,7 +1755,6 @@ final class CoreBattleScreen: Screen {
             color = Theme.accent
         }
         popup(text, at: p + SIMD3(Float.random(in: -0.3...0.3), 0.5, 0), color: color, size: size)
-        hitStop = max(hitStop, min(0.14, (h.heavy ? 0.1 : (h.kind == .basic ? 0.04 : 0.06)) + (h.crit ? 0.03 : 0)))
         cam.shake = max(cam.shake, h.heavy ? 0.09 : 0.025)
         if h.heavy { cam.kick += SIMD3(dir.x, -0.1, dir.z) * 0.15 }
         // Blown away: the finisher launches the defender back in an arc with a streak trail; feet dig in on landing.
@@ -1760,7 +1767,25 @@ final class CoreBattleScreen: Screen {
             DashFX.flyTrail(on: dm.root, height: dm.def.look.height, color: visual(a).aura, duration: Self.knockFly)
             VFX.dashBurst(at: dm.root.simdWorldPosition, forward: -dir, color: UIColor.white, in: fx)
         }
-        Haptics.impact(heavy: h.heavy, crit: h.crit)
+        // Ground bounce (special finisher): dust burst where they land.
+        if h.reaction == .groundBounce {
+            realDelay(0.3) { [weak self] in
+                guard let self else { return }
+                VFX.dust(at: dm.root.simdWorldPosition + SIMD3(0, 0.1, 0), scale: 1.2, in: self.fx)
+                DashFX.skid(at: dm.root.simdWorldPosition, back: SIMD3(0, 0, a == 0 ? 1 : -1), in: self.fx)
+            }
+        }
+    }
+
+    /// Ghost trail: `count` pooled afterimages a few frames apart (dash, side-step, vanish).
+    private func ghostTrail(_ s: Int, count: Int = 3) {
+        let m = model(s)
+        for i in 0..<count {
+            realDelay(0.045 * Double(i)) { [weak self] in
+                guard let self else { return }
+                m.afterimage(in: self.fx)
+            }
+        }
     }
 
     private func shot(from s: Int, travel: Double, big: Bool) {

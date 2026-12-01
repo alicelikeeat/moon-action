@@ -80,6 +80,16 @@ enum Haptics {
         if !Rich.shared.impact(heavy: big, crit: crit) { hit(big) }
     }
 
+    /// Hit-stop tiers (fired on the stop's first frame): light = short sharp tick, heavy = strong hit with a short
+    /// body, special = full-strength thump with a longer rumble. Falls back to impact generators without CoreHaptics.
+    static func hitstop(_ level: Int) {
+        guard enabled else { return }
+        let spec: (Float, Float, Float, Double) = [(0.55, 0.85, 0.2, 0.03), (0.9, 0.55, 0.6, 0.09), (1.0, 0.3, 0.9, 0.16)][max(0, min(2, level))]
+        if !Rich.shared.pulse(intensity: spec.0, sharpness: spec.1, body: spec.2, duration: spec.3) {
+            [light, heavy, rigid][max(0, min(2, level))].impactOccurred(intensity: CGFloat(spec.0))
+        }
+    }
+
     /// Ki charge: continuous low rumble that builds while held.
     static func charge(_ on: Bool) {
         guard enabled || !on else { return }
@@ -118,6 +128,28 @@ enum Haptics {
             do {
                 try engine.start()
                 let pattern = try CHHapticPattern(events: [sharp, body], parameters: [])
+                try engine.makePlayer(with: pattern).start(atTime: CHHapticTimeImmediate)
+                return true
+            } catch {
+                return false
+            }
+        }
+
+        /// Transient + short continuous body.
+        @discardableResult
+        func pulse(intensity: Float, sharpness: Float, body: Float, duration: Double) -> Bool {
+            guard let engine else { return false }
+            let tick = CHHapticEvent(eventType: .hapticTransient, parameters: [
+                .init(parameterID: .hapticIntensity, value: intensity),
+                .init(parameterID: .hapticSharpness, value: sharpness),
+            ], relativeTime: 0)
+            let rumble = CHHapticEvent(eventType: .hapticContinuous, parameters: [
+                .init(parameterID: .hapticIntensity, value: body),
+                .init(parameterID: .hapticSharpness, value: max(0, sharpness - 0.4)),
+            ], relativeTime: 0.005, duration: duration)
+            do {
+                try engine.start()
+                let pattern = try CHHapticPattern(events: [tick, rumble], parameters: [])
                 try engine.makePlayer(with: pattern).start(atTime: CHHapticTimeImmediate)
                 return true
             } catch {

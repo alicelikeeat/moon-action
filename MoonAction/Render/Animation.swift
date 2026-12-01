@@ -101,12 +101,28 @@ final class Animator {
     var onImpact: ((Clip) -> Void)?
     private var impactFired = false
 
+    /// Blend timing (game feel): reactions / knockbacks cut in almost hard; moves settle back quickly.
+    static let reactionCut = 0.02
+    static let moveBlendOut = 0.06...0.10
+
+    static func isReaction(_ name: String) -> Bool {
+        name.hasPrefix("hit") || name == "launched" || name == "blownAway" || name == "trip" || name == "slam"
+    }
+
     func play(_ c: Clip, speed: Double = 1) {
         var c = Animator.juice(c)
         if speed != 1 {
             c.keys = c.keys.map { var k = $0; k.t /= speed; return k }
             c.impact /= speed
             c.blendOut /= speed
+        }
+        if Self.isReaction(c.name), let first = c.keys.first?.t, first > Self.reactionCut {
+            // Hit: snap into the struck pose in ~1 frame (a crisp stop), keep the rest of the timing.
+            let shift = first - Self.reactionCut
+            c.keys = c.keys.enumerated().map { i, k in var k = k; k.t = i == 0 ? Self.reactionCut : k.t - shift; return k }
+            c.impact = max(0, c.impact - shift)
+        } else if !c.hold && !c.loop {
+            c.blendOut = min(Self.moveBlendOut.upperBound, max(Self.moveBlendOut.lowerBound, c.blendOut))
         }
         // Automatic return to the guard stance (unless the clip holds or loops).
         if !c.hold && !c.loop {
@@ -182,12 +198,16 @@ final class Animator {
                 c.keys[i].pose = amp(c.keys[i].pose, 1.3)
                 let b = c.keys[i].body ?? .zero
                 c.keys[i].body = b + SIMD3(0, -0.035, -0.04)
+                // 1. Short wind-up that accelerates into the strike (ease-in).
+                c.keys[i].ease = .inQuad
             }
             // Impact overshoot: push past the authored pose and lunge, then let the next key settle back.
             let k = c.keys[iImpact]
             var over = k
             over.pose = amp(k.pose, 1.18)
             over.body = (k.body ?? .zero) + SIMD3(0, -0.02, 0.07)
+            // 2. Burst: reach the (overshot) strike pose almost instantly. 3. The next key springs back (ease-out).
+            over.ease = .snap
             c.keys[iImpact] = over
             if iImpact + 1 == c.keys.count {
                 var settle = k

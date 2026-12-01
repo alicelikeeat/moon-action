@@ -29,6 +29,8 @@ final class PerfGovernor {
 
     /// Weather particle density for the current tier (Arena scales its weather by this).
     var weatherScale: CGFloat { [1.0, 0.7, 0.45, 0.2][tier.rawValue] }
+    /// Pooled afterimage ghosts per fighter (dash / side-step / vanish trails); off when critical.
+    var afterimages: Int { [3, 3, 2, 0][tier.rawValue] }
     /// Simultaneous effect lights allowed.
     var effectLights: Int { [5, 4, 2, 1][tier.rawValue] }
 
@@ -77,6 +79,7 @@ final class PerfGovernor {
             if tier == .critical { cam.bloomIntensity = 0 }
         }
         FXLight.activeLimit = effectLights
+        FighterModel.afterimageLimit = afterimages
         Arena.applyWeatherScale(weatherScale)
     }
 }

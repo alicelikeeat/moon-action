@@ -750,16 +750,93 @@ final class FighterModel {
         body.runAction(.sequence([.wait(duration: d + 0.01), .run { $0.simdScale = SIMD3(repeating: 1) }]))
     }
 
-    func flash() {
-        for m in materials { m.emission.contents = UIColor(white: 0.45, alpha: 1) }
-        Task { @MainActor [weak self] in
-            try? await Task.sleep(nanoseconds: 70_000_000)
-            self?.materials.forEach { $0.emission.contents = UIColor.black }
+    /// Rim flash on a hit: a bright fresnel edge for `duration` (0.05 s), decaying fast. Runs on real time through
+    /// a node action, so it plays during hit stop (animation frozen, effects alive).
+    func flash(duration: Double = 0.05) {
+        installRimFlash()
+        let rims = rimMaterials, others = plainMaterials
+        func apply(_ v: Double) {
+            for m in rims { m.setValue(NSNumber(value: v), forKey: "rimFlash") }
+            for m in others { m.emission.contents = UIColor(white: CGFloat(0.5 * v), alpha: 1) }
+        }
+        root.removeAction(forKey: "rimFlash")
+        root.runAction(.sequence([
+            .customAction(duration: duration) { _, e in
+                let k = max(0, 1 - Double(e) / duration)
+                apply(k * k)
+            },
+            .run { _ in apply(0) },
+        ]), forKey: "rimFlash")
+    }
+
+    private var rimInstalled = false
+    private var rimMaterials: [SCNMaterial] = []
+    /// Materials that already carry a fragment modifier: flashed through emission instead.
+    private var plainMaterials: [SCNMaterial] = []
+    private static let rimShader = """
+    #pragma arguments
+    float rimFlash;
+    #pragma body
+    float rimF = 1.0 - abs(dot(normalize(_surface.normal), normalize(_surface.view)));
+    _output.color.rgb += rimFlash * (0.35 + 1.6 * pow(rimF, 2.0));
+    """
+
+    /// Add the rim term to every material once (those with their own fragment modifier use emission).
+    private func installRimFlash() {
+        guard !rimInstalled else { return }
+        rimInstalled = true
+        var seen = Set<ObjectIdentifier>()
+        root.enumerateHierarchy { n, _ in
+            for m in n.geometry?.materials ?? [] where seen.insert(ObjectIdentifier(m)).inserted {
+                if m.shaderModifiers?[.fragment] == nil {
+                    var mods = m.shaderModifiers ?? [:]
+                    mods[.fragment] = Self.rimShader
+                    m.shaderModifiers = mods
+                    m.setValue(NSNumber(value: 0), forKey: "rimFlash")
+                    rimMaterials.append(m)
+                } else {
+                    plainMaterials.append(m)
+                }
+            }
         }
     }
 
-    func afterimage(in parent: SCNNode) {
-        VFX.vanish(at: root.simdWorldPosition, height: 2.1 * def.look.height, color: def.look.aura, in: parent)
+    // MARK: Afterimages (pooled)
+
+    /// Pre-built ghost copies (geometry + additive material made once), reused for every dash / side-step / vanish.
+    private var ghostPool: [(node: SCNNode, parts: [SCNNode])] = []
+    private var ghostNext = 0
+    private lazy var sourceParts: [SCNNode] = {
+        var a: [SCNNode] = []
+        root.enumerateHierarchy { n, _ in a.append(n) }
+        return a
+    }()
+    /// Pool size (ghosts alive at once); the battle screen trims it from PerfGovernor.
+    static var afterimageLimit = 3
+
+    /// Leave a fading ghost of the current pose (pose copied into a pooled clone; nothing is created per call).
+    func afterimage(in parent: SCNNode, color: UIColor? = nil, fade: Double = 0.28) {
+        let limit = Self.afterimageLimit
+        guard limit > 0 else { return }
+        while ghostPool.count < limit {
+            let g = silhouette(color: color ?? def.look.aura)
+            g.isHidden = true
+            var parts: [SCNNode] = []
+            g.enumerateHierarchy { n, _ in parts.append(n) }
+            ghostPool.append((g, parts))
+        }
+        let slot = ghostPool[ghostNext % limit]
+        ghostNext += 1
+        let g = slot.node
+        if g.parent !== parent { parent.addChildNode(g) }
+        // Copy the pose: same hierarchy, same order.
+        let src = sourceParts
+        for (i, n) in slot.parts.enumerated() where i > 0 && i < src.count { n.simdTransform = src[i].presentation.simdTransform }
+        g.simdTransform = root.presentation.simdWorldTransform
+        g.removeAllActions()
+        g.isHidden = false
+        g.opacity = 0.55
+        g.runAction(.sequence([.fadeOut(duration: fade), .hide()]))
     }
 
     func setVisible(_ v: Bool) {
