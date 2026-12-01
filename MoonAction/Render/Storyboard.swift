@@ -56,8 +56,8 @@ enum Storyboard {
         // Shot builders.
         func powerFront(_ i: Int, _ from: Double, _ to: Double) -> Shot {
             let k = u(from, to)
-            let dist = 3.3 - 0.6 * k
-            let pos = ac + fw * dist + sd * 1.3 + SIMD3(0, -0.5 + 0.1 * k, 0)
+            // Mostly from the side (never past the target when they're close): ¾ front, pushing in.
+            let pos = ac + fw * min(1.6, gap * 0.4) + sd * (3.0 - 0.6 * k) + SIMD3(0, -0.45 + 0.1 * k, 0)
             return Shot(index: i, pos: pos, look: ac + SIMD3(0, 0.05, 0), fov: 44 - 4 * k, dutch: -4)
         }
         func overShoulder(_ i: Int, _ from: Double, _ to: Double) -> Shot {
@@ -73,12 +73,13 @@ enum Storyboard {
         }
         func impact(_ i: Int, _ from: Double, _ to: Double) -> Shot {
             let k = u(from, to)
-            let pos = dc - fw * 2.4 + sd * (2.0 + 0.4 * k) + SIMD3(0, 0.1 - 0.15 * k, 0)
+            // From the side of the target, slightly towards the attacker but never between them.
+            let pos = dc + sd * (2.9 + 0.4 * k) - fw * min(0.7, gap * 0.3) + SIMD3(0, 0.1 - 0.15 * k, 0)
             return Shot(index: i, pos: pos, look: dc, fov: 42 + 4 * k, dutch: 7)
         }
         func orbit(_ i: Int, _ from: Double, _ to: Double) -> Shot {
             let k = u(from, to)
-            let ang = 0.55 - 1.0 * k                       // from front-right round to the right side
+            let ang = 1.0 + 1.0 * k                        // side-front round to side-back (never through the target)
             let dir = fw * cos(ang) + sd * sin(ang)
             let pos = a + dir * 3.6 + SIMD3(0, 0.5, 0)
             return Shot(index: i, pos: pos, look: ac + SIMD3(0, 0.2, 0), fov: 46, dutch: -6)
