@@ -63,6 +63,11 @@ final class BattleCameraController {
         var trackLastHit: Double = 0
         /// Defender's chest during a special (look target of the finish shot).
         var defenderChest = SIMD3<Float>(repeating: 0)
+        /// Storyboard: side casting a special / ultimate, its hit times and kind (hero-lock camera shot list).
+        var boardSide: Int? = nil
+        var boardTimes: [Double] = []
+        var boardUltimate = false
+        var attackerChest = SIMD3<Float>(repeating: 0)
     }
 
     /// Feel tuning for the camera (all numbers in one place).
@@ -118,6 +123,10 @@ final class BattleCameraController {
     private var lockLookY: Float = 1
     private var lockLookYVel: Float = 0
     private var heroLock: Bool { CameraSettings.shared.lockHero }
+    /// Storyboard state: current shot (a change is a hard cut) and the blend back to the hero lock afterwards.
+    private var boardShot = -1
+    private var returnFrom: (pos: SIMD3<Float>, look: SIMD3<Float>, fov: Float)?
+    private var returnStart: Double = 0
     /// Kept for the battle screen's rate (tracks no longer change time scale).
     let trackTimeScale: Double = 1
     let track = CameraTrack.special
@@ -176,7 +185,11 @@ final class BattleCameraController {
     func update(_ c: Context, dt: Float, node: SCNNode) {
         lastNow = c.now
         if heroLock {
-            updateHeroLock(c, dt: dt, node: node)
+            if let shot = Storyboard.shot(c) {
+                updateBoard(c, shot, dt: dt, node: node)
+            } else {
+                updateHeroLock(c, dt: dt, node: node)
+            }
             return
         }
         Self.spring(&follow, &velFollow, to: driftTarget(c), omega: Feel.followOmega, dt: dt)
@@ -278,9 +291,68 @@ final class BattleCameraController {
         velFov = 0
         dutch = 0
         velDutch = 0
+        boardShot = -1
+        var lk = hero
+        // Coming out of a storyboard: ease from its last frame back onto the lock instead of cutting.
+        if let r = returnFrom {
+            let u = Float((c.now - returnStart) / Storyboard.returnTime)
+            if u >= 1 {
+                returnFrom = nil
+            } else {
+                let e = u * u * (3 - 2 * u)
+                p = r.pos + (p - r.pos) * e
+                lk = r.look + (hero - r.look) * e
+                fov = r.fov + (fov - r.fov) * e
+                pos = p
+                look = lk
+            }
+        }
         node.simdPosition = p
-        node.simdLook(at: hero, up: SIMD3<Float>(0, 1, 0), localFront: SIMD3<Float>(0, 0, -1))
+        node.simdLook(at: lk, up: SIMD3<Float>(0, 1, 0), localFront: SIMD3<Float>(0, 0, -1))
         node.camera?.fieldOfView = CGFloat(max(20, fov + punch))
+    }
+
+    /// One storyboard shot: a hard cut on entering it, then a smooth (lightly damped) dolly inside it.
+    private func updateBoard(_ c: Context, _ s: Storyboard.Shot, dt: Float, node: SCNNode) {
+        if s.index != boardShot {
+            boardShot = s.index
+            pos = s.pos
+            look = s.look
+            fov = s.fov
+            dutch = s.dutch
+            velPos = .zero
+            velLook = .zero
+            velFov = 0
+            velDutch = 0
+        } else {
+            Self.spring(&pos, &velPos, to: s.pos, omega: 16, dt: dt)
+            Self.spring(&look, &velLook, to: s.look, omega: 18, dt: dt)
+            Self.spring(&fov, &velFov, to: s.fov, omega: 12, dt: dt)
+            Self.spring(&dutch, &velDutch, to: s.dutch, omega: 10, dt: dt)
+        }
+        Self.spring(&punch, &velPunch, to: 0, omega: Feel.punchOmega, dt: dt)
+        if dt > 0 {
+            let w = Feel.shakeOmega, z = Feel.shakeDamping
+            let steps = max(1, Int((dt / 0.004).rounded(.up)))
+            let h = dt / Float(steps)
+            for _ in 0..<steps {
+                shakeVel += (-w * w * shakeOffset - 2 * z * w * shakeVel) * h
+                shakeOffset += shakeVel * h
+            }
+        }
+        shake = 0
+        var p = pos + shakeOffset
+        p = Self.keepClear(p, of: [c.player, c.enemy])
+        p = Self.clampToArena(p, margin: Feel.cameraMargin * 0.5)
+        let lk = Self.clampToArena(look, margin: 0)
+        node.simdPosition = p
+        var fwd = lk - p
+        fwd = simd_length(fwd) > 1e-4 ? simd_normalize(fwd) : SIMD3(0, 0, 1)
+        let up = simd_quatf(angle: dutch * .pi / 180, axis: fwd).act(SIMD3<Float>(0, 1, 0))
+        node.simdLook(at: lk, up: up, localFront: SIMD3<Float>(0, 0, -1))
+        node.camera?.fieldOfView = CGFloat(max(20, fov + punch))
+        returnFrom = (p, lk, fov)
+        returnStart = c.now
     }
 
     /// Never put the lens inside or right against a fighter (special shots sit close to the attacker; with the pair

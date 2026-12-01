@@ -1,3 +1,13 @@
+## 大招分镜 · Special & ultimate storyboards
+- 锁定主角视角下，必杀和究极不再是同一个镜头，而是围绕施放者的分镜（参考动画格斗游戏的大招演出：几个固定机位 + 硬切，每个镜头内缓慢推拉，结束后 0.45 秒平滑回到锁定视角，不会甩镜头）：
+  - 必杀：① 横幅时低角度 3/4 正面特写施放者面部并推近 → ② 越肩瞄准（施放者肩后看向对手）→ ③ 侧面双人镜头，随连击向对手跟移 → ④ 最后一击时对手面部特写（带倾斜）
+  - 究极：① 仰角环绕施放者爆气 → ② 摇臂升高的大远景（体现规模）→ ③ 侧面突进 → ④ 对手受击反应特写 → ⑤ 施放者身后低机位看终结一击射向对手 → ⑥ 对手被炸的大远景
+  - 对手放大招时同样围绕对手拍摄；镜头始终在连线同一侧，切换时画面左右方向不会颠倒
+  On the hero-lock camera, specials and ultimates are now storyboarded around the fighter casting them (like anime fighting-game supers: a few set-ups joined by hard cuts, a slow dolly inside each, then a 0.45 s ease back to the lock — no swinging):
+  - Special: ① low ¾-front close-up on the caster's face pushing in under the banner → ② over-the-shoulder aim at the target → ③ side-on two-shot tracking with the hits → ④ tight Dutch-tilted shot of the target's face on the last blow
+  - Ultimate: ① worm's-eye orbit around the power-up → ② crane up high and wide to show the scale → ③ side-on rush → ④ the target's reaction → ⑤ low behind the caster as the finisher fires → ⑥ wide aftermath on the target
+  - The opponent's big moves are staged around the opponent the same way; every shot stays on one side of the line, so cuts never flip left / right
+
 ## 锁定主角视角 · Hero lock camera
 - 新的默认视角"锁定主角"：你的角色始终固定在屏幕正中心，镜头在她身后、沿着朝向对手的方向缓慢转动（限速转向，瞬身、闪现、击飞不会甩镜头），跳跃 / 击飞时高度柔和跟随；必杀、究极、拼招、升龙冲击都在同一个镜头里完成，不再切到侧面 / 远景特写；震屏减半且只晃背景不晃主角，冲刺 / 重击的视野变化减弱；距离、高度、左右、视野滑杆仍然有效。暂停 → 自定义视角里可切换：锁定主角 / 固定 / 跟随我方 / 跟随对手
   New default camera "Hero lock": your fighter is pinned to the exact centre of the screen; the camera sits behind her and turns slowly towards the opponent (rate-limited, so vanishes, blinks and knockbacks never whip the view), easing vertically with jumps and launches. Specials, ultimates, clashes and Rising Rush all play out in this same shot — no more cuts to side or wide close-ups. Shake is halved and only moves the background, never your fighter; dash / heavy-hit FOV punches are softened; the distance / height / side / FOV sliders still apply. Switch modes in Pause → Camera view: Hero lock / Fixed / Follow me / Follow foe

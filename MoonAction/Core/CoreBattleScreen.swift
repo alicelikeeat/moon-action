@@ -64,6 +64,8 @@ final class CoreBattleScreen: Screen {
     private var camZoneCandidate = 1
     private var camZoneSince: Double = 0
     private var trackLastHit: Double = 0
+    private var trackTimes: [Double] = []
+    private var trackUltimate = false
     private var slowUntil: Double = 0
     private let cam = BattleCameraController()
     private var comboW: Float = 0
@@ -2595,6 +2597,8 @@ final class CoreBattleScreen: Screen {
                         trackSide = s
                         trackStart = act.start
                         trackLastHit = act.lastHitTime
+                        trackTimes = act.times
+                        trackUltimate = act.kind == .ultimate
                     }
                 }
             }
@@ -2618,6 +2622,14 @@ final class CoreBattleScreen: Screen {
         ctx.zone = cameraZone()
         ctx.trackStart = trackStart
         ctx.trackLastHit = trackLastHit
+        // Storyboard (hero-lock camera): the big move's shot list runs until just after its last hit.
+        if let s = trackSide, engine.time < trackLastHit + 0.6 {
+            ctx.boardSide = s
+            ctx.boardTimes = trackTimes
+            ctx.boardUltimate = trackUltimate
+            ctx.attackerChest = model(s).chestWorld
+            ctx.defenderChest = model(1 - s).chestWorld
+        }
         if let s = closeUp { ctx.defenderChest = model(1 - s).chestWorld }
         if engine.clash != nil { ctx.clashCenter = (model(0).chestWorld + model(1).chestWorld) / 2 }
         ctx.rush = engine.rush?.landed == true || realTime < rushCamUntil
