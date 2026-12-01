@@ -1,3 +1,9 @@
+## 同时释放的判定 · Simultaneous releases
+- 双方同时打出气弹卡：气弹在空中一发对一发互相抵消（爆炸），多出来的气弹继续飞
+  Both sides firing blast cards at the same time: the shots cancel one for one in mid-air (with a burst); any extra shots fly on
+- 究极 / 必杀 / 升龙同时释放（0.3 秒内）：本场第 1、3、5……次随机决定胜者；第 2、4、6……次比拼双方手牌——必杀 4 分、特殊（辅助）3 分、拳卡 2 分、射卡 1 分，总分高者胜（平分随机）；胜者的招式继续，败者的招式被取消，画面显示比拼结果
+  Ultimate / special / Rising Rush released together (within 0.3 s): the 1st, 3rd, 5th… clash of the match is random; the 2nd, 4th, 6th… compares the hands — special 4, support 3, strike 2, blast 1 points, higher total wins (ties random); the winner's move goes through, the loser's is cancelled, and the result is shown
+
 ## 究极动画重做 · 必杀动作加强 · Ultimates choreographed, specials strengthened
 - 究极改为专属演出（约 3 秒，所有角色）：横幅 → 蓄力（双臂交叉下蹲颤抖，然后猛然张开仰头怒吼，气场爆发、光柱、碎石浮起、画面压暗）→ 冲刺连打（全身力量的重拳）→ 上勾拳把对手打上天 → 瞬移到上方双拳下砸，把对手砸进地面（陨坑、碎石、冲击波）→ 后跳蓄力（双手合于腰间）→ 按角色风格终结（光束型发射巨型光束；突进 / 幻影型冲拳；陨石型下砸；星雨 / 花型连续光柱）→ 慢放大爆炸；全程一个稳定的远景镜头，伤害数字和动作节拍对齐
   Ultimates are a dedicated ~3 s sequence for every character: cut-in → power-up (crouch with crossed arms trembling, then burst open in a roar; aura explosion, pillar, rising rocks, darkened screen) → dash and full-body rush blows → launching uppercut → teleport above and hammer the target into the ground (crater, rocks, shockwave) → jump back and charge with cupped hands → a finisher in the fighter's style (beam fighters fire a giant beam; rush / phantom fighters a flying punch; meteor a slam; star rain / bloom a volley of pillars) → slow-motion explosion. One steady wide shot throughout; damage lands on the matching beats

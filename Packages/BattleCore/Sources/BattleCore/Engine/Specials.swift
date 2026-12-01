@@ -165,6 +165,55 @@ extension BattleEngine {
         if gaugeType(d) == .counter { addGauge(d, Tune.counterPerHit, &events) }
     }
 
+    // MARK: Super clash (ultimate / special / Rising Rush released together)
+
+    /// Hand weight for the even-numbered super clash: special 4 · support 3 · strike 2 · blast 1.
+    public func handScore(side s: Int) -> Int {
+        sides[s].hand.compactMap { $0?.card.kind }.reduce(0) { sum, k in
+            switch k {
+            case .special: return sum + 4
+            case .support: return sum + 3
+            case .strike: return sum + 2
+            case .blast: return sum + 1
+            case .ultimate: return sum
+            }
+        }
+    }
+
+    /// Start time of a side's big move (special / ultimate action before its first hit, or its Rising Rush startup).
+    func bigMoveStart(_ s: Int) -> Double? {
+        if let r = rush, r.attacker == s, !r.landed { return r.impact - Tune.rushStartup }
+        if let a = sides[s].current.action, a.kind == .special || a.kind == .ultimate, a.done == 0 { return a.start }
+        return nil
+    }
+
+    mutating func checkSuperClash(_ events: inout [BattleEvent]) {
+        guard clash == nil, let a = bigMoveStart(0), let b = bigMoveStart(1), abs(a - b) <= Tune.clashWindow else { return }
+        let key = min(a, b)
+        guard !superClashSeen.contains(key) else { return }
+        superClashSeen.insert(key)
+        superClashes += 1
+        let scores = [handScore(side: 0), handScore(side: 1)]
+        let byHand = superClashes % 2 == 0
+        let winner: Int
+        if byHand && scores[0] != scores[1] {
+            winner = scores[0] > scores[1] ? 0 : 1
+        } else {
+            winner = rng.int(2)
+        }
+        let loser = 1 - winner
+        events.append(.superClash(winner: winner, byHand: byHand, scores: scores))
+        // The loser's move is cancelled; they're held until the winner's move connects.
+        if let r = rush, r.attacker == loser {
+            rush = nil
+            events.append(.rushMissed(side: loser))
+        }
+        sides[loser].current.action = nil
+        let hold = (sides[winner].current.action?.times.first ?? rush?.impact ?? time) + 0.1
+        stun(side: loser, until: max(time + 0.3, hold), type: .combo)
+        events.append(.interrupted(side: loser, by: sides[winner].current.action?.kind ?? .ultimate))
+    }
+
     // MARK: Clash (both strike cards collide)
 
     mutating func checkClash(_ events: inout [BattleEvent]) {

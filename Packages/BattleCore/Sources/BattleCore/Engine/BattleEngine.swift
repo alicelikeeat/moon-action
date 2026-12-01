@@ -208,6 +208,11 @@ public enum BattleEvent: Sendable, Equatable {
     case ultimateCount(side: Int, ordinal: Int, scale: Double)
     /// A teammate fell: every surviving fighter on `side` gained an ultimate charge.
     case ultimateGranted(side: Int)
+    /// Side `side`'s blast shot met an enemy shot and both were cancelled; `meet` is how far from `side` (0…1) they met.
+    case shotsCancelled(side: Int, meet: Double)
+    /// Ultimate / special / Rising Rush released at the same time: `winner` goes through, the loser's move is cancelled.
+    /// `byHand`: decided by the hands (special 4 · support 3 · strike 2 · blast 1) on even-numbered clashes, else random.
+    case superClash(winner: Int, byHand: Bool, scores: [Int])
     /// A vanish dodged the Rising Rush; the dodger can't vanish again until `until`.
     case rushDodged(side: Int, until: Double)
     /// LL / UL ultimate KO'd the opponent's last fighter.
@@ -246,6 +251,9 @@ public struct BattleEngine: Sendable {
     public internal(set) var shots: [Shot] = []
 
     var accumulator: Double = 0
+    /// Simultaneous ultimate / special / rush releases this match (odd → random, even → hand comparison).
+    public internal(set) var superClashes = 0
+    var superClashSeen: Set<Double> = []
     /// Feel tuning (frame data, buffer, cancel windows, hit stop, perfect vanish, combo compensation).
     public var feel = CombatFeelConfig.standard
     /// Hit stop freezes the simulation in `advance` (on for the game; off by default so rule tests run unpaused).
@@ -321,6 +329,7 @@ public struct BattleEngine: Sendable {
             events.append(.zoneChanged(z))
         }
         checkClash(&events)
+        checkSuperClash(&events)
         stepClash(&events)
         stepRush(&events)
         stepGauges(dt, &events)

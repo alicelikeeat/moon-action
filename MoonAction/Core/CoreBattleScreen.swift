@@ -56,6 +56,8 @@ final class CoreBattleScreen: Screen {
     /// Special camera track in progress (side, end of the cut-in, last hit; engine time).
     private var trackSide: Int?
     private var trackStart: Double = 0
+    /// Ki-blast projectiles in flight per side (oldest first), so a cancelled shot can be blown up mid-air.
+    private var shotNodes: [[SCNNode]] = [[], []]
     /// Camera zone with hysteresis: the rig changes zone only after the engine zone has held for a moment and never
     /// during / right after a special (knockbacks change zones constantly; the view should not breathe with each).
     private var camZone = 1
@@ -1591,6 +1593,37 @@ final class CoreBattleScreen: Screen {
             }
             Sound.play(.dodge)
             Sound.play(.charge, pitch: 1.6)
+        case .shotsCancelled(let s, let meet):
+            // Two blasts met mid-air: the enemy's oldest shot bursts against ours.
+            let m = model(s), o = model(1 - s)
+            VFX.muzzle(at: m.handWorld, color: visual(s).aura, size: 0.8 * camScale(m.handWorld), in: fx)
+            shotNodes[1 - s].removeAll { $0.parent == nil }
+            var p = m.chestWorld + (o.chestWorld - m.chestWorld) * Float(meet)
+            if !shotNodes[1 - s].isEmpty {
+                let n = shotNodes[1 - s].removeFirst()
+                p = n.presentation.simdWorldPosition
+                n.removeAllActions()
+                n.removeFromParentNode()
+            }
+            VFX.impact(at: p, color: visual(s).aura.lighter(0.3), heavy: true, in: fx, scale: camScale(p) * 1.2)
+            VFX.smokePuff(at: p, size: 0.6, in: fx)
+            Sound.play(.blast, pitch: 0.8, volume: 0.8)
+            cam.shake = max(cam.shake, 0.04)
+        case .superClash(let w, let byHand, let scores):
+            // Big moves released together: one goes through.
+            let mid = (model(0).chestWorld + model(1).chestWorld) / 2
+            VFX.explosion(at: mid, color: UIColor.white, in: fx)
+            impactFrame(0.2)
+            cam.shake = max(cam.shake, 0.15)
+            hitStop = max(hitStop, 0.15)
+            let how = byHand
+                ? (L10n.isZH ? "手牌比拼 \(scores[0]) : \(scores[1])" : "HAND CHECK \(scores[0]) : \(scores[1])")
+                : (L10n.isZH ? "随机判定" : "RANDOM")
+            callout((L10n.isZH ? "必杀对撞 · " : "CLASH OF MOVES · ") + how + (w == 0 ? (L10n.isZH ? " · 我方胜" : " · YOU WIN") : (L10n.isZH ? " · 对手胜" : " · FOE WINS")),
+                    color: w == 0 ? Theme.accent : Theme.hpEnemy, symbol: "bolt.trianglebadge.exclamationmark.fill")
+            Sound.play(.explode, pitch: 1.1)
+            Haptics.hitstop(3)
+            model(1 - w).setAura(0)
         case .shotFired(let s, let travel, let big):
             shot(from: s, travel: travel, big: big)
         case .hit(let h):
@@ -2180,6 +2213,8 @@ final class CoreBattleScreen: Screen {
         n.simdPosition = start
         n.scale = SCNVector3(0.3, 0.3, 0.3)
         fx.addChildNode(n)
+        shotNodes[s].append(n)
+        shotNodes[s].removeAll { $0.parent == nil }
         VFX.muzzle(at: start, color: visual(s).aura, size: 0.8 * camScale(start), in: fx)
         let end = t.chestWorld + SIMD3(0, 0.1, 0)
         // Homing ki blast: curves out to alternating sides and homes in (bezier), heavy shots fly straight.

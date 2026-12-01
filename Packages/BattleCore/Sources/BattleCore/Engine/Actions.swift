@@ -423,7 +423,15 @@ extension BattleEngine {
                 act.done += 1
                 sides[s].current.action = act
                 let last = act.done == act.times.count
-                if act.isProjectile {
+                if act.isProjectile, act.kind == .blast,
+                   let k = shots.firstIndex(where: { $0.owner == 1 - s && $0.fromCard && $0.kind == .blast && $0.arrive > time }) {
+                    // Blasts released at the same time cancel each other shot for shot (extra shots fly on).
+                    let other = shots.remove(at: k)
+                    // The enemy shot has covered `travelled` of the gap from its owner; the two meet halfway between
+                    // our hand and it.
+                    let travelled = 1 - max(0, other.arrive - time) / max(0.05, gap / Self.shotSpeed)
+                    events.append(.shotsCancelled(side: s, meet: max(0.1, min(0.9, (1 - travelled) / 2))))
+                } else if act.isProjectile {
                     let travel = max(0.05, gap / Self.shotSpeed)
                     let big = act.card?.hits == 1 && act.kind == .blast
                     shots.append(Shot(owner: s, target: 1 - s, arrive: time + travel, power: act.perHit,
