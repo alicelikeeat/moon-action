@@ -34,9 +34,9 @@ final class FeelTests: XCTestCase {
 
     func testFrameDataDrivesCardTiming() {
         let f = CombatFeelConfig.standard
-        XCTAssertEqual(f.profile(.tap).startup, 4)
-        XCTAssertEqual(f.profile(.strike).recovery, 12)
-        XCTAssertEqual(f.profile(.blast).interval, 4)
+        XCTAssertEqual(f.profile(.tap).startup, 6)
+        XCTAssertEqual(f.profile(.strike).recovery, 14)
+        XCTAssertEqual(f.profile(.blast).interval, 7)
         XCTAssertNil(f.profile(.special).cancelFrom, "specials cannot be cancelled into movement")
         var b = engine()
         b.moveGap(to: 1.6, over: 0.01)
@@ -45,8 +45,21 @@ final class FeelTests: XCTestCase {
         XCTAssertTrue(b.apply(.play(0), side: 0))
         let act = b.sides[0].current.action!
         XCTAssertEqual(act.times[0] - act.start, f.profile(.strike).startupTime, accuracy: 1e-9, "no dash in range")
-        XCTAssertEqual(act.times[1] - act.times[0], f.profile(.strike).intervalTime, accuracy: 1e-9)
+        XCTAssertEqual(act.times[1] - act.times[0], MoveFrameProfile.seconds(f.strikeRhythm[0]), accuracy: 1e-9)
+        // 3 hits: the finisher waits for the extra beat.
+        XCTAssertEqual(act.times[2] - act.times[1], MoveFrameProfile.seconds(f.strikeRhythm[1] + f.finisherBeat), accuracy: 1e-9)
         XCTAssertEqual(act.end - act.lastHitTime, f.profile(.strike).recoveryTime, accuracy: 1e-9)
+    }
+
+    func testStrikeRhythmIsUnevenWithAFinisherBeat() {
+        let f = CombatFeelConfig.standard
+        let o = f.strikeOffsets(hits: 6)
+        XCTAssertEqual(o.count, 6)
+        let gaps = zip(o.dropFirst(), o).map { $0 - $1 }
+        XCTAssertGreaterThan(Set(gaps.map { Int(($0 * 60).rounded()) }).count, 2, "not a metronome")
+        XCTAssertGreaterThan(gaps.last!, gaps.dropLast().max()!, "the finisher has the longest gap")
+        XCTAssertTrue(gaps.allSatisfy { $0 >= MoveFrameProfile.seconds(8) }, "every blow has room to land")
+        XCTAssertEqual(f.strikeOffsets(hits: 1), [0])
     }
 
     // MARK: Input buffer

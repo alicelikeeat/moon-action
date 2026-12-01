@@ -58,6 +58,10 @@ final class CoreBattleScreen: Screen {
     private var knockDist: [Float] = [0, 0]
     private var knockHeight: [Float] = [0, 0]
     private var knockSkidDone = [true, true]
+    /// Cap on how much a blow / shot clip may be sped up to fit between hits. With the strike rhythm (8–12 frames
+    /// between blows) most clips now play at 1.0–1.1×; the cap only guards long kicks so their wind-up never collapses
+    /// to a couple of frames (which read as twitchy).
+    static let maxClipSpeed = 1.5
     /// Card lunge (前冲): every card opens with a forward lunge (render-only offset) unless the engine dashes in.
     private var lungeStart: [Double] = [-10, -10]
     private var lungeDist: [Float] = [0, 0]
@@ -573,7 +577,7 @@ final class CoreBattleScreen: Screen {
                             ? (i == n - 1 ? Moves.shotBig : (i % 2 == 0 ? Moves.shotR : Moves.shotL))
                             : sig.shot
                         let gapToPrev = i > 0 ? t - act.times[i - 1] : 1
-                        let speed = max(1, clip.impact / max(0.06, gapToPrev * 0.85))
+                        let speed = min(Self.maxClipSpeed, max(1, clip.impact / max(0.06, gapToPrev * 0.9)))
                         pending.append(Pending(at: t - clip.impact / speed, side: s, start: act.start) { _ = m.shoot(clip, speed: speed) })
                     }
                 } else {
@@ -585,7 +589,7 @@ final class CoreBattleScreen: Screen {
                         // Rush hits come every ~0.1 s: speed each clip up so its wind-up fits between hits
                         // (the previous strike always reaches its contact pose before the next one starts).
                         let gapToPrev = i > 0 ? t - act.times[i - 1] : 1
-                        let speed = max(1, clip.impact / max(0.06, gapToPrev * 0.85))
+                        let speed = min(Self.maxClipSpeed, max(1, clip.impact / max(0.06, gapToPrev * 0.9)))
                         let strike = act.kind == .strike
                         pending.append(Pending(at: t - clip.impact / speed, side: s, start: act.start) { [weak self] in
                             // Mid-rush relocation (DBL-style): vanish to the other side before hit 4.

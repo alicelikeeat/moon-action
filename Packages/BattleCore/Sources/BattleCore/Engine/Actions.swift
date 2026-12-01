@@ -134,7 +134,7 @@ extension BattleEngine {
             }
             // DBL strike rush: startup after the dash in, then quick hits 6 frames apart (frame data in `feel`).
             let fp = feel.profile(.strike)
-            let times = (0..<max(1, card.hits)).map { time + dash + fp.startupTime + Double($0) * fp.intervalTime }
+            let times = feel.strikeOffsets(hits: card.hits).map { time + dash + fp.startupTime + $0 }
             f.action = Action(card: card, kind: .strike, start: time, times: times, end: times.last! + fp.recoveryTime,
                               dashUntil: time + dash, comboIndex: comboIndex, perHit: card.power / Double(max(1, card.hits)),
                               armor: card.superArmor, bonus: bonus)

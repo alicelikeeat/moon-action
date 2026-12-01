@@ -101,9 +101,20 @@ final class Animator {
     var onImpact: ((Clip) -> Void)?
     private var impactFired = false
 
-    /// Blend timing (game feel): reactions / knockbacks cut in almost hard; moves settle back quickly.
+    /// Blend timing (game feel). Knockdown / knockback reactions cut in almost hard (0.02 s); inner combo reactions
+    /// snap a little softer so a string doesn't twitch; moves settle back into guard over 0.12–0.20 s (shorter read
+    /// as stiff in play).
     static let reactionCut = 0.02
-    static let moveBlendOut = 0.06...0.10
+    static let innerReactionCut = 0.045
+    static let moveBlendOut = 0.12...0.20
+    static func isHeavyReaction(_ name: String) -> Bool {
+        name == "launched" || name == "blownAway" || name == "trip" || name == "slam"
+    }
+
+    /// Follow-through / overlapping action: secondary joints arrive a little after the primary ones (head after the
+    /// torso, forearms after the upper arms, shins after the thighs), so poses flow instead of locking all at once.
+    static let jointLag: [Joint: Double] = [.spine: 0.008, .head: 0.035, .elbowL: 0.022, .elbowR: 0.022,
+                                            .kneeL: 0.016, .kneeR: 0.016]
 
     static func isReaction(_ name: String) -> Bool {
         name.hasPrefix("hit") || name == "launched" || name == "blownAway" || name == "trip" || name == "slam"
@@ -116,10 +127,11 @@ final class Animator {
             c.impact /= speed
             c.blendOut /= speed
         }
-        if Self.isReaction(c.name), let first = c.keys.first?.t, first > Self.reactionCut {
-            // Hit: snap into the struck pose in ~1 frame (a crisp stop), keep the rest of the timing.
-            let shift = first - Self.reactionCut
-            c.keys = c.keys.enumerated().map { i, k in var k = k; k.t = i == 0 ? Self.reactionCut : k.t - shift; return k }
+        let cut = Self.isHeavyReaction(c.name) ? Self.reactionCut : Self.innerReactionCut
+        if Self.isReaction(c.name), let first = c.keys.first?.t, first > cut {
+            // Hit: snap into the struck pose fast (a crisp stop), keep the rest of the timing.
+            let shift = first - cut
+            c.keys = c.keys.enumerated().map { i, k in var k = k; k.t = i == 0 ? cut : k.t - shift; return k }
             c.impact = max(0, c.impact - shift)
         } else if !c.hold && !c.loop {
             c.blendOut = min(Self.moveBlendOut.upperBound, max(Self.moveBlendOut.lowerBound, c.blendOut))
@@ -141,13 +153,16 @@ final class Animator {
 
     private func build(_ c: Clip) {
         tracks = [:]
+        // Reactions keep every joint together (the blow hits the whole body at once); everything else overlaps.
+        let overlap = !Self.isReaction(c.name)
         for j in Joint.allCases {
             var times: [Double] = [0], values = [cur[j] ?? .zero], eases: [Ease] = [.linear]
             var last = base[j] ?? (cur[j] ?? .zero)
+            let lag = overlap ? (Self.jointLag[j] ?? 0) : 0
             for (i, k) in c.keys.enumerated() {
                 let v = k.pose[j] ?? (i == 0 ? last : values.last!)
                 last = v
-                times.append(max(k.t, 1e-3))
+                times.append(max(k.t + lag, 1e-3))
                 values.append(unwrapNear(v, values.last!))
                 eases.append(k.ease)
             }

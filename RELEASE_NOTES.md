@@ -1,3 +1,15 @@
+## 动作手感：放慢出招、加入节奏与跟随 · Move feel: slower blows, rhythm and follow-through
+- 分析：拳卡每击间隔只有 6 帧（0.1 秒），每个出招动画被压缩 1.2–1.5 倍，蓄力只剩约 3 帧，上一招还没收势下一招就开始；收招回到架势只有 0.06–0.10 秒；连击中每一下受击都在 0.02 秒内硬切；全身关节同一时刻到位；击打间隔完全均匀——这些叠加起来就是"太快、僵硬"
+  Analysis: strike blows were only 6 frames (0.1 s) apart, so every blow clip was squeezed 1.2–1.5× (wind-up ≈ 3 frames) and cut before its follow-through; the return to guard took only 0.06–0.10 s; every inner hit reaction cut in within 0.02 s; all joints arrived at once; and the spacing was perfectly even — together: "too fast and stiff"
+- 拳卡改为有节奏的间隔（8–12 帧交替），终结一击前多停 6 帧蓄势；出招前摇 7 帧；气弹连发间隔 7 帧
+  Strike cards now follow a rhythm (8–12 frames, uneven) with a 6-frame beat before the finisher; 7-frame startup; blasts 7 frames apart
+- 出招动画最多加速 1.5 倍，大多数招式按原速播放，蓄力和收势都完整
+  Blow clips are sped up at most 1.5×; most play at normal speed with their full wind-up and follow-through
+- 收招回架势改为 0.12–0.20 秒；连击中的普通受击切入放缓到 0.045 秒，击飞 / 倒地类仍然 0.02 秒硬切
+  Settling back to guard takes 0.12–0.20 s; inner combo reactions cut in over 0.045 s, knockbacks / knockdowns stay a 0.02 s hard cut
+- 加入跟随动作：头部、前臂、小腿比躯干和上臂稍晚到位，动作更连贯有弹性
+  Follow-through: head, forearms and shins arrive a little after the torso and upper limbs, so poses flow
+
 ## 受击动作与打击一一对应 · 卡牌星辰碎裂 · Hit reactions that answer each blow; star-shatter cards
 - 一张拳卡由多种打击组成，受击方现在用对应的多种受击动作接招：刺拳 / 直拳——头部从出拳一侧被打偏后仰；勾拳 / 回旋踢——身体被打得扭转；腹击 / 膝撞——弯腰护腹、膝盖发软；上勾拳 / 飞膝——下巴上扬、被打得踮起脚尖；劈拳 / 下劈腿——被砸得蹲伏下去；正蹬 / 掌击 / 冲撞——身体对折、踉跄后退两步
   A strike card is a string of different blows, and the defender now answers each with the matching reaction: jab / cross — head snapped back away from the fist's side; hook / roundhouse — twisted round; body blow / knee — doubled over, knees buckling; uppercut / flying knee — chin snapped up, lifted onto the toes; hammer fist / axe kick — crumpled down; push kick / palm / tackle — folded and staggering back two steps

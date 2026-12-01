@@ -62,6 +62,23 @@ public enum HitReactionState: Sendable, Equatable {
 public struct CombatFeelConfig: Sendable, Equatable {
     public var profiles: [MoveKind: MoveFrameProfile]
 
+    // Strike rhythm
+    /// Frames between consecutive strike-card blows, cycled (uneven on purpose: a metronome reads mechanical).
+    public var strikeRhythm: [Int] = [10, 8, 12, 9, 10, 8, 11]
+    /// Extra frames held before the finisher (the "beat" that sells the last blow).
+    public var finisherBeat: Int = 6
+
+    /// Impact times (seconds after the first blow) of an `n`-hit strike card.
+    public func strikeOffsets(hits n: Int) -> [Double] {
+        var out: [Double] = [0]
+        var t = 0
+        for i in 1..<max(1, n) {
+            t += strikeRhythm[(i - 1) % strikeRhythm.count] + (i == n - 1 && n > 2 ? finisherBeat : 0)
+            out.append(MoveFrameProfile.seconds(t))
+        }
+        return out
+    }
+
     // Input buffer
     /// Movement / card / vanish / switch pressed this close to the end of a lock fires on the first free frame.
     public var inputBuffer: Double = 0.16
@@ -114,9 +131,11 @@ public struct CombatFeelConfig: Sendable, Equatable {
     }
 
     public static let standard = CombatFeelConfig(profiles: [
-        .tap: MoveFrameProfile(startup: 4, active: 2, interval: 8, recovery: 8, cancelFrom: 4, cancels: [.sidestep, .vanish]),
-        .strike: MoveFrameProfile(startup: 5, active: 2, interval: 6, recovery: 12, cancelFrom: 0, cancels: [.dash, .card]),
-        .blast: MoveFrameProfile(startup: 5, active: 2, interval: 4, recovery: 10, cancelFrom: 0,
+        // Tuned after play feedback ("too fast, stiff"): a readable wind-up before the first blow and room for each
+        // blow's follow-through; strike-card spacing comes from `strikeRhythm`.
+        .tap: MoveFrameProfile(startup: 6, active: 2, interval: 11, recovery: 10, cancelFrom: 4, cancels: [.sidestep, .vanish]),
+        .strike: MoveFrameProfile(startup: 7, active: 2, interval: 10, recovery: 14, cancelFrom: 0, cancels: [.dash, .card]),
+        .blast: MoveFrameProfile(startup: 7, active: 2, interval: 7, recovery: 12, cancelFrom: 0,
                                  cancels: [.dash, .sidestep, .card]),
         // Specials: startup counted after the cinematic freeze; recovery cannot be cancelled by movement.
         .special: MoveFrameProfile(startup: 10, active: 4, interval: 4, recovery: 18, cancelFrom: nil, cancels: [.card]),
