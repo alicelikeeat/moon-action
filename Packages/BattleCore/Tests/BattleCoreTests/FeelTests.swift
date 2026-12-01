@@ -64,11 +64,17 @@ final class FeelTests: XCTestCase {
         XCTAssertNil(b.sides[0].queuedInput)
     }
 
-    func testTooEarlyMovementIsNotBuffered() {
+    func testInputsDuringHitstunQueueOnlyInTheLastFrames() {
         var b = engine()
-        XCTAssertTrue(b.apply(.moveBack, side: 0))
-        XCTAssertFalse(b.apply(.moveForward, side: 0), "0.45 s of lock left: outside the 0.16 s buffer")
+        b.stun(side: 0, until: b.time + 0.5, type: .combo)
+        XCTAssertFalse(b.apply(.moveForward, side: 0), "0.5 s of lock left: outside the 0.16 s buffer")
         XCTAssertNil(b.sides[0].queuedInput)
+        while b.sides[0].current.phaseUntil - b.time > 0.1 { b.advance(1.0 / 60) }
+        var ev: [BattleEvent] = []
+        XCTAssertTrue(b.apply(.sidestep(1), side: 0, events: &ev))
+        XCTAssertEqual(ev, [.inputQueued(side: 0)])
+        let fired = run(&b, 0.2)
+        XCTAssertTrue(fired.contains(.sidestep(side: 0, dir: 1)), "fires on the first free frame")
     }
 
     // MARK: Cancels
@@ -113,10 +119,10 @@ final class FeelTests: XCTestCase {
         b.setHand(side: 0, slot: 1, card: strike)
         XCTAssertTrue(b.apply(.moveForward, side: 0))
         XCTAssertTrue(b.apply(.chargeBegin, side: 0))
-        run(&b, 0.42)
+        run(&b, 0.40)
         var ev: [BattleEvent] = []
         XCTAssertTrue(b.apply(.play(1), side: 0, events: &ev))
-        XCTAssertTrue(ev.contains(.comboRoute(side: 0, route: .chargeStep)), "0.42 s hold is inside 0.25–0.45 s")
+        XCTAssertTrue(ev.contains(.comboRoute(side: 0, route: .chargeStep)), "0.40 s hold: past the old 0.38 s, inside 0.25–0.45 s")
     }
 
     func testSpecialRecoveryCannotBeCancelledIntoMovementRoutes() {

@@ -108,7 +108,11 @@ extension BattleEngine {
             // Drop combo: a dash / charge route that takes longer than 0.45 s frees the defender.
             let c = sides[s].combo
             let d = 1 - s
-            if let end = c.lastCardEnd, !c.steps.isEmpty || c.chargeStart != nil, time - end > Tune.dropWindow,
+            // A charge route may hold up to the charge-step window from when the charge began; anything else drops
+            // after `Tune.dropWindow`.
+            let limit = c.chargeStart.map { max(Tune.dropWindow, ($0 - (c.lastCardEnd ?? $0)) + feel.chargeStepHold.upperBound) }
+                ?? Tune.dropWindow
+            if let end = c.lastCardEnd, !c.steps.isEmpty || c.chargeStart != nil, time - end > limit,
                sides[d].current.phase == .stunned, !sides[d].current.hitstun.isAilment {
                 sides[d].current.phase = .idle
                 sides[d].current.hitstun = .none
