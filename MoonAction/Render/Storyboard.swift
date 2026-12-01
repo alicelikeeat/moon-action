@@ -66,7 +66,7 @@ enum Storyboard {
         }
         func overShoulder(_ i: Int, _ from: Double, _ to: Double) -> Shot {
             let k = u(from, to)
-            let pos = ac - fw * (2.3 - 0.3 * k) + sd * 0.9 + SIMD3(0, 0.5, 0)
+            let pos = ac - fw * (3.0 - 0.3 * k) + sd * 1.3 + SIMD3(0, 0.7, 0)
             return Shot(index: i, pos: pos, look: dc + SIMD3(0, -0.1, 0), fov: 44 - 3 * k, dutch: 0)
         }
         func profile(_ i: Int, _ from: Double, _ to: Double) -> Shot {

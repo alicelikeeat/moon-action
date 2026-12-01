@@ -2622,6 +2622,7 @@ final class CoreBattleScreen: Screen {
         ctx.zone = cameraZone()
         ctx.trackStart = trackStart
         ctx.trackLastHit = trackLastHit
+        ctx.heroRoot = model(0).root.simdWorldPosition - SIMD3(0, lift[0], 0)
         // Storyboard (hero-lock camera): the big move's shot list runs until just after its last hit.
         if let s = trackSide, engine.time < trackLastHit + 0.6 {
             ctx.boardSide = s

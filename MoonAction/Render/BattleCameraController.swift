@@ -71,6 +71,8 @@ final class BattleCameraController {
         /// Where the two models actually stand on screen (render offsets included: lunges, dashes, knockback).
         var attackerRoot: SIMD3<Float>? = nil
         var defenderRoot: SIMD3<Float>? = nil
+        /// Your fighter's model position as drawn (hero lock centres on what's on screen, not the engine slot).
+        var heroRoot: SIMD3<Float>? = nil
     }
 
     /// Feel tuning for the camera (all numbers in one place).
@@ -265,7 +267,8 @@ final class BattleCameraController {
         let k = max(1, c.playerScale)
         let side = SIMD3<Float>(lockDir.z, 0, -lockDir.x)
         let back = 5.4 * k * Float(user.distance)
-        let hero = SIMD3<Float>(c.player.x, lockLookY, c.player.z)
+        let h0 = c.heroRoot ?? c.player
+        let hero = SIMD3<Float>(h0.x, lockLookY, h0.z)
         var p = hero - lockDir * back + SIMD3(0, 1.5 * k * Float(user.height), 0) + side * Float(user.side)
         // Shake: gentle (half strength), never moving the look point.
         shake = user.shake ? min(shake, 0.08) : 0
@@ -345,7 +348,9 @@ final class BattleCameraController {
         }
         shake = 0
         var p = pos + shakeOffset
-        p = Self.keepClear(p, of: [c.attackerRoot ?? c.player, c.defenderRoot ?? c.enemy], clearance: 1.4)
+        // The caster's limbs reach far in big moves (raised arms, kicks): give her more room than the target.
+        p = Self.keepClear(p, of: [c.attackerRoot ?? c.player], clearance: 2.1)
+        p = Self.keepClear(p, of: [c.defenderRoot ?? c.enemy], clearance: 1.5)
         p = Self.clampToArena(p, margin: Feel.cameraMargin * 0.5)
         let lk = Self.clampToArena(look, margin: 0)
         node.simdPosition = p
