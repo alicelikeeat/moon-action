@@ -112,15 +112,38 @@ extension BattleEngine {
     mutating func playCard(_ s: Int, slot: Int, _ events: inout [BattleEvent]) -> Bool {
         guard canPlay(side: s, slot: slot), let hc = sides[s].hand[slot] else { return false }
         if hc.card.kind == .ultimate {
-            // Ultimates: at most `feel.maxUltimates` per match per side.
-            guard sides[s].ultimatesUsed < feel.maxUltimates else { return false }
-            sides[s].ultimatesUsed += 1
+            // An ultimate card in hand still spends one of the fighter's charges.
+            guard sides[s].current.ultCharges > 0 else { return false }
+            sides[s].current.ultCharges -= 1
         }
         let card = hc.card
         sides[s].ki -= cost(of: card, side: s)
         sides[s].hand[slot] = nil
         sides[s].refillAt[slot] = time + drawDelay(s)
         if hc.orb { sides[s].orbs = min(7, sides[s].orbs + 1) }
+        return performCard(s, card, &events)
+    }
+
+    /// Ultimate button: the active fighter spends a charge (start 1, +1 per teammate KO) once its ability unlocks.
+    public func ultimateReady(side s: Int) -> Bool {
+        let f = sides[s].current
+        guard !over, clash == nil, rush == nil, f.ultCharges > 0, !f.isKO,
+              battleElapsed >= f.def.ability.unlockTime,
+              sides[s].ki >= cost(of: f.def.ultimate, side: s), time >= f.cardLockUntil else { return false }
+        let chaining = f.phase == .acting && (f.action?.chainable(at: time) ?? false)
+        return f.canAct || chaining
+    }
+
+    mutating func playUltimate(_ s: Int, _ events: inout [BattleEvent]) -> Bool {
+        guard ultimateReady(side: s) else { return false }
+        let card = sides[s].current.def.ultimate
+        sides[s].current.ultCharges -= 1
+        sides[s].ki -= cost(of: card, side: s)
+        return performCard(s, card, &events)
+    }
+
+    /// Start a card (hand or ultimate button).
+    mutating func performCard(_ s: Int, _ card: ArtsCard, _ events: inout [BattleEvent]) -> Bool {
         let d = 1 - s
         let comboIndex = isOpen(d) ? sides[s].comboCards + 1 : 1
         events.append(.cardPlayed(side: s, card: card, comboIndex: comboIndex))
@@ -248,9 +271,30 @@ extension BattleEngine {
 
     // MARK: Vanish / sidestep
 
+    /// Specials and ultimates can't be vanished / auto-evaded.
+    public func undodgeableThreat(on s: Int) -> Bool {
+        guard let act = sides[1 - s].current.action, act.done < act.times.count else { return false }
+        return act.kind == .special || act.kind == .ultimate
+    }
+
+    /// Vanish out of a Rising Rush (before it lands): it misses, but the dodger can't vanish for a while.
+    mutating func dodgeRush(_ s: Int, _ events: inout [BattleEvent]) -> Bool {
+        guard let r = rush else { return false }
+        var f = sides[s].current
+        guard f.vanish >= Tune.vanishCost, time >= f.vanishLockUntil, !f.isKO else { return false }
+        f.vanish -= Tune.vanishCost
+        f.invulnUntil = max(f.invulnUntil, r.impact + 0.1)
+        f.vanishLockUntil = time + feel.rushDodgeVanishLock
+        sides[s].current = f
+        events.append(.vanished(side: s))
+        events.append(.rushDodged(side: s, until: f.vanishLockUntil))
+        return true
+    }
+
     /// Soonest incoming card impact on side `s` (seconds from now), if any.
     public func incomingThreat(on s: Int) -> Double? {
         var best: Double?
+        if let r = rush, r.attacker == 1 - s, !r.landed { best = max(0, r.impact - time) }
         let a = sides[1 - s].current
         if let act = a.action, act.card != nil, !act.isProjectile, act.done < act.times.count {
             best = act.times[act.done] - time
@@ -287,7 +331,7 @@ extension BattleEngine {
         }
         guard f.canAct else { return false }
         if let lead = incomingThreat(on: s), lead <= Tune.warningWindow.upperBound, f.vanish >= Tune.vanishCost,
-           time >= f.vanishLockUntil {
+           time >= f.vanishLockUntil, !undodgeableThreat(on: s) {
             let perfect = lead <= feel.perfectVanishWindow
             // Vanishing step: blink behind the attack, the attacker whiffs and is left open.
             f.vanish -= Tune.vanishCost
@@ -382,7 +426,9 @@ extension BattleEngine {
     mutating func strikeLands(_ s: Int, _ act: Action, index i: Int, last: Bool, _ events: inout [BattleEvent]) {
         let d = 1 - s
         let t = sides[d].current
-        guard !t.isKO, time >= t.invulnUntil, t.phase != .vanishing else { return }
+        // Specials / ultimates can't be dodged: they hit through a vanish (not through a knockdown on the ground).
+        let undodgeable = act.kind == .special || act.kind == .ultimate
+        guard !t.isKO, (undodgeable && t.hitstun != .down) || (time >= t.invulnUntil && t.phase != .vanishing) else { return }
         // Attack tracking: committed melee hits home in instead of whiffing.
         if act.kind == .strike || act.kind == .basic, gap > Self.strikeReach {
             if gap > Self.strikeReach + 3 { return }

@@ -68,6 +68,8 @@ final class CoreHUDModel: ObservableObject {
     @Published var rushMode: RushMode = .none
     var onRush: () -> Void = {}
     var onAbility: () -> Void = {}
+    var onUltimate: () -> Void = {}
+    @Published var ultimateReady = false
     /// Main ability: seconds until unlock, -1 when used.
     @Published var abilityIn = 0
     @Published var abilityReady = false
@@ -108,6 +110,7 @@ final class CoreHUDModel: ObservableObject {
         set(\.overload, p.current.overload)
         set(\.canRush, e.canRush(side: 0))
         set(\.abilityReady, e.abilityReady(side: 0))
+        set(\.ultimateReady, e.ultimateReady(side: 0))
         set(\.abilityIn, p.current.abilityUsed ? -1 : Int(e.abilityCountdown(side: 0).rounded(.up)))
         if let c = e.clash {
             set(\.clashBar, c.scores[0] ?? c.bar(at: e.time))
@@ -351,6 +354,23 @@ struct CoreBottomHUD: View {
                         .lgButton(prominent: m.abilityReady, tint: m.abilityReady ? Color(Theme.accent) : nil, shape: .circle)
                         .disabled(!m.abilityReady)
                     }
+                    // Ultimate: its own glossy purple sphere with the active fighter's charges (start 1, +1 per KO).
+                    if m.ultimatesLeft > 0 {
+                        Button(action: m.onUltimate) {
+                            ZStack {
+                                LGSphere(color: Color(CoreVisuals.kindColor(.ultimate)), size: 46)
+                                VStack(spacing: -2) {
+                                    SwiftUI.Text(L10n.isZH ? "究极" : "ULT").font(.system(size: 12, weight: .black))
+                                    SwiftUI.Text("×\(m.ultimatesLeft)").font(.system(size: 10, weight: .heavy, design: .rounded))
+                                }
+                                .foregroundStyle(.white).shadow(color: .black.opacity(0.6), radius: 1.5)
+                            }
+                            .frame(width: 46, height: 46)
+                            .opacity(m.ultimateReady ? 1 : 0.45)
+                        }
+                        .lgButton(prominent: m.ultimateReady, tint: Color(CoreVisuals.kindColor(.ultimate)), shape: .circle)
+                        .disabled(!m.ultimateReady)
+                    }
                     if m.canRush {
                         Button(action: m.onRush) {
                             SwiftUI.Text(L10n.isZH ? "升龙" : "RUSH").font(.system(size: 11, weight: .black)).italic()
@@ -411,7 +431,7 @@ struct CoreBottomHUD: View {
                         SwiftUI.Text(m.overload ? (L10n.isZH ? "超载" : "OVERLOAD") : (L10n.isZH ? g.nameZH : g.rawValue.uppercased()))
                             .font(.system(size: 8, weight: .heavy)).foregroundStyle(Self.gaugeColor(g)).lineLimit(1)
                         // Uses left this match (gauge / ultimate).
-                        SwiftUI.Text((L10n.isZH ? "量表 " : "G ") + "\(m.gaugeLeft)/3 · " + (L10n.isZH ? "究极 " : "U ") + "\(m.ultimatesLeft)/3")
+                        SwiftUI.Text((L10n.isZH ? "量表 " : "G ") + "\(m.gaugeLeft)/3")
                             .font(.system(size: 7, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(0.8))
                             .lineLimit(1).fixedSize()
                     }

@@ -71,6 +71,7 @@ public struct AIController: Sendable {
     var postVanishPlan = PostVanish.wait
     /// After whiffing into the opponent's vanish: a short read before acting.
     var whiffReadUntil: Double?
+    var rushDodgeDecided = false
 
     enum PostVanish { case tap, wait, card, backDash }
 
@@ -82,6 +83,7 @@ public struct AIController: Sendable {
     /// Call once per rendered frame after `engine.advance`.
     public mutating func update(_ e: inout BattleEngine, _ events: inout [BattleEvent]) {
         guard !e.over else { return }
+        if e.rush == nil { rushDodgeDecided = false }
         // Clash: lock the bar near the top (better AI waits for a higher value).
         if let c = e.clash {
             if c.scores[side] == nil {
@@ -93,6 +95,13 @@ public struct AIController: Sendable {
         }
         // Rising Rush: defender guesses after a short "thinking" delay; attacker's pick is random.
         if let r = e.rush {
+            // Defender: try to vanish out of the rush before it lands (then no vanish for 3 s).
+            if !r.landed, r.attacker != side, !rushDodgeDecided {
+                rushDodgeDecided = true
+                if e.sides[side].current.vanish >= Tune.vanishCost, e.rng.chance(difficulty.vanishChance) {
+                    e.apply(.sidestep(e.rng.chance(0.5) ? 1 : -1), side: side, events: &events)
+                }
+            }
             if r.landed, r.attacker != side, r.guess == nil, e.time > r.guessUntil - Tune.rushGuessTime + 1.2 {
                 e.apply(.rushGuess(e.rng.int(4)), side: side, events: &events)
             }
@@ -207,6 +216,13 @@ public struct AIController: Sendable {
                 e.apply(.play(slot), side: side, events: &events)
             }
             return
+        }
+        // Ultimate: a charge ready → sometimes open with it (more likely when the opponent is open).
+        if e.ultimateReady(side: side), e.time >= nextThink, e.rng.chance(e.isOpen(1 - side) ? 0.5 : 0.15) {
+            if e.apply(.ultimate, side: side, events: &events) {
+                nextThink = e.time + 1
+                return
+            }
         }
         guard me.canAct, e.time >= nextThink else { return }
         nextThink = e.time + difficulty.think.lowerBound + e.rng.unit() * (difficulty.think.upperBound - difficulty.think.lowerBound)

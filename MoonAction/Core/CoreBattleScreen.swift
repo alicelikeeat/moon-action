@@ -199,6 +199,7 @@ final class CoreBattleScreen: Screen {
         }
         hud.onRush = { [weak self] in self?.input(.risingRush) }
         hud.onAbility = { [weak self] in self?.input(.mainAbility) }
+        hud.onUltimate = { [weak self] in self?.input(.ultimate) }
         hud.onSwitch = { [weak self] i in self?.input(.switchTo(i)) }
         hud.onHaptics = { [weak self] in
             Haptics.enabled.toggle()
@@ -1451,7 +1452,7 @@ final class CoreBattleScreen: Screen {
             // Cut-in banner first (the engine holds the move's startup for it), then the move's own animation.
             let ult = card.kind == .ultimate
             let kindName = ult ? (L10n.isZH ? "究极技" : "ULTIMATE") : (L10n.isZH ? "必杀技" : "SPECIAL")
-            let left = ult ? (L10n.isZH ? " · 剩余 \(engine.ultimatesLeft(side: s))/3" : " · \(engine.ultimatesLeft(side: s))/3 left") : ""
+            let left = ult ? (L10n.isZH ? " · 剩余 \(engine.ultimatesLeft(side: s)) 次" : " · \(engine.ultimatesLeft(side: s)) left") : ""
             cutIn(side: s, title: CoreVisuals.cardName(card), subtitle: kindName + left,
                   color: CoreVisuals.kindColor(card.kind), hold: ult ? 0.7 : 0.45, ultimate: ult)
             Sound.play(ult ? .ultimate : .charge)
@@ -1685,6 +1686,14 @@ final class CoreBattleScreen: Screen {
             ghostTrail(side, count: 3)
             Sound.play(.crack, pitch: 0.9)
             if side == 0 { Haptics.hitstop(3) }
+        case .ultimateGranted(let side):
+            // A teammate fell: the survivors gain an ultimate charge.
+            let n = engine.ultimatesLeft(side: side)
+            callout((side == 0 ? "" : (L10n.isZH ? "对手 · " : "Foe · ")) + (L10n.isZH ? "究极 +1 · 剩余 \(n) 次" : "ULTIMATE +1 · \(n) left"),
+                    color: CoreVisuals.kindColor(.ultimate), symbol: "flame.fill")
+        case .rushDodged(let side, _):
+            popup(L10n.isZH ? "闪过升龙！3 秒无法瞬移" : "RUSH DODGED! NO VANISH 3s", over: side, color: Theme.accent, size: 18)
+            Sound.play(.dodge, pitch: 0.8)
         case .inputQueued:
             if Haptics.enabled { Haptics.light.impactOccurred(intensity: 0.3) }
         case .hitstop(let level, _):

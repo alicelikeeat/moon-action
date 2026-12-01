@@ -118,10 +118,14 @@ public struct CombatFeelConfig: Sendable, Equatable {
     public var counterPower: Double = 0.9
 
     // Per-match limits (same for every character)
-    /// Ultimates a side can use per match.
-    public var maxUltimates: Int = 3
+    /// Ultimate charges: every fighter starts with `startUltCharges`; each teammate KO gives every surviving fighter
+    /// one more, up to `maxUltCharges` (the last fighter standing can reach 3).
+    public var startUltCharges: Int = 1
+    public var maxUltCharges: Int = 3
     /// Unique-gauge triggers (burst / overload / auto-evade / counter) a side gets per match.
     public var maxGaugeTriggers: Int = 3
+    /// Dodging a Rising Rush with a vanish works, but the dodger can't vanish again for this long.
+    public var rushDodgeVanishLock: Double = 3
 
     // Knockdown
     /// After a knockback nobody chained into: time on the ground (invulnerable, no actions) before getting up.

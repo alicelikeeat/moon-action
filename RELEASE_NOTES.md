@@ -1,3 +1,11 @@
+## 究极次数随队友阵亡增加 · 必杀 / 究极无法闪避 · 升龙可闪但锁瞬移 · Ultimate charges, undodgeable specials, dodgeable Rush
+- 究极改为每个角色独立次数：开局每人 1 次；一名队友阵亡时，剩下两人各 +1；两名队友阵亡时，最后一人再 +1（最多 3 次）。究极有专用按钮（紫色球，显示次数），不再由主能力抽出
+  Ultimates are per-fighter charges: everyone starts with 1; when a teammate falls each survivor gains 1; when two have fallen the last fighter gains another (max 3). Ultimates have their own button (purple sphere with the count) instead of being drawn by the main ability
+- 必杀和究极无法被躲掉：瞬移和自动闪避对它们无效，瞬移的无敌也挡不住（倒地时的无敌仍然有效）
+  Specials and ultimates can't be dodged: vanish and auto-evade don't work against them and they hit through a vanish's invulnerability (being down on the ground still protects)
+- 升龙可以用瞬移闪掉（命中前滑动），但闪掉后 3 秒内无法再瞬移；AI 也会尝试闪升龙
+  The Rising Rush can be dodged with a vanish before it lands, but the dodger can't vanish again for 3 s; the AI tries it too
+
 ## 必杀 / 究极 / 特殊量表专属演出 · 每场次数上限 · 连击伤害再削弱 · Cut-ins, per-match limits, steeper combo scaling
 - 必杀、究极、特殊量表触发时先出现横幅：斜切的液态玻璃横条从己方一侧滑入，带角色头像、招式名和"必杀技 / 究极技 / 特殊量表 · 剩余 x/3"，再滑出；究极技额外压暗画面并加一条金色横条。横幅出现时招式起手顿住（必杀 0.8 秒、究极 1.15 秒），横幅之后才是招式动画
   Specials, ultimates and unique-gauge triggers open with a cut-in banner: a slanted Liquid Glass band slides in from the user's side with the portrait, the move name and "Special / Ultimate / Unique gauge · x/3 left", then slides out; ultimates also dim the screen and add a gold band. The move's startup waits for the banner (special 0.8 s, ultimate 1.15 s) before its animation plays

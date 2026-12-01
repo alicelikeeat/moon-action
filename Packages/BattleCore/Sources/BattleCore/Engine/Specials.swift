@@ -51,7 +51,8 @@ extension BattleEngine {
 
     /// Gauge triggers left this match (the same cap for every character).
     public func gaugeTriggersLeft(side s: Int) -> Int { max(0, feel.maxGaugeTriggers - sides[s].gaugeTriggersUsed) }
-    public func ultimatesLeft(side s: Int) -> Int { max(0, feel.maxUltimates - sides[s].ultimatesUsed) }
+    /// Ultimate charges of the active fighter.
+    public func ultimatesLeft(side s: Int) -> Int { sides[s].current.ultCharges }
 
     /// Extra damage-up from gauges (attack burst / overload).
     func gaugeDamageBonus(_ s: Int) -> Double {

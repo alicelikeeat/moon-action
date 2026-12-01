@@ -18,27 +18,65 @@ final class MatchLimitTests: XCTestCase {
         }
     }
 
-    func testAtMostThreeUltimatesPerMatch() {
+    func testUltimateChargesStartAtOneAndGrowWithTeammateKOs() {
         var b = engine()
-        let ult = b.sides[0].current.def.ultimate
-        var played = 0
-        for _ in 0..<5 {
-            b.sides[0].ki = 100
-            b.setHand(side: 0, slot: 0, card: ult)
-            // Wait until the fighter is free again.
-            for _ in 0..<(60 * 6) where !b.sides[0].current.canAct {
-                _ = b.advance(1.0 / 60)
-                b.sides[1].current.hp = b.sides[1].current.maxHP
-            }
-            b.sides[1].current.hp = b.sides[1].current.maxHP
-            if b.apply(.play(0), side: 0) { played += 1 }
-            for _ in 0..<(60 * 5) {
-                _ = b.advance(1.0 / 60)
-                b.sides[1].current.hp = b.sides[1].current.maxHP     // keep the target alive
-            }
-        }
-        XCTAssertEqual(played, 3)
-        XCTAssertEqual(b.ultimatesLeft(side: 0), 0)
+        XCTAssertTrue(b.sides[0].team.allSatisfy { $0.ultCharges == 1 }, "everyone starts with one")
+        var ev = b.damage(1e12, to: 0)
+        XCTAssertTrue(ev.contains(.ultimateGranted(side: 0)))
+        let alive = b.sides[0].team.filter { !$0.isKO }
+        XCTAssertEqual(alive.count, 2)
+        XCTAssertTrue(alive.allSatisfy { $0.ultCharges == 2 }, "both survivors gain one")
+        ev = b.damage(1e12, to: 0)
+        let last = b.sides[0].team.filter { !$0.isKO }
+        XCTAssertEqual(last.count, 1)
+        XCTAssertEqual(last.first?.ultCharges, 3, "the last fighter reaches three")
+    }
+
+    func testUltimateButtonSpendsAChargeAfterTheUnlock() {
+        var b = engine()
+        b.sides[0].ki = 100
+        XCTAssertFalse(b.ultimateReady(side: 0), "locked until the fighter's ability unlock time")
+        b.timer = 1                                   // late in the match (timer paused)
+        XCTAssertTrue(b.ultimateReady(side: 0))
+        var ev: [BattleEvent] = []
+        XCTAssertTrue(b.apply(.ultimate, side: 0, events: &ev))
+        XCTAssertTrue(ev.contains { if case .cardPlayed(0, let c, _) = $0 { return c.kind == .ultimate } else { return false } })
+        XCTAssertEqual(b.sides[0].current.ultCharges, 0)
+        for _ in 0..<(60 * 4) { _ = b.advance(1.0 / 60); b.sides[1].current.hp = b.sides[1].current.maxHP }
+        b.sides[0].ki = 100
+        XCTAssertFalse(b.apply(.ultimate, side: 0), "no charge left")
+    }
+
+    func testSpecialsAndUltimatesCannotBeVanished() {
+        var b = engine()
+        b.timer = 1
+        b.moveGap(to: 2.2, over: 0.01)
+        for _ in 0..<5 { _ = b.advance(1.0 / 60) }
+        b.sides[1].ki = 100
+        XCTAssertTrue(b.apply(.ultimate, side: 1))
+        while (b.incomingThreat(on: 0) ?? 9) > 0.3 { _ = b.advance(1.0 / 60) }
+        XCTAssertTrue(b.undodgeableThreat(on: 0))
+        var ev: [BattleEvent] = []
+        _ = b.apply(.sidestep(1), side: 0, events: &ev)
+        XCTAssertFalse(ev.contains(.vanished(side: 0)), "no vanish against an ultimate")
+        let hp = b.sides[0].current.hp
+        for _ in 0..<(60 * 2) { _ = b.advance(1.0 / 60) }
+        XCTAssertLessThan(b.sides[0].current.hp, hp, "the ultimate lands")
+    }
+
+    func testRisingRushCanBeDodgedButLocksVanishFor3s() {
+        var b = engine()
+        b.sides[1].orbs = Tune.rushOrbs
+        XCTAssertTrue(b.apply(.risingRush, side: 1))
+        var ev: [BattleEvent] = []
+        XCTAssertTrue(b.apply(.sidestep(-1), side: 0, events: &ev), "vanish out of the rush")
+        XCTAssertTrue(ev.contains { if case .rushDodged(0, _) = $0 { return true } else { return false } })
+        var later: [BattleEvent] = []
+        for _ in 0..<60 { later += b.advance(1.0 / 60) }
+        XCTAssertTrue(later.contains(.rushMissed(side: 1)))
+        XCTAssertGreaterThan(b.sides[0].current.vanishLockUntil - b.time, 1.5, "no vanish for ~3 s")
+        b.sides[0].current.vanish = Tune.vanishMax
+        XCTAssertGreaterThan(b.sides[0].current.vanishLockUntil, b.time)
     }
 
     func testGaugeStopsAfterThreeTriggers() {

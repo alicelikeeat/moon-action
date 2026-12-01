@@ -36,6 +36,8 @@ public struct FighterState: Sendable {
     public internal(set) var vanishLockUntil: Double = 0
     /// Counter gauge (0…`feel.counterMax`), filled by successful vanishes.
     public internal(set) var counterGauge = 0
+    /// Ultimate charges left (start 1, +1 per teammate KO, max 3).
+    public internal(set) var ultCharges = CombatFeelConfig.standard.startUltCharges
     /// Combo side-step in progress (Ki trickles back meanwhile).
     public internal(set) var sideStepUntil: Double = 0
     public var abilityUsed = false
@@ -92,8 +94,7 @@ public struct SideState: Sendable {
 
     /// A special cover change was used during the opponent's current combo.
     public internal(set) var specialCoverUsed = false
-    /// Per-match usage (capped by `feel.maxUltimates` / `feel.maxGaugeTriggers`, the same for every character).
-    public internal(set) var ultimatesUsed = 0
+    /// Per-match unique-gauge triggers used (capped by `feel.maxGaugeTriggers`, the same for every character).
     public internal(set) var gaugeTriggersUsed = 0
 
     /// Input buffer: one movement / card / vanish / charge / switch input pressed in the last frames of a lock,
@@ -127,6 +128,7 @@ public enum Input: Sendable, Equatable {
     case rushPick(Int)    // attacker: card the defender must guess
     case rushGuess(Int)   // defender: guess one of 4
     case mainAbility      // once per fighter after its unlock time
+    case ultimate         // spend one of the active fighter's ultimate charges
     case switchTo(Int)    // team member index (tag switch / cover change while being hit)
 }
 
@@ -200,6 +202,10 @@ public enum BattleEvent: Sendable, Equatable {
     case rushParried(side: Int)
     case rushFinish(side: Int)
     case mainAbility(side: Int)
+    /// A teammate fell: every surviving fighter on `side` gained an ultimate charge.
+    case ultimateGranted(side: Int)
+    /// A vanish dodged the Rising Rush; the dodger can't vanish again until `until`.
+    case rushDodged(side: Int, until: Double)
     /// LL / UL ultimate KO'd the opponent's last fighter.
     case legendaryFinish(side: Int)
     /// A card attack was stopped before its first hit landed (e.g. a quick tap beats a strike card's dash).
@@ -426,7 +432,9 @@ public struct BattleEngine: Sendable {
         guard !over else { return false }
         // Clash / rush lock all other input.
         if clash != nil { return input == .clashTap ? lockClash(s, &events) : false }
-        if rush != nil {
+        if let r = rush {
+            // The defender may vanish out of a Rising Rush before it lands (then can't vanish for a while).
+            if case .sidestep = input, r.attacker == 1 - s, !r.landed { return dodgeRush(s, &events) }
             switch input {
             case .rushPick(let slot): return rushPick(s, slot: slot)
             case .rushGuess(let slot): return rushGuess(s, slot: slot, &events)
@@ -439,6 +447,8 @@ public struct BattleEngine: Sendable {
             return false
         case .risingRush:
             return startRush(s, &events)
+        case .ultimate:
+            return playUltimate(s, &events)
         case .mainAbility:
             return useAbility(s, &events)
         case .moveForward, .moveBack:
@@ -563,6 +573,12 @@ public struct BattleEngine: Sendable {
             events.append(.ko(side: s, fighter: sides[s].active))
             // The attacker's pending hits on the KO'd fighter end safely.
             shots.removeAll { $0.target == s }
+            if !sides[s].allKO {
+                for i in sides[s].team.indices where !sides[s].team[i].isKO {
+                    sides[s].team[i].ultCharges = min(feel.maxUltCharges, sides[s].team[i].ultCharges + 1)
+                }
+                events.append(.ultimateGranted(side: s))
+            }
             if sides[s].allKO {
                 over = true
                 winner = 1 - s
