@@ -13,8 +13,14 @@ http://creativecommons.org/publicdomain/zero/1.0/
 Converted to 44.1 kHz mono WAV: leading silence trimmed, cut to length, faded and peak-normalised for the game.
 
 Voice-over (English, female):
-- vo_0_* / vo_1_* / vo_2_* (attack, damaged, jump, move-name shouts): "Female RPG Voice Starter Pack" by Cici Fyre
+- vo_<fighter>_<line>.wav (each fighter's own spoken lines: intro, tag-in, taunts, move names, K.O., victory):
+  written for Moon Action and generated with the Kokoro-82M TTS model (Apache-2.0, hexgrad) through kokoro-onnx
+  (MIT); see tools/audio/. Free for commercial use.
+- vo_0_* / vo_1_* / vo_2_* (wordless efforts: attack, damaged, jump): "Female RPG Voice Starter Pack" by Cici Fyre
   (OpenGameArt, CC0) https://opengameart.org/content/female-rpg-voice-starter-pack
-- vo_ann_* (announcer: ready, go, final round, you win…): Kenney "Voiceover Pack" female voice (CC0)
+- vo_ann_* (announcer: go, final round, you win…): Kenney "Voiceover Pack" female voice (CC0)
   https://opengameart.org/content/voiceover-pack-40-lines  /  www.kenney.nl
 Converted to 44.1 kHz mono WAV, leading silence trimmed, loudness-normalised.
+
+Element hit layers (sfx_elFire / elThunder / elVoid / elWind / elIce / elStar): synthesized for Moon Action
+(tools/audio/elsfx.py), no third-party material.

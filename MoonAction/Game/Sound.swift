@@ -8,6 +8,8 @@ import QuartzCore
 enum SFX: CaseIterable {
     case hit, heavy, blast, beam, dodge, card, ko, charge, ui, explode, ultimate
     case whoosh, crack, thud, slap, zap, boom
+    /// Element hit layers (synthesized for this game, shipped as sfx_el<Name>_<n>.wav).
+    case elFire, elThunder, elVoid, elWind, elIce, elStar
 }
 
 /// Synthesized SFX through AVAudioEngine.
@@ -141,6 +143,8 @@ final class Sound {
         case .beam: return 0.5
         case .hit, .crack, .slap: return 0.6
         case .whoosh: return 0.42
+        case .elFire, .elWind, .elIce, .elStar: return 0.42
+        case .elThunder, .elVoid: return 0.34
         case .zap, .blast: return 0.45
         default: return 0.65
         }
@@ -472,6 +476,9 @@ final class Sound {
             return render(0.12) { t, _ in
                 (o1.sine(1180 * j) * 0.7 + o2.sine(1770 * j) * 0.3) * expDecay(t, 0.03) * attack(t, 0.002)
             }
+        case .elFire, .elThunder, .elVoid, .elWind, .elIce, .elStar:
+            // Always bundled as files (see elsfx in CREDITS); silent if missing.
+            return render(0.02) { _, _ in 0 }
         }
     }
 

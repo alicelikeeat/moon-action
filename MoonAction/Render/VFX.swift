@@ -132,13 +132,13 @@ enum VFX {
     }
 
     /// Place a temporary effect node that removes itself.
-    private static func spawn(_ n: SCNNode, at p: SIMD3<Float>, in parent: SCNNode, life: Double) {
+    static func spawn(_ n: SCNNode, at p: SIMD3<Float>, in parent: SCNNode, life: Double) {
         n.simdPosition = p
         parent.addChildNode(n)
         n.runAction(.sequence([.wait(duration: life), .removeFromParentNode()]))
     }
 
-    private static func emitter(_ ps: SCNParticleSystem, at p: SIMD3<Float>, in parent: SCNNode, life: Double = 1.5) {
+    static func emitter(_ ps: SCNParticleSystem, at p: SIMD3<Float>, in parent: SCNNode, life: Double = 1.5) {
         let n = SCNNode()
         n.addFXParticles(ps)
         spawn(n, at: p, in: parent, life: life)

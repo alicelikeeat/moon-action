@@ -1,8 +1,12 @@
 ## 角色配音 · Fighter voices
-- 所有角色都配上了英文女声（CC0 免版权录音）：出拳时的喝声、受重击 / 被击飞时的痛呼、冲刺 / 瞬身时的短促发力声、强化卡的蓄力声、倒下时的惨叫；必杀和究极在横幅出现时会喊出招式名（Fire! / Blizzard! / Hellstorm! / Tornado!…，每个角色有自己的招式名）。三种声线分配给全部角色，并带有各自的音高差异；双方同声线时对手自动变调区分；连招中按节奏触发，不会每一下都喊
-  Every fighter now has an English female voice (CC0 recordings): attack shouts, pain cries on heavy hits and launches, short efforts on dashes and vanishes, a power-up call on support cards and a cry on K.O. Specials and ultimates shout the move's name with the banner (Fire! / Blizzard! / Hellstorm! / Tornado!…, each fighter has her own). Three voices are spread across the roster with per-fighter pitch; when both sides share a voice the opponent's is shifted; combos are throttled so not every blow shouts
-- 新增女声播报员：开场 "Ready… Go!"、队伍只剩最后一人时 "Final round"、获得究极次数时 "Power up"、结算 "You win / You lose / It's a tie"
-  A female announcer: "Ready… Go!" at the start, "Final round" when a team is down to its last fighter, "Power up" on an ultimate charge, and "You win / You lose / It's a tie" at the end
+- 每个角色都有自己专属的英文女声和台词（自制：台词为本作原创，用开源可商用的 Kokoro 神经语音模型生成，10 位角色 10 种不同声线）：开场白、换人登场、瞬身嘲讽（"Too slow."）、强化卡、必杀和究极时喊出真正的招式名（"Burst Dragon Fang!"、"Blazing Meteor Slash!"…）、升龙冲击、终结一击（"Take that!"）、倒下、胜利台词。出拳喝声、受击痛呼、冲刺发力仍用真人录制的 CC0 女声，连招中按节奏触发
+  Every fighter has her own English female voice and script (made in-house: original lines rendered with the open, commercial-use Kokoro neural TTS, ten distinct voices for ten fighters): intro, tag-in, vanish taunt ("Too slow."), power-up, the real move names on specials and ultimates ("Burst Dragon Fang!", "Blazing Meteor Slash!"…), Rising Rush, finisher shouts ("Take that!"), K.O. and victory lines. Wordless attack shouts, pain cries and dash efforts stay recorded CC0 female performances, throttled during combos
+- 女声播报员：开场 "Go!"、只剩最后一人 "Final round"、获得究极 "Power up"、结算 "You win / You lose / It's a tie"，随后胜者说胜利台词
+  Female announcer: "Go!" at the start, "Final round", "Power up", "You win / You lose / It's a tie", then the winner's victory line
+
+## 属性打击特效 · Element hit effects
+- 每个角色的打击都带有自己属性的专属特效和音效（全部自制，程序化生成）：火——火舌沿打击方向喷出、余烬上飘；雷——分叉闪电闪烁劈开；暗——黑环向内坍缩后紫色脉冲；风——新月风刃交错斩过；冰——冰晶碎片旋转飞散下落 + 霜环；光——十字星芒 + 闪烁星屑。对应的音效层：火焰噼啪、电流爆鸣、虚空下沉低频、风刃呼啸、冰晶碎裂、星辉钟音，叠加在原有拳脚打击声下
+  Every fighter's blows land with her element's own effect and sound (all made in-house, procedurally): fire — flame tongues along the blow and rising embers; thunder — flickering forked lightning; void — a dark ring implodes, then a violet pulse; wind — crossing crescent slashes; ice — spinning crystal shards and a frost ring; light — a cross flare and twinkling stardust. Matching synthesized layers (fire crackle, electric zap, void sub-drop, wind swish, ice shatter, star chime) sit under the punch sounds
 
 ## 跟随视角 · Follow camera
 - 暂停菜单 → 自定义视角新增"视角模式"：固定（原来的视角）/ 跟随我方 / 跟随对手。跟随模式下镜头锁定所选角色，骑在其身后、沿着双方连线随战斗转动，跟随冲刺、击飞、侧移；距离、高度、左右、视野滑杆同样生效；必杀 / 究极等演出镜头不受影响；设置会保存

@@ -323,8 +323,9 @@ final class CoreBattleScreen: Screen {
         if introLeft <= 0 { banner(L10n.isZH ? "中距离开局" : "MID RANGE", size: 16) }
         // Announcer: "Ready… Go!" as the fight opens (after the UL entrance when there is one).
         let lead = max(0, introLeft)
-        realDelay(lead + 0.25) { VoiceLines.announce("ready") }
-        realDelay(lead + 1.15) { VoiceLines.announce("go", priority: 4) }
+        let lead0 = vo(0)
+        realDelay(lead + 0.1) { VoiceLines.intro(lead0, side: 0) }
+        realDelay(lead + 1.6) { VoiceLines.announce("go", priority: 4) }
     }
 
     private func addHUD<V: View>(_ view: V, top: Bool) {
@@ -1663,7 +1664,7 @@ final class CoreBattleScreen: Screen {
             teleport(s, k: 0.85) { [weak self] in self?.lateral[s] = side * 1.5 }
             popup(L10n.isZH ? "瞬身！" : "VANISH!", over: s, color: Theme.energy, size: 20)
             Sound.play(.dodge)
-            VoiceLines.jump(vo(s), side: s, other: vo(1 - s))
+            VoiceLines.vanish(vo(s), side: s, other: vo(1 - s))
             if s == 0 { Haptics.heavy.impactOccurred(intensity: 0.6) }
         case .whiff(let s):
             model(s).play(Moves.stepBack)
@@ -1726,9 +1727,14 @@ final class CoreBattleScreen: Screen {
         case .tenacity(let s):
             popup(L10n.isZH ? "坚韧！" : "TENACITY!", over: s, color: Theme.accent, size: 20)
         case .switched(let s, let to):
-            realDelay(1.0) { [weak self] in self?.showMember(s, to) }
+            let incoming = VoiceLines.voice(for: engine.sides[s].team[to].def)
+            realDelay(1.0) { [weak self] in
+                self?.showMember(s, to)
+                VoiceLines.tagIn(incoming, side: s)
+            }
         case .tagged(let s, let to, let cover, let special):
             showMember(s, to, cover: cover)
+            VoiceLines.tagIn(VoiceLines.voice(for: engine.sides[s].team[to].def), side: s)
             if cover {
                 callout(special ? (L10n.isZH ? "特殊援护！对手被击退 · SPECIAL COVER" : "SPECIAL COVER!")
                                 : (L10n.isZH ? "援护换人 · COVER CHANGE" : "COVER CHANGE"),
@@ -1858,7 +1864,7 @@ final class CoreBattleScreen: Screen {
             }
         case .rushStarted(let s):
             banner(L10n.isZH ? "升龙冲击！" : "RISING RUSH!", size: 30, color: Theme.accent)
-            VoiceLines.attack(vo(s), side: s, other: vo(1 - s), strong: true)
+            VoiceLines.rush(vo(s), side: s, other: vo(1 - s))
             let m = model(s)
             m.setAura(3)
             m.play(Moves.powerUp)
@@ -2152,6 +2158,13 @@ final class CoreBattleScreen: Screen {
         dir = simd_length(dir) > 1e-3 ? simd_normalize(dir) + SIMD3(0, 0.15, 0) : SIMD3(0, 0.15, 1)
         let sparkScale: CGFloat = h.heavy ? 1.5 : (h.kind == .strike ? 1.25 : 1)
         VFX.impact(at: p, color: visual(a).aura, heavy: h.heavy || h.crit, in: fx, dir: dir, scale: camScale(p) * sparkScale)
+        // The attacker's element signature on top (flame / lightning / void / wind / ice / starlight) with its sound layer.
+        let element = engine.sides[a].current.def.element
+        if h.kind != .blast || h.heavy {
+            ElementFX.hit(element, at: p, dir: dir, heavy: h.heavy || h.crit, in: fx, scale: camScale(p))
+        }
+        Sound.play(ElementFX.sound(element), pitch: Float.random(in: 0.94...1.06),
+                   volume: h.heavy ? 0.9 : (h.kind == .blast ? 0.35 : 0.55))
         // Impact frame: a one-frame white flash (anime "hit frame"), plus speed lines on finishers.
         // Specials already flood the screen with light: only their last hit flashes (and gently); a flash on every
         // special hit stacked into white-outs.
@@ -2167,6 +2180,7 @@ final class CoreBattleScreen: Screen {
             if h.kind == .strike { Sound.play(.thud, pitch: h.heavy ? 0.8 : 0.95, volume: h.heavy ? 0.9 : 0.55) }
         default: Sound.play(h.heavy ? .heavy : .hit)
         }
+        if h.heavy && h.kind == .strike { VoiceLines.finisher(vo(a), side: a, other: vo(d)) }
         // The defender cries out on heavy blows (finishers, launches, big moves); now and then on combo hits.
         if h.stun != .none {
             VoiceLines.hurt(vo(d), side: d, other: vo(a), heavy: h.heavy || special)
@@ -2363,6 +2377,10 @@ final class CoreBattleScreen: Screen {
         finished = true
         let won = winner == 0
         realDelay(0.5) { VoiceLines.announce(won ? "you_win" : (winner == nil ? "its_a_tie" : "you_lose"), priority: 5) }
+        if let w = winner {
+            let champ = vo(w)
+            realDelay(1.7) { VoiceLines.victory(champ, side: w) }
+        }
         banner(won ? (L10n.isZH ? "胜利" : "VICTORY") : (winner == nil ? (L10n.isZH ? "平局" : "DRAW") : (L10n.isZH ? "战败" : "DEFEAT")),
                size: 40, color: won ? Theme.accent : Theme.hpEnemy)
         if won { model(0).victory() }
