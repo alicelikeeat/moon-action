@@ -51,15 +51,14 @@ final class AIBattleTests: XCTestCase {
             var ev = b.advance(1.0 / 60)
             let openBefore = b.routeOpen(0)
             ai.update(&b, &ev)
-            if openBefore && trace.count < 6 {
+            if openBefore && trace.count < 8 {
                 let f = b.sides[0].current
-                trace.append(String(format: "t=%.3f open gap=%.2f phase=%@ ki=%.0f lock=%.2f stun1=%@",
-                                    b.time, b.gap, "\(f.phase)", b.sides[0].ki, max(0, f.cardLockUntil - b.time),
-                                    "\(b.sides[1].current.phase)"))
+                trace.append(String(format: "t=%.2f gap=%.1f %@ ki=%.0f orbs=%d chk=%.2f rs=%d", b.time, b.gap, "\(f.phase)",
+                                    b.sides[0].ki, b.sides[0].orbs, ai.lastChainCheck, ai.routeStage))
             }
             for e in ev {
                 if case .stepped(0, true, _) = e { traceUntil = b.time + 0.6 }
-                if b.time <= traceUntil { trace.append(String(format: "t=%.3f ", b.time) + "\(e)") }
+                if b.time <= traceUntil { trace.append(String(format: "t=%.3f ", b.time) + "\(e)".prefix(40)) }
             }
             for e in ev {
                 switch e {
@@ -71,10 +70,11 @@ final class AIBattleTests: XCTestCase {
                 }
             }
             b.sides[1].current.hp = b.sides[1].current.maxHP     // keep the passive opponent alive
+            b.sides[0].orbs = 0                                   // no Rising Rush (a passive defender never guesses)
         }
         XCTAssertGreaterThan(cards, 5, "AI plays cards")
         XCTAssertGreaterThan(dashes, 0, "AI dashes into routes")
-        XCTAssertGreaterThan(routes, 0, "routes resolve (cards \(cards), dashes \(dashes), side-steps \(sides))\n" + trace.joined(separator: "\n"))
+        XCTAssertGreaterThan(routes, 0, "routes resolve (cards \(cards), dashes \(dashes), side-steps \(sides)) " + trace.prefix(24).joined(separator: " | "))
     }
 
     func testChallengeAIUsesAdvancedSystems() {
