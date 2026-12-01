@@ -71,7 +71,9 @@ final class PerfGovernor {
         let aa: [SCNAntialiasingMode] = inBattle ? [.multisampling4X, .multisampling2X, .multisampling2X, .none]
                                                  : [.multisampling2X, .multisampling2X, .none, .none]
         v.antialiasingMode = aa[tier.rawValue]
-        let fps: Int = inBattle ? [60, 60, 45, 30][tier.rawValue] : [30, 30, 30, 24][tier.rawValue]
+        // Only rates that divide the display refresh evenly (60 / 30): 45 fps judders on 60 / 120 Hz screens and
+        // makes the controls feel loose, so the hot tier sheds resolution / MSAA / effects first and keeps 60.
+        let fps: Int = inBattle ? [60, 60, 60, 30][tier.rawValue] : [30, 30, 30, 30][tier.rawValue]
         v.preferredFramesPerSecond = fps
         if let cam = v.pointOfView?.camera {
             if tier >= .balanced || !inBattle { cam.motionBlurIntensity = 0 }

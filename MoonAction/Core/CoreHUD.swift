@@ -616,6 +616,9 @@ private struct CardSlot: View {
     /// Last card shown (to detect "used": the slot goes empty) and the running shatter burst.
     @State private var last: CoreHUDModel.CardVM?
     @State private var shatter: (color: Color, at: Date)?
+    /// Cards fire on touch-DOWN (a button fires on release, adding the whole 80–150 ms press to every card).
+    @State private var downFiredAt: Date?
+    @State private var pressed = false
 
     init(card: CoreHUDModel.CardVM?, tap: @escaping () -> Void) {
         self.card = card
@@ -656,7 +659,8 @@ private struct CardSlot: View {
     }
 
     private var sphereButton: some View {
-            Button(action: tap) {
+            // The button's own (release) action only covers accessibility / keyboard activation; touches fire on down.
+            Button(action: { if (downFiredAt.map { Date().timeIntervalSince($0) > 0.4 } ?? true) { tap() } }) {
                 ZStack {
                     if let c = card {
                         LGSphere(color: tint, size: size)
@@ -686,6 +690,16 @@ private struct CardSlot: View {
             }
             .lgButton(tint: tint, shape: .circle)
             .disabled(card == nil)
+            .scaleEffect(pressed ? 0.9 : 1)
+            .animation(.spring(response: 0.18, dampingFraction: 0.55), value: pressed)
+            .simultaneousGesture(DragGesture(minimumDistance: 0)
+                .onChanged { _ in
+                    guard !pressed, card != nil else { return }
+                    pressed = true
+                    downFiredAt = Date()
+                    tap()
+                }
+                .onEnded { _ in pressed = false })
             .opacity(shatter != nil && card == nil ? 0 : 1)
     }
 

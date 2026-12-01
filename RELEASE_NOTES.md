@@ -1,3 +1,13 @@
+## 手感：输入延迟与帧率 · Feel: input latency and frame pacing
+- 卡牌改为按下即出（以前是松手才出，每张卡多了 80–150 毫秒延迟），按下时球体有回弹反馈
+  Cards fire on touch-down (they used to fire on release, adding 80–150 ms to every card), with a squash on press
+- 连招中提前按下一张卡不再被吞：当前卡打出第一击后按下就会排队，在可衔接的第一帧自动出卡
+  Pressing the next card early in a combo is never swallowed: once the current card's first hit lands, it queues and fires on the first chainable frame
+- 滑动判定距离 30 → 22 点（瞬移时机更准）；蓄气判定 22 → 18 点
+  Swipe threshold 30 → 22 pt (tighter vanish timing); charge slop 22 → 18 pt
+- 发热降级不再使用 45 帧（45 帧在 60/120 Hz 屏幕上会抖动、手感发飘），改为保持 60 帧并降低分辨率 / 抗锯齿 / 特效
+  The thermal tiers no longer drop to 45 fps (uneven frame pacing on 60 / 120 Hz screens reads as judder); they keep 60 and shed resolution / MSAA / effects instead
+
 ## 瞬移成功的奖励与博弈 · Vanish rewards and mind-games
 - 普通瞬移（命中前 0.11–0.5 秒）：自己 +8 气、回复 2% 体力、反击量表 +1；对手出牌锁 0.45 秒（仍可轻击或反瞬移）
   Normal vanish (0.11–0.5 s before impact): +8 Ki, +2 % HP, +1 counter pip; the attacker's cards lock for 0.45 s (they can still tap or vanish back)

@@ -24,10 +24,10 @@ final class GestureTests: XCTestCase {
     func testSlowCrossStillCommitsOnCrossing() {
         var g = ArenaGesture()
         g.began(id: 1, at: o, time: 0)
-        // Moved 25 pt before the charge delay: not a charge (slop is 22) and not yet a swipe.
-        XCTAssertNil(g.moved(id: 1, to: CGPoint(x: 100, y: 375)))
-        XCTAssertNil(g.tick(time: 0.5) { _ in CGPoint(x: 100, y: 375) })
-        XCTAssertEqual(g.moved(id: 1, to: CGPoint(x: 100, y: 368)), .dash)  // dy -32: up = dash in
+        // Moved 20 pt before the charge delay: not a charge (slop is 18) and not yet a swipe (22).
+        XCTAssertNil(g.moved(id: 1, to: CGPoint(x: 100, y: 380)))
+        XCTAssertNil(g.tick(time: 0.5) { _ in CGPoint(x: 100, y: 380) })
+        XCTAssertEqual(g.moved(id: 1, to: CGPoint(x: 100, y: 376)), .dash)  // dy -24: up = dash in
     }
 
     func testDominantAxisLocksDirection() {

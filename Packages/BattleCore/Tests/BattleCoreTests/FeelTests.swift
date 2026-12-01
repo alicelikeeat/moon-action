@@ -90,6 +90,23 @@ final class FeelTests: XCTestCase {
         XCTAssertTrue(fired.contains(.sidestep(side: 0, dir: 1)), "fires on the first free frame")
     }
 
+    func testNextCardPressedRightAfterTheFirstHitIsQueuedNotDropped() {
+        var b = engine()
+        b.moveGap(to: 1.6, over: 0.01)
+        run(&b, 0.05)
+        b.setHand(side: 0, slot: 0, card: strike)
+        b.setHand(side: 0, slot: 1, card: strike)
+        XCTAssertTrue(b.apply(.play(0), side: 0))
+        let first = b.sides[0].current.action!.times[0]
+        while b.time < first + 1.0 / 60 { b.advance(1.0 / 60) }
+        var ev: [BattleEvent] = []
+        XCTAssertTrue(b.apply(.play(1), side: 0, events: &ev), "pressed early in the card: queued")
+        XCTAssertEqual(ev, [.inputBuffered(side: 0, slot: 1)])
+        let later = run(&b, 1.2)
+        XCTAssertTrue(later.contains { if case .cardPlayed(0, _, 2) = $0 { return true } else { return false } },
+                      "fires on the chain frame as the 2nd combo card")
+    }
+
     // MARK: Cancels
 
     func testTapCancelsIntoSidestepFourFramesAfterTheHit() {

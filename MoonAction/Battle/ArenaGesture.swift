@@ -4,9 +4,10 @@ import Foundation
 /// Pure gesture state machine for the battle arena (no UIKit, unit-testable).
 ///
 /// Rules (first-round tuning values):
-///  * A drag commits as soon as it crosses `swipeThreshold` (30 pt); the dominant axis
+///  * A drag commits as soon as it crosses `swipeThreshold` (22 pt — vanish timing is tight, every point of
+///    travel is latency); the dominant axis
 ///    picks the action (←/→ evade, ↑ dash in, ↓ step back). One action per touch.
-///  * A touch held ≥ `chargeDelay` (0.22 s) that has moved < `chargeSlop` (22 pt) becomes a
+///  * A touch held ≥ `chargeDelay` (0.22 s) that has moved < `chargeSlop` (18 pt) becomes a
 ///    charge and stays a charge until it ends.
 ///  * On lift, an uncommitted touch gets a final displacement check (fast flicks that never
 ///    produced a move event); only a true tap (< threshold, not charging) yields a basic attack.
@@ -22,8 +23,8 @@ struct ArenaGesture {
         case chargeEnd
     }
 
-    static let swipeThreshold: CGFloat = 30
-    static let chargeSlop: CGFloat = 22
+    static let swipeThreshold: CGFloat = 22
+    static let chargeSlop: CGFloat = 18
     static let chargeDelay: Double = 0.22
 
     private struct Track {

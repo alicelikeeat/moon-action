@@ -83,11 +83,12 @@ extension BattleEngine {
         sides[s].combo = c
     }
 
-    /// Input buffer: a card pressed within 0.25 s before the current card's last hit is queued.
+    /// Input buffer: a card pressed once the current card has landed its first hit (or within 0.25 s of its last hit)
+    /// is queued and fires on the first chainable frame — pressing the next card early is never silently dropped.
     mutating func bufferCard(_ s: Int, slot: Int, _ events: inout [BattleEvent]) -> Bool {
         let f = sides[s].current
         guard slot >= 0, slot < 4, let hc = sides[s].hand[slot], f.phase == .acting, let act = f.action, act.card != nil,
-              time < act.lastHitTime, act.lastHitTime - time <= Tune.inputBuffer,
+              time < act.lastHitTime, time >= (act.times.first ?? act.lastHitTime) || act.lastHitTime - time <= Tune.inputBuffer,
               sides[s].ki >= cost(of: hc.card, side: s) else { return false }
         sides[s].combo.buffered = slot
         events.append(.inputBuffered(side: s, slot: slot))
