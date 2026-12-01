@@ -2629,6 +2629,8 @@ final class CoreBattleScreen: Screen {
             ctx.boardUltimate = trackUltimate
             ctx.attackerChest = model(s).chestWorld
             ctx.defenderChest = model(1 - s).chestWorld
+            ctx.attackerRoot = model(s).root.simdWorldPosition
+            ctx.defenderRoot = model(1 - s).root.simdWorldPosition
         }
         if let s = closeUp { ctx.defenderChest = model(1 - s).chestWorld }
         if engine.clash != nil { ctx.clashCenter = (model(0).chestWorld + model(1).chestWorld) / 2 }

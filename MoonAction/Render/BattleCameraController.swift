@@ -68,6 +68,9 @@ final class BattleCameraController {
         var boardTimes: [Double] = []
         var boardUltimate = false
         var attackerChest = SIMD3<Float>(repeating: 0)
+        /// Where the two models actually stand on screen (render offsets included: lunges, dashes, knockback).
+        var attackerRoot: SIMD3<Float>? = nil
+        var defenderRoot: SIMD3<Float>? = nil
     }
 
     /// Feel tuning for the camera (all numbers in one place).
@@ -342,7 +345,7 @@ final class BattleCameraController {
         }
         shake = 0
         var p = pos + shakeOffset
-        p = Self.keepClear(p, of: [c.player, c.enemy])
+        p = Self.keepClear(p, of: [c.attackerRoot ?? c.player, c.defenderRoot ?? c.enemy], clearance: 1.4)
         p = Self.clampToArena(p, margin: Feel.cameraMargin * 0.5)
         let lk = Self.clampToArena(look, margin: 0)
         node.simdPosition = p
@@ -358,16 +361,16 @@ final class BattleCameraController {
     /// Never put the lens inside or right against a fighter (special shots sit close to the attacker; with the pair
     /// at close range the camera could end up in a body — a black silhouette filling the screen). Pushes the camera
     /// out horizontally to `Feel.bodyClearance` from each fighter's body axis.
-    static func keepClear(_ p: SIMD3<Float>, of bodies: [SIMD3<Float>]) -> SIMD3<Float> {
+    static func keepClear(_ p: SIMD3<Float>, of bodies: [SIMD3<Float>], clearance: Float = Feel.bodyClearance) -> SIMD3<Float> {
         var q = p
         for b in bodies {
             var d = SIMD2<Float>(q.x - b.x, q.z - b.z)
             let l = simd_length(d)
             // Only near body height (the rig sits well above the heads).
-            guard l < Feel.bodyClearance, q.y < b.y + 2.6 else { continue }
+            guard l < clearance, q.y < b.y + 2.6 else { continue }
             if l < 1e-3 { d = SIMD2(1, 0) } else { d /= l }
-            q.x = b.x + d.x * Feel.bodyClearance
-            q.z = b.z + d.y * Feel.bodyClearance
+            q.x = b.x + d.x * clearance
+            q.z = b.z + d.y * clearance
         }
         return q
     }

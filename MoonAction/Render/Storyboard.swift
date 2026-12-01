@@ -38,8 +38,9 @@ enum Storyboard {
         let t = c.now
         let start = c.trackStart
         guard t >= start, t < last + tail else { return nil }
-        let a = side == 0 ? c.player : c.enemy
-        let d = side == 0 ? c.enemy : c.player
+        // Where the models really are (render offsets included), not the engine's slots.
+        let a = c.attackerRoot ?? (side == 0 ? c.player : c.enemy)
+        let d = c.defenderRoot ?? (side == 0 ? c.enemy : c.player)
         var fw = d - a
         fw.y = 0
         fw = simd_length(fw) > 1e-3 ? simd_normalize(fw) : (side == 0 ? SIMD3(0, 0, 1) : SIMD3(0, 0, -1))
@@ -55,32 +56,32 @@ enum Storyboard {
         // Shot builders.
         func powerFront(_ i: Int, _ from: Double, _ to: Double) -> Shot {
             let k = u(from, to)
-            let dist = 2.5 - 0.6 * k
-            let pos = ac + fw * dist + sd * 0.95 + SIMD3(0, -0.45 + 0.1 * k, 0)
-            return Shot(index: i, pos: pos, look: ac + SIMD3(0, 0.18, 0), fov: 40 - 4 * k, dutch: -4)
+            let dist = 3.3 - 0.6 * k
+            let pos = ac + fw * dist + sd * 1.3 + SIMD3(0, -0.5 + 0.1 * k, 0)
+            return Shot(index: i, pos: pos, look: ac + SIMD3(0, 0.05, 0), fov: 44 - 4 * k, dutch: -4)
         }
         func overShoulder(_ i: Int, _ from: Double, _ to: Double) -> Shot {
             let k = u(from, to)
-            let pos = ac - fw * (1.7 - 0.3 * k) + sd * 0.7 + SIMD3(0, 0.45, 0)
+            let pos = ac - fw * (2.3 - 0.3 * k) + sd * 0.9 + SIMD3(0, 0.5, 0)
             return Shot(index: i, pos: pos, look: dc + SIMD3(0, -0.1, 0), fov: 44 - 3 * k, dutch: 0)
         }
         func profile(_ i: Int, _ from: Double, _ to: Double) -> Shot {
             let k = u(from, to)
-            let out = max(4.2, gap * 0.8 + 2.6)
+            let out = max(5.0, gap * 0.9 + 3.0)
             let pos = mid + sd * out + fw * (-0.6 + 1.2 * k) + SIMD3(0, 1.45, 0)
             return Shot(index: i, pos: pos, look: mid + fw * (0.4 * k) + SIMD3(0, 1.0, 0), fov: 48, dutch: 0)
         }
         func impact(_ i: Int, _ from: Double, _ to: Double) -> Shot {
             let k = u(from, to)
-            let pos = dc - fw * 1.9 + sd * (1.5 + 0.4 * k) + SIMD3(0, 0.1 - 0.15 * k, 0)
-            return Shot(index: i, pos: pos, look: dc, fov: 38 + 4 * k, dutch: 7)
+            let pos = dc - fw * 2.4 + sd * (2.0 + 0.4 * k) + SIMD3(0, 0.1 - 0.15 * k, 0)
+            return Shot(index: i, pos: pos, look: dc, fov: 42 + 4 * k, dutch: 7)
         }
         func orbit(_ i: Int, _ from: Double, _ to: Double) -> Shot {
             let k = u(from, to)
             let ang = 0.55 - 1.0 * k                       // from front-right round to the right side
             let dir = fw * cos(ang) + sd * sin(ang)
-            let pos = a + dir * 2.6 + SIMD3(0, 0.35, 0)
-            return Shot(index: i, pos: pos, look: ac + SIMD3(0, 0.3, 0), fov: 44, dutch: -6)
+            let pos = a + dir * 3.6 + SIMD3(0, 0.5, 0)
+            return Shot(index: i, pos: pos, look: ac + SIMD3(0, 0.2, 0), fov: 46, dutch: -6)
         }
         func crane(_ i: Int, _ from: Double, _ to: Double) -> Shot {
             let k = u(from, to)
@@ -89,7 +90,7 @@ enum Storyboard {
         }
         func finisher(_ i: Int, _ from: Double, _ to: Double) -> Shot {
             let k = u(from, to)
-            let pos = a - fw * (2.0 + 0.4 * k) - sd * 1.1 + SIMD3(0, 0.75, 0)
+            let pos = a - fw * (2.8 + 0.4 * k) - sd * 1.3 + SIMD3(0, 0.9, 0)
             return Shot(index: i, pos: pos, look: dc + SIMD3(0, 0.1, 0), fov: 46 + 3 * k, dutch: 4)
         }
         func aftermath(_ i: Int, _ from: Double, _ to: Double) -> Shot {
