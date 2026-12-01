@@ -321,6 +321,10 @@ final class CoreBattleScreen: Screen {
         }
         startIntroIfUL()
         if introLeft <= 0 { banner(L10n.isZH ? "中距离开局" : "MID RANGE", size: 16) }
+        // Announcer: "Ready… Go!" as the fight opens (after the UL entrance when there is one).
+        let lead = max(0, introLeft)
+        realDelay(lead + 0.25) { VoiceLines.announce("ready") }
+        realDelay(lead + 1.15) { VoiceLines.announce("go", priority: 4) }
     }
 
     private func addHUD<V: View>(_ view: V, top: Bool) {
@@ -1568,10 +1572,18 @@ final class CoreBattleScreen: Screen {
         return lungeDist[s] * (1 - v * v * (3 - 2 * v))
     }
 
+    /// The voice of the fighter currently out on side `s`.
+    private func vo(_ s: Int) -> VoiceLines.Voice { VoiceLines.voice(for: engine.sides[s].current.def) }
+
     private func handle(_ e: BattleEvent) {
         switch e {
         case .cardPlayed(let s, let card, _):
             lungeQueued[s] = card
+            switch card.kind {
+            case .strike: VoiceLines.attack(vo(s), side: s, other: vo(1 - s))
+            case .blast: VoiceLines.attack(vo(s), side: s, other: vo(1 - s), chance: 0.35)
+            default: break
+            }
             if s == 0 { Sound.play(.card) } else {
                 callout((L10n.isZH ? "对手 · " : "Foe · ") + CoreVisuals.cardName(card), color: CoreVisuals.kindColor(card.kind),
                         symbol: CoreVisuals.kindSymbol(card.kind))
@@ -1593,6 +1605,7 @@ final class CoreBattleScreen: Screen {
             }
             Sound.play(.dodge)
             Sound.play(.charge, pitch: 1.6)
+            VoiceLines.jump(vo(s), side: s, other: vo(1 - s))
         case .shotsCancelled(let s, let meet):
             // Two blasts met mid-air: the enemy's oldest shot bursts against ours.
             let m = model(s), o = model(1 - s)
@@ -1650,6 +1663,7 @@ final class CoreBattleScreen: Screen {
             teleport(s, k: 0.85) { [weak self] in self?.lateral[s] = side * 1.5 }
             popup(L10n.isZH ? "瞬身！" : "VANISH!", over: s, color: Theme.energy, size: 20)
             Sound.play(.dodge)
+            VoiceLines.jump(vo(s), side: s, other: vo(1 - s))
             if s == 0 { Haptics.heavy.impactOccurred(intensity: 0.6) }
         case .whiff(let s):
             model(s).play(Moves.stepBack)
@@ -1674,6 +1688,7 @@ final class CoreBattleScreen: Screen {
             }
             callout((s == 0 ? "" : (L10n.isZH ? "对手 · " : "Foe · ")) + supportText(effect), color: Theme.effect, symbol: "arrow.up.circle.fill")
             Sound.play(.charge)
+            VoiceLines.powerUp(vo(s), side: s, other: vo(1 - s))
         case .armorBreak(let s):
             callout(L10n.isZH ? "霸体 · 无视气弹" : "SUPER ARMOR", color: Theme.accent, symbol: "shield.fill")
             Sound.play(.crack, pitch: 0.7)
@@ -1693,10 +1708,18 @@ final class CoreBattleScreen: Screen {
             cutIn(side: s, title: CoreVisuals.cardName(card), subtitle: kindName + left,
                   color: CoreVisuals.kindColor(card.kind), hold: ult ? 0.7 : 0.45, ultimate: ult)
             Sound.play(ult ? .ultimate : .charge)
+            // The fighter shouts her move's name with the banner.
+            let v = vo(s), o = vo(1 - s)
+            realDelay(0.12) { VoiceLines.special(v, side: s, other: o, ultimate: ult) }
             if s == 0 { Haptics.rigid.impactOccurred() }
         case .ko(let s, _):
             model(s).ko()
             Sound.play(.ko)
+            VoiceLines.ko(vo(s), side: s, other: vo(1 - s))
+            // One fighter left on a team: the announcer calls the final round.
+            if !engine.sides[s].allKO, engine.sides[s].team.filter({ !$0.isKO }).count == 1 {
+                realDelay(1.5) { VoiceLines.announce("final_round") }
+            }
             hitStop = 0.2
             slowUntil = realTime + 0.9
             banner(L10n.isZH ? "击倒！" : "K.O.", size: 34, color: Theme.hpEnemy)
@@ -1835,6 +1858,7 @@ final class CoreBattleScreen: Screen {
             }
         case .rushStarted(let s):
             banner(L10n.isZH ? "升龙冲击！" : "RISING RUSH!", size: 30, color: Theme.accent)
+            VoiceLines.attack(vo(s), side: s, other: vo(1 - s), strong: true)
             let m = model(s)
             m.setAura(3)
             m.play(Moves.powerUp)
@@ -1933,6 +1957,7 @@ final class CoreBattleScreen: Screen {
             let n = engine.ultimatesLeft(side: side)
             callout((side == 0 ? "" : (L10n.isZH ? "对手 · " : "Foe · ")) + (L10n.isZH ? "究极 +1 · 剩余 \(n) 次" : "ULTIMATE +1 · \(n) left"),
                     color: CoreVisuals.kindColor(.ultimate), symbol: "flame.fill")
+            if side == 0 { realDelay(2.6) { VoiceLines.announce("power_up", priority: 2) } }
         case .rushDodged(let side, _):
             popup(L10n.isZH ? "闪过升龙！3 秒无法瞬移" : "RUSH DODGED! NO VANISH 3s", over: side, color: Theme.accent, size: 18)
             Sound.play(.dodge, pitch: 0.8)
@@ -2142,6 +2167,10 @@ final class CoreBattleScreen: Screen {
             if h.kind == .strike { Sound.play(.thud, pitch: h.heavy ? 0.8 : 0.95, volume: h.heavy ? 0.9 : 0.55) }
         default: Sound.play(h.heavy ? .heavy : .hit)
         }
+        // The defender cries out on heavy blows (finishers, launches, big moves); now and then on combo hits.
+        if h.stun != .none {
+            VoiceLines.hurt(vo(d), side: d, other: vo(a), heavy: h.heavy || special)
+        }
         // Damage number: ADV (orange-gold, large) / RES (grey-blue, small) / CRIT!
         var text = Self.grouped.string(from: NSNumber(value: Int(h.damage))) ?? "\(Int(h.damage))"
         var color = UIColor.white
@@ -2333,6 +2362,7 @@ final class CoreBattleScreen: Screen {
         guard !finished else { return }
         finished = true
         let won = winner == 0
+        realDelay(0.5) { VoiceLines.announce(won ? "you_win" : (winner == nil ? "its_a_tie" : "you_lose"), priority: 5) }
         banner(won ? (L10n.isZH ? "胜利" : "VICTORY") : (winner == nil ? (L10n.isZH ? "平局" : "DRAW") : (L10n.isZH ? "战败" : "DEFEAT")),
                size: 40, color: won ? Theme.accent : Theme.hpEnemy)
         if won { model(0).victory() }

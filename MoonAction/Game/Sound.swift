@@ -33,6 +33,16 @@ final class Sound {
     }
     private var voices: [Voice] = []
     private var running = false
+    private struct Speaker {
+        let player: AVAudioPlayerNode
+        let speed: AVAudioUnitVarispeed
+        var busyUntil: Double = 0
+        var priority = 0
+    }
+    private var speakers: [Speaker] = []
+    private var voCache: [String: AVAudioPCMBuffer] = [:]
+    private var voFormat: AVAudioFormat?
+    var voiceEnabled = true
     private var clock: Double { CACurrentMediaTime() }
     var enabled = true
 
@@ -87,6 +97,16 @@ final class Sound {
             engine.connect(v, to: bus, format: format)
             voices.append(Voice(player: p, speed: v))
         }
+        // Voice-over: one channel per fighter side plus the announcer, so a fighter never talks over herself.
+        for _ in 0..<3 {
+            let p = AVAudioPlayerNode(), v = AVAudioUnitVarispeed()
+            engine.attach(p)
+            engine.attach(v)
+            engine.connect(p, to: v, format: format)
+            engine.connect(v, to: bus, format: format)
+            speakers.append(Speaker(player: p, speed: v))
+        }
+        voFormat = format
         try? AVAudioSession.sharedInstance().setCategory(.ambient, options: [.mixWithOthers])
         start()
         NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { _ in
@@ -454,4 +474,45 @@ final class Sound {
             }
         }
     }
+
+    // MARK: - Voice-over
+
+    /// Load a bundled voice line `vo_<name>.wav` (cached).
+    private func voBuffer(_ name: String) -> AVAudioPCMBuffer? {
+        if let b = voCache[name] { return b }
+        guard let format = voFormat, let url = Bundle.main.url(forResource: "vo_\(name)", withExtension: "wav"),
+              let file = try? AVAudioFile(forReading: url),
+              let src = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)),
+              (try? file.read(into: src)) != nil,
+              let dst = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: src.frameLength),
+              let a = src.floatChannelData?[0], let b = dst.floatChannelData?[0] else { return nil }
+        for k in 0..<Int(src.frameLength) { b[k] = a[k] }
+        dst.frameLength = src.frameLength
+        voCache[name] = dst
+        return dst
+    }
+
+    /// Speak `vo_<name>` on `channel` (0/1 = fighter sides, 2 = announcer). A line only cuts in over one of lower
+    /// priority; otherwise it is dropped while the channel is talking. Returns whether it played.
+    @discardableResult
+    func speak(_ name: String, channel: Int, priority: Int, pitch: Float = 1, volume: Float = 1) -> Bool {
+        guard enabled, voiceEnabled, speakers.indices.contains(channel), let buf = voBuffer(name) else { return false }
+        if !engine.isRunning { start() }
+        guard running else { return false }
+        let now = clock
+        let ch = speakers[channel]
+        if ch.busyUntil > now && priority <= ch.priority { return false }
+        let rate = max(0.7, min(1.4, pitch))
+        ch.speed.rate = rate
+        ch.player.volume = max(0, min(1, volume))
+        ch.player.stop()
+        ch.player.scheduleBuffer(buf, at: nil, options: [], completionHandler: nil)
+        ch.player.play()
+        speakers[channel].busyUntil = now + Double(buf.frameLength) / Double(Sound.rate) / Double(rate)
+        speakers[channel].priority = priority
+        return true
+    }
+
+    /// True while a fighter / announcer channel is still talking.
+    func speaking(_ channel: Int) -> Bool { speakers.indices.contains(channel) && speakers[channel].busyUntil > clock }
 }

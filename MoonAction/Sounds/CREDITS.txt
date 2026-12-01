@@ -1,4 +1,4 @@
-All sound effects (sfx_*.wav) are CC0 1.0 (public domain, no attribution required):
+All sound effects (sfx_*.wav) and voice lines (vo_*.wav) are CC0 1.0 (public domain, no attribution required):
 http://creativecommons.org/publicdomain/zero/1.0/
 
 - hit / crack / slap / heavy / thud: "37 hits/punches" by Independent.nu (OpenGameArt, CC0)
@@ -11,3 +11,10 @@ http://creativecommons.org/publicdomain/zero/1.0/
   Interface Sounds packs (CC0)
 
 Converted to 44.1 kHz mono WAV: leading silence trimmed, cut to length, faded and peak-normalised for the game.
+
+Voice-over (English, female):
+- vo_0_* / vo_1_* / vo_2_* (attack, damaged, jump, move-name shouts): "Female RPG Voice Starter Pack" by Cici Fyre
+  (OpenGameArt, CC0) https://opengameart.org/content/female-rpg-voice-starter-pack
+- vo_ann_* (announcer: ready, go, final round, you win…): Kenney "Voiceover Pack" female voice (CC0)
+  https://opengameart.org/content/voiceover-pack-40-lines  /  www.kenney.nl
+Converted to 44.1 kHz mono WAV, leading silence trimmed, loudness-normalised.

@@ -1,3 +1,9 @@
+## 角色配音 · Fighter voices
+- 所有角色都配上了英文女声（CC0 免版权录音）：出拳时的喝声、受重击 / 被击飞时的痛呼、冲刺 / 瞬身时的短促发力声、强化卡的蓄力声、倒下时的惨叫；必杀和究极在横幅出现时会喊出招式名（Fire! / Blizzard! / Hellstorm! / Tornado!…，每个角色有自己的招式名）。三种声线分配给全部角色，并带有各自的音高差异；双方同声线时对手自动变调区分；连招中按节奏触发，不会每一下都喊
+  Every fighter now has an English female voice (CC0 recordings): attack shouts, pain cries on heavy hits and launches, short efforts on dashes and vanishes, a power-up call on support cards and a cry on K.O. Specials and ultimates shout the move's name with the banner (Fire! / Blizzard! / Hellstorm! / Tornado!…, each fighter has her own). Three voices are spread across the roster with per-fighter pitch; when both sides share a voice the opponent's is shifted; combos are throttled so not every blow shouts
+- 新增女声播报员：开场 "Ready… Go!"、队伍只剩最后一人时 "Final round"、获得究极次数时 "Power up"、结算 "You win / You lose / It's a tie"
+  A female announcer: "Ready… Go!" at the start, "Final round" when a team is down to its last fighter, "Power up" on an ultimate charge, and "You win / You lose / It's a tie" at the end
+
 ## 跟随视角 · Follow camera
 - 暂停菜单 → 自定义视角新增"视角模式"：固定（原来的视角）/ 跟随我方 / 跟随对手。跟随模式下镜头锁定所选角色，骑在其身后、沿着双方连线随战斗转动，跟随冲刺、击飞、侧移；距离、高度、左右、视野滑杆同样生效；必杀 / 究极等演出镜头不受影响；设置会保存
   Pause menu → Camera view adds a mode: Fixed (the original rig) / Follow me / Follow foe. In follow mode the camera locks onto the chosen fighter and rides behind them along the line to the opponent, turning with the fight and following dashes, knockbacks and side-steps; the distance / height / side / FOV sliders still apply; special / ultimate shots are unaffected; the setting is saved
