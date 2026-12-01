@@ -26,7 +26,7 @@ enum VoiceLines {
         "ivy": ("twister", "cyclone"),
     ]
 
-    private static func elementShouts(_ e: Element) -> (String, String) {
+    private static func elementShouts(_ e: BattleCore.Element) -> (String, String) {
         switch e {
         case .red: return ("fire", "hellstorm")
         case .yel: return ("hex", "cyclone")
