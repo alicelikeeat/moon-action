@@ -69,11 +69,17 @@ enum Storyboard {
             let pos = ac - fw * (3.0 - 0.3 * k) + sd * 1.3 + SIMD3(0, 0.7, 0)
             return Shot(index: i, pos: pos, look: dc + SIMD3(0, -0.1, 0), fov: 44 - 3 * k, dutch: 0)
         }
+        // Two-shot. The screen is portrait (~23° across): side-on only fits both fighters when they're close; at
+        // range, frame along their line instead — high ¾ behind the caster, the target ahead, dollying in.
         func profile(_ i: Int, _ from: Double, _ to: Double) -> Shot {
             let k = u(from, to)
-            let out = max(5.0, gap * 0.9 + 3.0)
-            let pos = mid + sd * out + fw * (-0.6 + 1.2 * k) + SIMD3(0, 1.45, 0)
-            return Shot(index: i, pos: pos, look: mid + fw * (0.4 * k) + SIMD3(0, 1.0, 0), fov: 48, dutch: 0)
+            if gap < 3 {
+                let out = max(5.0, 2.5 * (gap + 1.4))
+                let pos = mid + sd * out + fw * (-0.4 + 0.8 * k) + SIMD3(0, 1.45, 0)
+                return Shot(index: i, pos: pos, look: mid + fw * (0.3 * k) + SIMD3(0, 1.0, 0), fov: 48, dutch: 0)
+            }
+            let pos = a - fw * (3.4 - 1.0 * k) + sd * 1.7 + SIMD3(0, 2.3, 0)
+            return Shot(index: i, pos: pos, look: a + (d - a) * 0.6 + SIMD3(0, 0.9, 0), fov: 50, dutch: 0)
         }
         func impact(_ i: Int, _ from: Double, _ to: Double) -> Shot {
             let k = u(from, to)
