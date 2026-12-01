@@ -1,3 +1,11 @@
+## 飞行与冲刺时整个人物倾斜 · Whole-body lean in flight and dashes
+- 新增程序化倾斜：根据人物移动速度自动倾斜整个模型（以腰部为轴）——前冲 / 飞行时身体大幅前倾，横移时向移动方向侧倾，被击飞时上身后仰；进入动作时快速倾斜，结束后平缓回正。导入的模型同样生效
+  Procedural lean: the whole model tilts from its speed (pivoting at the hips) — far forward when dashing / flying, banking into sideways moves, thrown back when knocked away; it leans in fast and settles smoothly. Works on imported models too
+- 冲刺 / 爆冲期间强制保持各流派的飞行倾角（拳击 54°、踢技 60°、力量型 34°、武术 46°、舞者 63°）
+  During lunges and bursts each style holds its flight tilt (boxer 54°, kicker 60°, brawler 34°, artist 46°, dancer 63°)
+- 重新设计五种飞行姿势：一条贯穿头—脊—脚的动作线、左右肢体不对称、头部反向转动保持看向对手、四肢像受风阻一样拖在身后
+  Five flight poses redesigned: one line of action from head through spine to trailing feet, asymmetric limbs, the head counter-rotated to keep eyes on the target, limbs trailing like drag
+
 ## 每张卡都有前冲 · 各流派的飞行 / 前冲 / 爆冲动作 · Every card lunges; per-style flight, lunge and burst
 - 每打出一张卡都会先前冲：拳卡、气弹、必杀、究极、辅助卡都会向前冲出一段再回位，同时燃起气场、扬起冲击环
   Every card now opens with a forward lunge — strike, blast, special, ultimate and support — with an aura flare and a shock ring

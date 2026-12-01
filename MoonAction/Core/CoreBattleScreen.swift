@@ -57,6 +57,14 @@ final class CoreBattleScreen: Screen {
     private var lungeStart: [Double] = [-10, -10]
     private var lungeDist: [Float] = [0, 0]
     private var lungeQueued: [ArtsCard?] = [nil, nil]
+    /// Procedural lean (whole model, pivoting at the hips): pitch from forward speed, roll from sideways speed; flight
+    /// windows force the style's flight tilt. Smoothed so the body leans into a move and settles after it.
+    private var leanPrev: [SIMD3<Float>?] = [nil, nil]
+    private var leanVel: [SIMD3<Float>] = [.zero, .zero]
+    private var leanPitch: [Float] = [0, 0]
+    private var leanRoll: [Float] = [0, 0]
+    private var flightUntil: [Double] = [0, 0]
+    private var flightTilt: [Float] = [0, 0]
     private var shotCount = [0, 0]
     private let speedLineView = SpeedLinesView()
     private var gesture = ArenaGesture()
@@ -351,7 +359,8 @@ final class CoreBattleScreen: Screen {
         var ev = engine.advance(dt * scale)
         // Special demos (CI screenshots): the opponent stands still so the special plays out unbroken.
         // Stage demos too: nobody attacks, the screenshot shows the stage itself.
-        if !(Demo.mode?.hasPrefix("sp-") ?? false) && Demo.arenaOverride == nil { ai.update(&engine, &ev) }
+        let staged = (Demo.mode?.hasPrefix("sp-") ?? false) || (Demo.mode?.hasPrefix("fly-") ?? false)
+        if !staged && Demo.arenaOverride == nil { ai.update(&engine, &ev) }
         if hud.auto { autoAI.update(&engine, &ev) }
         if !hud.auto, let a = gesture.tick(time: realTime, location: { [weak self] id in self?.liveTouches[id]?.location(in: self?.ui) }) {
             perform(a)
@@ -448,6 +457,16 @@ final class CoreBattleScreen: Screen {
     }
 
     private func demoSpecial() {
+        if let mode = Demo.mode, mode.hasPrefix("fly-"), !demoSpecialPlayed, engine.time > 1.2,
+           let n = Int(mode.dropFirst(4)), let style = FightStyle(rawValue: n) {
+            demoSpecialPlayed = true
+            for s in 0..<2 {
+                model(s).play(style.flight)
+                flightUntil[s] = engine.time + 1000
+                flightTilt[s] = style.flightPitch
+            }
+            return
+        }
         guard let mode = Demo.mode, mode.hasPrefix("sp-"), !demoSpecialPlayed, engine.time > 1.2,
               engine.sides[0].current.action == nil, engine.sides[1].current.action == nil else { return }
         demoSpecialPlayed = true
@@ -1268,6 +1287,8 @@ final class CoreBattleScreen: Screen {
         case .support: lungeDist[s] = 0.5
         }
         lungeStart[s] = engine.time
+        flightUntil[s] = engine.time + 0.2
+        flightTilt[s] = style.flightPitch * 0.55
         // Specials / ultimates / supports stage their own body animation; strikes and blasts snap into the style's lunge
         // pose (their first blow / shot takes over from it).
         if card.kind == .strike || card.kind == .blast { m.play(style.forwardLunge) }
@@ -1300,6 +1321,8 @@ final class CoreBattleScreen: Screen {
             let m = model(s)
             let style = FightStyle.of(m.def)
             m.play(duration >= 0.16 ? style.burst : style.forwardLunge)
+            flightUntil[s] = engine.time + duration + 0.04
+            flightTilt[s] = duration >= 0.16 ? style.flightPitch : style.flightPitch * 0.7
             m.afterimage(in: fx)
             dashAura(s, duration: duration)
             if s == 0 {
@@ -1904,8 +1927,42 @@ final class CoreBattleScreen: Screen {
                 DashFX.skid(at: p, back: simd_length(bk) > 1e-3 ? simd_normalize(bk) : SIMD3(0, 0, 1), in: fx)
                 cam.shake = max(cam.shake, 0.04)
             }
-            m.root.simdEulerAngles = SIMD3(0, atan2(o.x - p.x, o.z - p.z), 0)
+            applyLean(s, m: m, p: p, o: o, dt: dt)
         }
+    }
+
+    /// Tilt the whole model out along its motion: forward speed → pitch (flying / dashing leans far forward, knockback
+    /// throws the upper body back), sideways speed → bank. Pivot at the hips so the body tips around its centre.
+    private func applyLean(_ s: Int, m: FighterModel, p: SIMD3<Float>, o: SIMD3<Float>, dt: Float) {
+        let yaw = atan2(o.x - p.x, o.z - p.z)
+        var fw = o - p
+        fw.y = 0
+        fw = simd_length(fw) > 1e-3 ? simd_normalize(fw) : SIMD3(0, 0, 1)
+        let right = SIMD3<Float>(fw.z, 0, -fw.x)
+        if dt > 1e-4, let prev = leanPrev[s] {
+            var v = (p - prev) / dt
+            v.y = 0
+            // Teleports / blinks jump the position: ignore impossible speeds.
+            if simd_length(v) < 45 { leanVel[s] += (v - leanVel[s]) * min(1, dt * 18) }
+        }
+        leanPrev[s] = p
+        let fwd = simd_dot(leanVel[s], fw)
+        let side = simd_dot(leanVel[s], right)
+        var pitch = max(-0.5, min(1.05, fwd * 0.085))
+        let roll = max(-0.45, min(0.45, -side * 0.07))
+        if engine.time < flightUntil[s] { pitch = max(pitch, flightTilt[s]) }
+        if engine.sides[s].current.isKO { pitch = 0 }
+        // Lean in fast, settle slower.
+        let rate: Float = abs(pitch) > abs(leanPitch[s]) ? 16 : 7
+        leanPitch[s] += (pitch - leanPitch[s]) * min(1, dt * rate)
+        leanRoll[s] += (roll - leanRoll[s]) * min(1, dt * 8)
+        let q = simd_quatf(angle: yaw, axis: SIMD3(0, 1, 0))
+            * simd_quatf(angle: leanPitch[s], axis: SIMD3(1, 0, 0))
+            * simd_quatf(angle: leanRoll[s], axis: SIMD3(0, 0, 1))
+        m.root.simdOrientation = q
+        // Keep the hips in place: rotate about a pivot ~1 m up the body instead of the feet.
+        let pivot = SIMD3<Float>(0, 1.0 * m.root.simdScale.y, 0)
+        m.root.simdPosition += pivot - q.act(pivot)
     }
 
     private func camScale(_ p: SIMD3<Float>) -> CGFloat {
