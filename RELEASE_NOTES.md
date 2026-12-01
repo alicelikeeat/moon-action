@@ -1,3 +1,13 @@
+## 音效重做 · 必杀镜头稳定 · Sound redesign; steady special camera
+- 音效全部重新合成（44.1 kHz）：每个音效由多层组成——瞬态咔哒声、音高下坠的主体、经过滤波的噪声尾音、低频冲击；使用带通 / 低通 / 高通滤波的白、粉、棕噪声和扫频振荡器，加软饱和让声音更有分量；每个音效生成 3 个变体轮流播放并带轻微随机音高，连击不再像机关枪
+  All sound effects re-synthesised at 44.1 kHz from layers — transient click, pitch-dropping body, filtered-noise tail, sub thump — using filtered white / pink / brown noise, swept oscillators and soft saturation; 3 variants per sound, round-robined with a little random pitch so combos don't machine-gun
+- 混音：短混响 + 压缩限幅，多个打击声叠加不再破音；16 个发声通道，满了才替换最早的声音，不会把刚响起的声音切掉
+  Mix: short room reverb + compression / limiting so stacked hits don't clip; 16 voices, stealing only the oldest so fresh sounds are never cut
+- 必杀 / 究极镜头：整个招式只用一个稳定的侧面镜头，从靠近施法者缓慢拉远到能看到目标，进出都用柔和的弹簧过渡；不再在特写、远景、受击方之间来回切换，也不再慢放跳变
+  Special / ultimate camera: one steady side shot for the whole move that slowly dollies out from the attacker to include the target, with soft spring in / out — no more cutting between close-up, wide and defender shots, no time-scale jumps
+- 位移类必杀（瞬身连打、陨石冲击）从一开始就用远景，不再中途切换；距离区间变化时镜头要稳定 0.6 秒才切换机位，必杀期间和结束后不切换
+  Moving specials (phantom flurry, meteor leap) use the wide shot from the first frame; the rig changes distance zone only after the zone has held 0.6 s, never during or right after a special
+
 ## 动作手感：放慢出招、加入节奏与跟随 · Move feel: slower blows, rhythm and follow-through
 - 分析：拳卡每击间隔只有 6 帧（0.1 秒），每个出招动画被压缩 1.2–1.5 倍，蓄力只剩约 3 帧，上一招还没收势下一招就开始；收招回到架势只有 0.06–0.10 秒；连击中每一下受击都在 0.02 秒内硬切；全身关节同一时刻到位；击打间隔完全均匀——这些叠加起来就是"太快、僵硬"
   Analysis: strike blows were only 6 frames (0.1 s) apart, so every blow clip was squeezed 1.2–1.5× (wind-up ≈ 3 frames) and cut before its follow-through; the return to guard took only 0.06–0.10 s; every inner hit reaction cut in within 0.02 s; all joints arrived at once; and the spacing was perfectly even — together: "too fast and stiff"

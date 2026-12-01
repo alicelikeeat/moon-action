@@ -1,46 +1,30 @@
 import SceneKit
 import simd
 
-/// Data-driven special / ultimate camera: a list of shots, each held until a point in the move (end of the cut-in,
-/// last hit, or a time after it). The controller springs between shots, so there are no hard cuts.
+/// Data-driven special / ultimate camera. One steady side-on shot holds the whole move (cut-in, release, hits)
+/// and only dollies: it starts nearer the attacker and slowly widens to take in the target. Cutting between several
+/// shots inside a 1–2 s move read as the view "jumping around", so a track is now a single shot with a dolly.
 struct CameraTrack {
-    enum Anchor { case attacker, defender }
-    enum Look { case attackerChest, defenderChest, midpoint }
-    enum Until { case cinematicEnd, lastHit, afterLastHit(Double) }
-
     struct Shot {
-        let until: Until
-        /// Offset from the anchor in its frame: x = side (away from the screen centre), y = up, z = toward the opponent.
-        let offset: SIMD3<Float>
-        let anchor: Anchor
-        let look: Look
-        let fov: Float
-        /// Time scale while this shot runs (the battle screen multiplies its rate by it).
-        let timeScale: Double
+        /// Offset from the attacker: x = side (same screen side all move long), y = up, z = toward the opponent.
+        let start: SIMD3<Float>
+        let end: SIMD3<Float>
+        /// Look target blend: 0 = attacker's chest, 1 = midpoint of the fighters.
+        let lookStart: Float
+        let lookEnd: Float
+        let fovStart: Float
+        let fovEnd: Float
     }
 
-    let shots: [Shot]
+    let shot: Shot
 
-    /// Low close-up on the cut-in → wide release showing the whole move → finish on the defender (brief slow-mo)
-    /// → the rig takes over again (spring, ~0.25 s).
-    static let special = CameraTrack(shots: [
-        Shot(until: .cinematicEnd, offset: SIMD3(1.35, 0.3, 1.9), anchor: .attacker, look: .attackerChest, fov: 38, timeScale: 1),
-        Shot(until: .lastHit, offset: SIMD3(4.3, 1.8, -1.3), anchor: .attacker, look: .midpoint, fov: 55, timeScale: 1),
-        Shot(until: .afterLastHit(0.16), offset: SIMD3(2.4, 0.9, 2.2), anchor: .defender, look: .defenderChest, fov: 44, timeScale: 0.6),
-        Shot(until: .afterLastHit(0.4), offset: SIMD3(2.6, 1.0, 2.4), anchor: .defender, look: .defenderChest, fov: 46, timeScale: 1),
-    ])
+    static let special = CameraTrack(shot: Shot(start: SIMD3(2.3, 1.0, 0.6), end: SIMD3(3.6, 1.5, -1.2),
+                                                lookStart: 0.25, lookEnd: 0.6, fovStart: 44, fovEnd: 52))
 
-    func shot(at now: Double, cinematicEnd: Double, lastHit: Double) -> Shot? {
-        for s in shots {
-            let end: Double
-            switch s.until {
-            case .cinematicEnd: end = cinematicEnd
-            case .lastHit: end = lastHit
-            case .afterLastHit(let d): end = lastHit + d
-            }
-            if now < end { return s }
-        }
-        return nil
+    /// Dolly progress 0…1 from the start of the move to its last hit (smoothstep).
+    static func progress(now: Double, start: Double, lastHit: Double) -> Float {
+        let u = Float(max(0, min(1, (now - start) / max(0.3, lastHit - start))))
+        return u * u * (3 - 2 * u)
     }
 }
 
@@ -74,8 +58,8 @@ final class BattleCameraController {
         var wide = false
         /// Distance zone (0 close, 1 mid, 2 long) — picks the over-the-shoulder rig.
         var zone = 1
-        /// Special track timing (engine time): end of the cut-in and the last hit.
-        var trackCinematicEnd: Double = 0
+        /// Special track timing (engine time): start of the move and its last hit.
+        var trackStart: Double = 0
         var trackLastHit: Double = 0
         /// Defender's chest during a special (look target of the finish shot).
         var defenderChest = SIMD3<Float>(repeating: 0)
@@ -90,7 +74,7 @@ final class BattleCameraController {
         static let zoneDutch: [Float] = [6.5, 0, 0]
         /// Springs (critically damped): rig position, special track, lagging side-step follow, FOV, Dutch tilt.
         static let rigOmega: Float = 4.5
-        static let trackOmega: Float = 8
+        static let trackOmega: Float = 3.2       // gentle in / out of the special shot (no whip)
         static let followOmega: Float = 2.6
         static let fovOmega: Float = 8
         static let dutchOmega: Float = 6
@@ -127,7 +111,8 @@ final class BattleCameraController {
     var kick = SIMD3<Float>(repeating: 0)
 
     private var dashUntil: Double = 0
-    private(set) var trackTimeScale: Double = 1
+    /// Kept for the battle screen's rate (tracks no longer change time scale).
+    let trackTimeScale: Double = 1
     let track = CameraTrack.special
 
     /// FOV presets (kept for callers).
@@ -233,7 +218,6 @@ final class BattleCameraController {
     private func driftTarget(_ c: Context) -> SIMD3<Float> { SIMD3((c.player.x + c.enemy.x) * 0.25, 0, 0) }
 
     private func target(_ c: Context) -> (pos: SIMD3<Float>, look: SIMD3<Float>, fov: Float, dutch: Float) {
-        trackTimeScale = 1
         let p = c.player, e = c.enemy
         // Fixed rig axis: the arena's z axis (player side → enemy side). Side-steps / vanishes shift the fighters
         // on screen but never rotate the camera around them.
@@ -255,22 +239,19 @@ final class BattleCameraController {
             let mid = (p + e) / 2
             return (mid + SIMD3(4.6, 2.0, -0.6), mid + SIMD3(0, 1.2, 0), 55, 0)
         }
-        // Special / ultimate: camera track (cut-in close-up → wide release → finish on the defender).
-        if let s = c.closeUpSide, let shot = track.shot(at: c.now, cinematicEnd: c.trackCinematicEnd, lastHit: c.trackLastHit) {
-            let att = s == 0 ? p : e, def = s == 0 ? e : p
-            let fw = s == 0 ? f : -f                 // attacker → defender
-            let side = s == 0 ? right : -right       // always the same screen side for each attacker
-            let anchor = shot.anchor == .attacker ? att : def
-            let toward = shot.anchor == .attacker ? fw : -fw
-            let camPos = anchor + side * shot.offset.x + SIMD3(0, shot.offset.y, 0) + toward * shot.offset.z
-            let lookAt: SIMD3<Float>
-            switch shot.look {
-            case .attackerChest: lookAt = c.closeUpChest + fw * 0.4 + SIMD3(0, 0.2, 0)
-            case .defenderChest: lookAt = c.defenderChest
-            case .midpoint: lookAt = (att + def) / 2 + SIMD3(0, 1.0, 0)
-            }
-            trackTimeScale = shot.timeScale
-            return (camPos, lookAt, shot.fov, 0)
+        // Special / ultimate: one steady side-on shot that slowly dollies out (CameraTrack).
+        if let side = c.closeUpSide {
+            let att = side == 0 ? p : e, def = side == 0 ? e : p
+            let fw = side == 0 ? f : -f                 // attacker → defender
+            let sd = side == 0 ? right : -right         // always the same screen side for each attacker
+            let sh = track.shot
+            let k = CameraTrack.progress(now: c.now, start: c.trackStart, lastHit: c.trackLastHit)
+            let off = sh.start + (sh.end - sh.start) * k
+            let camPos = att + sd * off.x + SIMD3(0, off.y, 0) + fw * off.z
+            let chest = c.closeUpChest + SIMD3(0, 0.1, 0)
+            let mid = (att + def) / 2 + SIMD3(0, 1.0, 0)
+            let lw = sh.lookStart + (sh.lookEnd - sh.lookStart) * k
+            return (camPos, chest + (mid - chest) * lw, sh.fovStart + (sh.fovEnd - sh.fovStart) * k, 0)
         }
         // Rig: pulled back and above, looking down, so the whole player stands at screen centre above the card row
         // and the opponent sits just right of centre, further up. Distance / height / FOV / Dutch follow the zone.

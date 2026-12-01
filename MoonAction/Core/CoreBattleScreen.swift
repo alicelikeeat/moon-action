@@ -34,7 +34,12 @@ final class CoreBattleScreen: Screen {
     private var pvSlowUntil: Double = 0
     /// Special camera track in progress (side, end of the cut-in, last hit; engine time).
     private var trackSide: Int?
-    private var trackCinematicEnd: Double = 0
+    private var trackStart: Double = 0
+    /// Camera zone with hysteresis: the rig changes zone only after the engine zone has held for a moment and never
+    /// during / right after a special (knockbacks change zones constantly; the view should not breathe with each).
+    private var camZone = 1
+    private var camZoneCandidate = 1
+    private var camZoneSince: Double = 0
     private var trackLastHit: Double = 0
     private var slowUntil: Double = 0
     private let cam = BattleCameraController()
@@ -2019,35 +2024,54 @@ final class CoreBattleScreen: Screen {
         var chest = SIMD3<Float>(repeating: 0)
         // Special / ultimate camera track: from the cut-in to just after the last hit. Specials staged with their own
         // wide shot (meteor leap, phantom flurry) skip it.
-        if realTime < wideCamUntil {
-            trackSide = nil
-        } else {
+        do {
             for s in 0..<2 {
                 if let act = engine.sides[s].current.action, act.kind == .special || act.kind == .ultimate {
-                    trackSide = s
-                    trackCinematicEnd = act.times.first ?? act.start
-                    trackLastHit = act.lastHitTime
+                    // Latch once per move: the shot keeps its side and timing for the whole special.
+                    if trackSide != s || trackStart != act.start {
+                        trackSide = s
+                        trackStart = act.start
+                        trackLastHit = act.lastHitTime
+                    }
                 }
             }
         }
-        if let s = trackSide, engine.time < trackLastHit + 0.4 {
+        // Staged specials that move the fighters (phantom blink flurry, meteor leap) use the wide shot for the WHOLE move
+        // instead of starting on the side shot and switching halfway.
+        var stagedWide = false
+        if let s = trackSide, let st = Self.specialStyle[engine.sides[s].current.def.id], st == .phantom || st == .meteor {
+            stagedWide = engine.time < trackLastHit + 0.5
+        }
+        if let s = trackSide, engine.time < trackLastHit + 0.5, !stagedWide {
             closeUp = s
             // Ignore the render-only lift (meteor leap): the camera keeps the ground framing.
             chest = model(s).chestWorld - SIMD3(0, lift[s], 0)
-        } else {
+        } else if engine.time >= trackLastHit + 0.5 {
             trackSide = nil
         }
         var ctx = BattleCameraController.Context(player: worldPos(0), enemy: worldPos(1), gap: visualGap, comboW: comboW, guardW: guardW,
                                                  closeUpSide: closeUp, closeUpChest: chest, now: engine.time,
                                                  playerScale: model(0).def.look.height)
-        ctx.zone = engine.zone.rawValue
-        ctx.trackCinematicEnd = trackCinematicEnd
+        ctx.zone = cameraZone()
+        ctx.trackStart = trackStart
         ctx.trackLastHit = trackLastHit
         if let s = closeUp { ctx.defenderChest = model(1 - s).chestWorld }
         if engine.clash != nil { ctx.clashCenter = (model(0).chestWorld + model(1).chestWorld) / 2 }
         ctx.rush = engine.rush?.landed == true || realTime < rushCamUntil
-        ctx.wide = realTime < wideCamUntil
+        ctx.wide = realTime < wideCamUntil || stagedWide
         return ctx
+    }
+
+    private func cameraZone() -> Int {
+        let z = engine.zone.rawValue
+        if z != camZoneCandidate {
+            camZoneCandidate = z
+            camZoneSince = engine.time
+        }
+        let settled = engine.time - camZoneSince > 0.6
+        let calm = trackSide == nil && engine.time > trackLastHit + 0.8
+        if settled && calm { camZone = camZoneCandidate }
+        return camZone
     }
 
     private func snapCamera() {
