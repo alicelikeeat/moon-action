@@ -816,6 +816,19 @@ struct CorePauseOverlay: View {
                     }
                 }
             }
+            // Follow camera: lock onto one fighter (yours or the opponent) and ride behind them.
+            HStack(spacing: 8) {
+                SwiftUI.Text(L10n.isZH ? "视角模式" : "Mode").font(.system(size: 13)).frame(width: 64, alignment: .leading)
+                Button(L10n.isZH ? "固定" : "Fixed") { cam.follow = false; Haptics.select() }
+                    .font(.system(size: 12, weight: .semibold))
+                    .lgButton(prominent: !cam.follow, tint: !cam.follow ? .white : nil)
+                Button(L10n.isZH ? "跟随我方" : "Follow me") { cam.follow = true; cam.followSide = 0; Haptics.select() }
+                    .font(.system(size: 12, weight: .semibold))
+                    .lgButton(prominent: cam.follow && cam.followSide == 0, tint: cam.follow && cam.followSide == 0 ? .white : nil)
+                Button(L10n.isZH ? "跟随对手" : "Follow foe") { cam.follow = true; cam.followSide = 1; Haptics.select() }
+                    .font(.system(size: 12, weight: .semibold))
+                    .lgButton(prominent: cam.follow && cam.followSide == 1, tint: cam.follow && cam.followSide == 1 ? .white : nil)
+            }
             slider(L10n.isZH ? "距离" : "Distance", $cam.distance, 0.5...1.7, "×%.2f")
             slider(L10n.isZH ? "高度" : "Height", $cam.height, 0.4...1.8, "×%.2f")
             slider(L10n.isZH ? "左右" : "Side", $cam.side, -2...2, "%+.1f m")

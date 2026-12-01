@@ -1,3 +1,7 @@
+## 跟随视角 · Follow camera
+- 暂停菜单 → 自定义视角新增"视角模式"：固定（原来的视角）/ 跟随我方 / 跟随对手。跟随模式下镜头锁定所选角色，骑在其身后、沿着双方连线随战斗转动，跟随冲刺、击飞、侧移；距离、高度、左右、视野滑杆同样生效；必杀 / 究极等演出镜头不受影响；设置会保存
+  Pause menu → Camera view adds a mode: Fixed (the original rig) / Follow me / Follow foe. In follow mode the camera locks onto the chosen fighter and rides behind them along the line to the opponent, turning with the fight and following dashes, knockbacks and side-steps; the distance / height / side / FOV sliders still apply; special / ultimate shots are unaffected; the setting is saved
+
 ## 格斗音效更换 · Fighting sound effects
 - 拳脚打击换成专门的格斗打击录音（OpenGameArt 上的 CC0 "37 hits/punches"）：轻拳 5 种、关节脆响 4 种、拍击 4 种、重拳 5 种、闷击 5 种，按音色分析分组并去掉开头静音；挥拳风声换成真实录音（3 种）；能量重击换成 lentikula 的法术冲击音（3 种）。全部为 CC0，可商用无需署名
   Punches and kicks now use a dedicated fighting-hit recording set (CC0 "37 hits/punches" on OpenGameArt): 5 light, 4 snap, 4 slap, 5 heavy and 5 thud takes, grouped by measured tone with the leading silence trimmed; swings use real recorded swishes (3); big energy impacts use lentikula's spell impacts (3). All CC0, commercial use without attribution

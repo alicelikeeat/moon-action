@@ -17,6 +17,11 @@ final class CameraSettings: ObservableObject {
     @Published var fov: Double { didSet { save() } }
     /// Screen shake on hits.
     @Published var shake: Bool { didSet { save() } }
+    /// Follow camera: rides behind the locked fighter along the line to the opponent (turns with the fight)
+    /// instead of the fixed arena rig.
+    @Published var follow: Bool { didSet { save() } }
+    /// Fighter the follow camera locks onto: 0 = your fighter, 1 = the opponent.
+    @Published var followSide: Int { didSet { save() } }
 
     struct Preset: Identifiable {
         let id: String
@@ -42,10 +47,13 @@ final class CameraSettings: ObservableObject {
         side = d["side"] as? Double ?? 0
         fov = d["fov"] as? Double ?? 48
         shake = d["shake"] as? Bool ?? true
+        follow = d["follow"] as? Bool ?? false
+        followSide = d["followSide"] as? Int ?? 0
     }
 
     private func save() {
-        UserDefaults.standard.set(["distance": distance, "height": height, "side": side, "fov": fov, "shake": shake], forKey: key)
+        UserDefaults.standard.set(["distance": distance, "height": height, "side": side, "fov": fov, "shake": shake,
+                                   "follow": follow, "followSide": followSide], forKey: key)
     }
 
     func apply(_ p: Preset) {
@@ -55,5 +63,9 @@ final class CameraSettings: ObservableObject {
         fov = p.fov
     }
 
-    func reset() { apply(Self.presets[0]) }
+    func reset() {
+        apply(Self.presets[0])
+        follow = false
+        followSide = 0
+    }
 }

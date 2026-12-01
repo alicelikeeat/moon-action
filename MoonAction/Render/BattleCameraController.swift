@@ -273,6 +273,23 @@ final class BattleCameraController {
             let lw = sh.lookStart + (sh.lookEnd - sh.lookStart) * k
             return (camPos, chest + (mid - chest) * lw, sh.fovStart + (sh.fovEnd - sh.fovStart) * k, 0)
         }
+        // Follow camera: lock onto one fighter and ride behind them along the line to the opponent (turns with the
+        // fight, follows dashes / knockbacks / side-steps); the user's distance / height / side / FOV still apply.
+        let user0 = CameraSettings.shared
+        if user0.follow {
+            let lockA = user0.followSide == 0 ? p : e
+            let other = user0.followSide == 0 ? e : p
+            var dir = other - lockA
+            dir.y = 0
+            dir = simd_length(dir) > 1e-3 ? simd_normalize(dir) : (user0.followSide == 0 ? f : -f)
+            let sideV = SIMD3<Float>(dir.z, 0, -dir.x)           // right of the travel line
+            let k = max(1, c.playerScale)
+            let fov = Float(user0.fov) + 4
+            let back = 4.6 * k * Float(user0.distance)
+            let pos = lockA - dir * back + SIMD3(0, 2.4 * k * Float(user0.height), 0) + sideV * (0.7 * k + Float(user0.side))
+            let look = lockA + (other - lockA) * 0.55 + SIMD3(0, 1.0, 0) + sideV * 0.2
+            return (pos, look, fov, 0)
+        }
         // Rig: pulled back and above, looking down, so the whole player stands at screen centre above the card row
         // and the opponent sits just right of centre, further up. Distance / height / FOV / Dutch follow the zone.
         let z = max(0, min(2, c.zone))
