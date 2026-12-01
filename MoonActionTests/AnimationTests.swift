@@ -59,8 +59,14 @@ final class AnimationTests: XCTestCase {
         XCTAssertEqual(HitReact.of(Moves.bodyBlow), .gut)
         XCTAssertEqual(HitReact.of(Moves.roundhouse), .spin)
         XCTAssertEqual(HitReact.of(Moves.lowSweep), .trip)
-        XCTAssertEqual(HitReact.of(Moves.smash), .slam)
-        XCTAssertEqual(HitReact.of(Moves.uppercut), .launch)
+        // Inner hits answer the blow; the finisher decides the ending.
+        XCTAssertEqual(HitReact.of(Moves.smash), .crumple)
+        XCTAssertEqual(HitReact.of(Moves.uppercut), .lift)
+        XCTAssertEqual(HitReact.of(Moves.sideKick), .stagger)
+        XCTAssertEqual(HitReact.finisher(Moves.smash), .slam)
+        XCTAssertEqual(HitReact.finisher(Moves.uppercut), .launch)
+        XCTAssertEqual(HitReact.finisher(Moves.sideKick), .blowAway)
+        XCTAssertEqual(HitReact.side(Moves.jab), -HitReact.side(Moves.cross), "lead and rear hands land from opposite sides")
     }
 
     /// Knockdowns keep the defender stunned long enough to get back up.
