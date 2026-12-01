@@ -99,12 +99,13 @@ final class UniqueGaugeTests: XCTestCase {
         XCTAssertTrue(b.sides[0].current.overload, "permanent")
     }
 
-    func testFightersWithoutGaugeNeverCharge() {
+    func testFightersWithoutTheirOwnGaugeGetTheAttackBurstGauge() {
+        // Every character has a unique gauge now (same rules for all); those without one use attack burst.
         var b = engine(FighterRoster.lan, FighterRoster.sera)
+        XCTAssertEqual(b.gaugeType(0), .attack)
         b.setHand(side: 0, slot: 0, card: strike)
         XCTAssertTrue(b.apply(.play(0), side: 0))
         run(&b, 1)
-        XCTAssertEqual(b.sides[0].current.gauge, 0)
-        XCTAssertEqual(b.sides[1].current.gauge, 0)
+        XCTAssertEqual(b.sides[0].current.gauge, Tune.attackGaugePerCard, accuracy: 1e-9)
     }
 }

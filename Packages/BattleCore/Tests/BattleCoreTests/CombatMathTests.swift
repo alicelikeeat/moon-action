@@ -98,7 +98,8 @@ final class ComboHitScalingTests: XCTestCase {
                                       cardIndex: 1, comboHit: 1)
         let late = CombatMath.damage(attack: 200_000, cardMultiplier: 1, defense: 100_000, attacker: .lgt, defender: .lgt,
                                      cardIndex: 17, comboHit: 99)
-        XCTAssertLessThan(late / first, 0.08)
+        // 17th card (50 %) × 30+ hits (30 %) = 15 %.
+        XCTAssertEqual(late / first, 0.15, accuracy: 0.01)
     }
 }
 
@@ -127,9 +128,10 @@ final class SpecialComboScalingTests: XCTestCase {
         let fresh = specialDamage(comboCards: 0, comboHits: 0)
         let late = specialDamage(comboCards: 6, comboHits: 60)
         XCTAssertGreaterThan(fresh, 0)
-        // 7th card (50 %) × hits 61–66 (≈ 0.975^51…56 ≈ 0.25) → well under a fifth of a fresh special.
+        // 7th card (50 %) × hits 61+ (30 %) = 15 % of a fresh special.
         XCTAssertLessThan(late / fresh, 0.2, "late-combo special scaled down (got \(late / fresh))")
-        let second = specialDamage(comboCards: 1, comboHits: 6)
+        // Card-order table alone (all hits below 10): the 2nd card is at 95 %.
+        let second = specialDamage(comboCards: 1, comboHits: 0)
         XCTAssertEqual(second / fresh, 0.95, accuracy: 0.05, "special as the 2nd card ≈ 95 %")
     }
 }
