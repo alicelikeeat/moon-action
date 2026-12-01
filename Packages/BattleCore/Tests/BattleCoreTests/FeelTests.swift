@@ -229,8 +229,8 @@ final class FeelTests: XCTestCase {
 
     func testComboStunShrinksAfterTheFreeHits() {
         let f = CombatFeelConfig.standard
-        XCTAssertEqual(f.stunScale(comboHits: Tune.freeHits), 1)
-        XCTAssertLessThan(f.stunScale(comboHits: Tune.freeHits + 6), 1)
+        XCTAssertEqual(f.stunScale(comboHits: CombatMath.freeHits), 1)
+        XCTAssertLessThan(f.stunScale(comboHits: CombatMath.freeHits + 6), 1)
         XCTAssertEqual(f.stunScale(comboHits: 500), f.comboStunFloor, "never below the floor")
     }
 }

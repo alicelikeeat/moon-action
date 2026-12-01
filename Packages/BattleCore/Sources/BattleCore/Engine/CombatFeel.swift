@@ -91,7 +91,7 @@ public struct CombatFeelConfig: Sendable, Equatable {
     public var hitstopSpecial: Double = 0.145    // 8–10 frames: specials, ultimates, armor breaks, KOs
 
     // Combo compensation
-    /// Combo-stun scale per hit beyond `Tune.freeHits`, and its floor.
+    /// Combo-stun scale per hit beyond `CombatMath.freeHits`, and its floor.
     public var comboStunDecay: Double = 0.015
     public var comboStunFloor: Double = 0.8
 
@@ -107,9 +107,9 @@ public struct CombatFeelConfig: Sendable, Equatable {
         }
     }
 
-    /// Hitstun scale for the `hits`-th hit of a combo (only beyond the free hits).
+    /// Hitstun scale for the `hits`-th hit of a combo (only beyond `CombatMath.freeHits`).
     public func stunScale(comboHits hits: Int) -> Double {
-        let extra = max(0, hits - Tune.freeHits)
+        let extra = max(0, hits - CombatMath.freeHits)
         return max(comboStunFloor, 1 - comboStunDecay * Double(extra))
     }
 
