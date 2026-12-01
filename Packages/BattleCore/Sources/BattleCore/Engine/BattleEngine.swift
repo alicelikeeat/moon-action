@@ -96,6 +96,8 @@ public struct SideState: Sendable {
     public internal(set) var specialCoverUsed = false
     /// Per-match unique-gauge triggers used (capped by `feel.maxGaugeTriggers`, the same for every character).
     public internal(set) var gaugeTriggersUsed = 0
+    /// Ultimates the side has used this match (button + main-ability cards) — drives ultimate-count scaling.
+    public internal(set) var ultimatesUsed = 0
 
     /// Input buffer: one movement / card / vanish / charge / switch input pressed in the last frames of a lock,
     /// fired on the first frame it becomes legal (until `queuedUntil`).
@@ -202,6 +204,8 @@ public enum BattleEvent: Sendable, Equatable {
     case rushParried(side: Int)
     case rushFinish(side: Int)
     case mainAbility(side: Int)
+    /// An ultimate was used: its ordinal this match and the damage scale it got (1 or 0.5).
+    case ultimateCount(side: Int, ordinal: Int, scale: Double)
     /// A teammate fell: every surviving fighter on `side` gained an ultimate charge.
     case ultimateGranted(side: Int)
     /// A vanish dodged the Rising Rush; the dodger can't vanish again until `until`.

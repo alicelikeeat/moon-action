@@ -21,7 +21,8 @@ final class MainAbilityTests: XCTestCase {
         var ev: [BattleEvent] = []
         XCTAssertTrue(b.apply(.mainAbility, side: 0, events: &ev))
         XCTAssertTrue(ev.contains(.mainAbility(side: 0)))
-        XCTAssertTrue(b.ultimateReady(side: 0), "ultimate button ready (own charge, not drawn by the ability)")
+        XCTAssertTrue(b.sides[0].hand.contains { $0?.card == FighterRoster.kai.ultimate }, "the ability draws an ultimate card")
+        XCTAssertTrue(b.ultimateReady(side: 0), "…and the ultimate button has its own charge")
         XCTAssertEqual(b.sides[0].current.hp, b.sides[0].current.maxHP * 0.75, accuracy: 1)
         XCTAssertEqual(b.sides[0].fastDrawUntil, .infinity)
         XCTAssertFalse(b.apply(.mainAbility, side: 0), "once per fighter")
@@ -40,9 +41,8 @@ final class MainAbilityTests: XCTestCase {
         var b = engine(FighterRoster.nova)
         run(&b, 20.1)
         XCTAssertTrue(b.apply(.mainAbility, side: 0))
-        XCTAssertEqual(b.sides[0].hand.compactMap { $0 }.filter { $0.card.kind == .blast }.count, 4,
-                       "the whole hand turns into blasts (ultimates live on their own button now)")
-        XCTAssertFalse(b.sides[0].hand.contains { $0?.card.kind == .ultimate }, "ultimates live on their own button")
+        XCTAssertEqual(b.sides[0].hand.compactMap { $0 }.filter { $0.card.kind == .blast }.count, 3)
+        XCTAssertTrue(b.sides[0].hand.contains { $0?.card.kind == .ultimate }, "the ability's ultimate card")
 
         var k = engine(FighterRoster.kross, FighterRoster.lan)
         run(&k, 25.1)

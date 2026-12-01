@@ -1,3 +1,13 @@
+## 究极规则完善 · Ultimate rules
+- 主能力也会抽一张究极卡（不消耗究极次数）；加上究极按钮的次数（开局 1、每阵亡一名队友 +1，最多 3），每个角色最多 4 次究极
+  The main ability also draws an ultimate card (doesn't spend a charge); with the button's charges (1 at the start, +1 per teammate KO, max 3) a fighter can use up to 4 ultimates
+- 究极次数削弱（按全队本场已用究极计数，两种来源都算，释放时按当前存活人数判断）：3 人存活时第 4 次起伤害减半；有人阵亡后恢复正常，2 人存活时第 7 次起才减半；只剩 1 人时不削弱
+  Ultimate-count scaling (team total this match, both sources, judged at cast time by who is alive): with 3 alive the 4th ultimate onwards deals half damage; after a KO it's back to normal and with 2 alive halving starts at the 7th; the last fighter is never scaled
+- 究极、必杀、升龙都受连击削弱；究极同时受连击削弱和次数削弱（叠加）
+  Ultimates, specials and the Rising Rush all take combo scaling; ultimates stack combo scaling with the count scaling
+- 必杀无法击杀角色：最高伤害也会保留 1 点体力
+  Specials can't KO: at most they leave the target at 1 HP
+
 ## 究极次数随队友阵亡增加 · 必杀 / 究极无法闪避 · 升龙可闪但锁瞬移 · Ultimate charges, undodgeable specials, dodgeable Rush
 - 究极改为每个角色独立次数：开局每人 1 次；一名队友阵亡时，剩下两人各 +1；两名队友阵亡时，最后一人再 +1（最多 3 次）。究极有专用按钮（紫色球，显示次数），不再由主能力抽出
   Ultimates are per-fighter charges: everyone starts with 1; when a teammate falls each survivor gains 1; when two have fallen the last fighter gains another (max 3). Ultimates have their own button (purple sphere with the count) instead of being drawn by the main ability

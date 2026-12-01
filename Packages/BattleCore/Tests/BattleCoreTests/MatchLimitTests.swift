@@ -80,6 +80,68 @@ final class MatchLimitTests: XCTestCase {
         XCTAssertGreaterThan(b.sides[0].current.vanishLockUntil, b.time)
     }
 
+    func testUltimateCountScalingFollowsWhoIsAlive() {
+        var b = engine()
+        for i in b.sides[0].team.indices { b.sides[0].team[i].tenacityUsed = true }
+        // 3 alive: the 4th ultimate of the match onwards is halved.
+        XCTAssertEqual(b.ultimateScale(side: 0, ordinal: 3), 1)
+        XCTAssertEqual(b.ultimateScale(side: 0, ordinal: 4), 0.5)
+        // A teammate falls: back to normal damage until the 7th.
+        _ = b.damage(1e12, to: 0)
+        XCTAssertEqual(b.ultimateScale(side: 0, ordinal: 5), 1, "after a KO ultimates hit normally again")
+        XCTAssertEqual(b.ultimateScale(side: 0, ordinal: 6), 1)
+        XCTAssertEqual(b.ultimateScale(side: 0, ordinal: 7), 0.5)
+        // Last fighter standing: never halved.
+        _ = b.damage(1e12, to: 0)
+        XCTAssertEqual(b.ultimateScale(side: 0, ordinal: 12), 1)
+    }
+
+    func testHandUltimateDoesNotSpendAChargeButCounts() {
+        var b = engine()
+        b.sides[0].ki = 100
+        b.setHand(side: 0, slot: 0, card: b.sides[0].current.def.ultimate)
+        var ev: [BattleEvent] = []
+        XCTAssertTrue(b.apply(.play(0), side: 0, events: &ev))
+        XCTAssertEqual(b.sides[0].current.ultCharges, 1, "the main ability's ultimate is extra")
+        XCTAssertEqual(b.sides[0].ultimatesUsed, 1)
+        XCTAssertTrue(ev.contains(.ultimateCount(side: 0, ordinal: 1, scale: 1)))
+    }
+
+    func testSpecialsCannotKO() {
+        var b = engine()
+        b.sides[0].ki = 100
+        b.moveGap(to: 2.2, over: 0.01)
+        let sp = b.sides[0].current.def.deck.first { $0.kind == .special }!
+        b.setHand(side: 0, slot: 0, card: sp)
+        b.sides[1].current.hp = 50
+        XCTAssertTrue(b.apply(.play(0), side: 0))
+        for _ in 0..<(60 * 3) { _ = b.advance(1.0 / 60) }
+        XCTAssertEqual(b.sides[1].current.hp, 1, accuracy: 1e-9, "a special leaves the target at 1 HP")
+        XCTAssertFalse(b.sides[1].current.isKO)
+    }
+
+    func testUltimatesTakeComboCompensation() {
+        func ultDamage(comboCards: Int, comboHits: Int) -> Double {
+            var b = engine()
+            b.sides[0].ki = 100
+            if comboCards > 0 {
+                b.stun(side: 1, until: b.time + 4)
+                b.sides[0].comboCards = comboCards
+                b.sides[0].comboHits = comboHits
+            }
+            b.setHand(side: 0, slot: 0, card: b.sides[0].current.def.ultimate)
+            var ev: [BattleEvent] = []
+            XCTAssertTrue(b.apply(.play(0), side: 0, events: &ev))
+            for _ in 0..<(60 * 3) { ev += b.advance(1.0 / 60) }
+            return ev.compactMap { if case .hit(let h) = $0, h.attacker == 0, h.kind == .ultimate { return h.damage } else { return nil } }
+                .reduce(0, +)
+        }
+        let fresh = ultDamage(comboCards: 0, comboHits: 0)
+        let late = ultDamage(comboCards: 6, comboHits: 40)
+        XCTAssertGreaterThan(fresh, 0)
+        XCTAssertLessThan(late / fresh, 0.2, "ultimates are combo-scaled too (7th card 50 % × 30+ hits 30 %)")
+    }
+
     func testGaugeStopsAfterThreeTriggers() {
         var b = engine()
         b.sides[0].gaugeTriggersUsed = 3

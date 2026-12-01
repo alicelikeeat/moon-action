@@ -1686,6 +1686,11 @@ final class CoreBattleScreen: Screen {
             ghostTrail(side, count: 3)
             Sound.play(.crack, pitch: 0.9)
             if side == 0 { Haptics.hitstop(3) }
+        case .ultimateCount(let side, let n, let scale):
+            if scale < 1 {
+                popup((L10n.isZH ? "第 \(n) 次究极 · 伤害减半" : "ULTIMATE #\(n) · HALF DAMAGE"), over: side,
+                      color: UIColor(hex: 0xC9A8FF), size: 15, rise: 1.4)
+            }
         case .ultimateGranted(let side):
             // A teammate fell: the survivors gain an ultimate charge.
             let n = engine.ultimatesLeft(side: side)

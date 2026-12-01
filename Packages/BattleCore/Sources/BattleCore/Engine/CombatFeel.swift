@@ -122,6 +122,10 @@ public struct CombatFeelConfig: Sendable, Equatable {
     /// one more, up to `maxUltCharges` (the last fighter standing can reach 3).
     public var startUltCharges: Int = 1
     public var maxUltCharges: Int = 3
+    /// Ultimate-count scaling (team total this match, button + main-ability ultimates): half damage from the
+    /// `ultHalfFrom3`-th ultimate while 3 fighters are alive, from the `ultHalfFrom2`-th while 2 are, none with 1.
+    public var ultHalfFrom3: Int = 4
+    public var ultHalfFrom2: Int = 7
     /// Unique-gauge triggers (burst / overload / auto-evade / counter) a side gets per match.
     public var maxGaugeTriggers: Int = 3
     /// Dodging a Rising Rush with a vanish works, but the dodger can't vanish again for this long.

@@ -14,6 +14,8 @@ public struct Action: Sendable, Equatable {
     public let bonus: Double
     public internal(set) var counted = false
     public internal(set) var warned = false
+    /// Extra damage multiplier for this card (ultimate-count scaling).
+    public internal(set) var damageScale: Double = 1
 
     public var lastHitTime: Double { times.last ?? start }
     public var isProjectile: Bool { kind == .blast || (kind == .basic && card?.kind == .blast) }
@@ -111,11 +113,6 @@ extension BattleEngine {
 
     mutating func playCard(_ s: Int, slot: Int, _ events: inout [BattleEvent]) -> Bool {
         guard canPlay(side: s, slot: slot), let hc = sides[s].hand[slot] else { return false }
-        if hc.card.kind == .ultimate {
-            // An ultimate card in hand still spends one of the fighter's charges.
-            guard sides[s].current.ultCharges > 0 else { return false }
-            sides[s].current.ultCharges -= 1
-        }
         let card = hc.card
         sides[s].ki -= cost(of: card, side: s)
         sides[s].hand[slot] = nil
@@ -142,8 +139,25 @@ extension BattleEngine {
         return performCard(s, card, &events)
     }
 
+    /// Ultimate-count scaling: every ultimate the side uses this match (button or main-ability card) is counted;
+    /// with 3 fighters alive the 4th onwards deals half damage, with 2 alive the 7th onwards, with 1 alive none.
+    public func ultimateScale(side s: Int, ordinal n: Int) -> Double {
+        let alive = sides[s].team.filter { !$0.isKO }.count
+        switch alive {
+        case 3...: return n >= feel.ultHalfFrom3 ? 0.5 : 1
+        case 2: return n >= feel.ultHalfFrom2 ? 0.5 : 1
+        default: return 1
+        }
+    }
+
     /// Start a card (hand or ultimate button).
     mutating func performCard(_ s: Int, _ card: ArtsCard, _ events: inout [BattleEvent]) -> Bool {
+        var ultScale = 1.0
+        if card.kind == .ultimate {
+            sides[s].ultimatesUsed += 1
+            ultScale = ultimateScale(side: s, ordinal: sides[s].ultimatesUsed)
+            events.append(.ultimateCount(side: s, ordinal: sides[s].ultimatesUsed, scale: ultScale))
+        }
         let d = 1 - s
         let comboIndex = isOpen(d) ? sides[s].comboCards + 1 : 1
         events.append(.cardPlayed(side: s, card: card, comboIndex: comboIndex))
@@ -182,7 +196,7 @@ extension BattleEngine {
             let times = (0..<max(1, card.hits)).map { time + startup + Double($0) * fp.intervalTime }
             f.action = Action(card: card, kind: card.kind == .ultimate ? .ultimate : .special, start: time, times: times,
                               end: times.last! + fp.recoveryTime, dashUntil: 0, comboIndex: comboIndex,
-                              perHit: card.power / Double(max(1, card.hits)), armor: true, bonus: 0)
+                              perHit: card.power / Double(max(1, card.hits)), armor: true, bonus: 0, damageScale: ultScale)
         case .support:
             sides[s].current = f
             applySupport(s, card.support, &events)
@@ -437,7 +451,7 @@ extension BattleEngine {
         }
         landHit(attacker: s, kind: act.kind, power: act.perHit * (last && act.kind != .basic ? 1.3 : 1),
                 heavy: last && act.kind != .basic, index: i, comboIndex: act.comboIndex, bonus: act.bonus,
-                cardTotal: act.card?.power ?? act.perHit * Double(act.times.count), &events)
+                cardTotal: act.card?.power ?? act.perHit * Double(act.times.count), scale: act.damageScale, &events)
     }
 
     mutating func stepShots(_ events: inout [BattleEvent]) {
@@ -487,7 +501,7 @@ extension BattleEngine {
     // MARK: Hits
 
     mutating func landHit(attacker s: Int, kind: HitKind, power: Double, heavy: Bool, index: Int, comboIndex: Int,
-                          bonus: Double, cardTotal: Double = 0, _ events: inout [BattleEvent]) {
+                          bonus: Double, cardTotal: Double = 0, scale: Double = 1, _ events: inout [BattleEvent]) {
         let d = 1 - s
         var t = sides[d].current
         var a = sides[s].current
@@ -525,7 +539,9 @@ extension BattleEngine {
                                       damageUp: up, damageCut: t.stats.damageCut + reduction,
                                       attacker: a.def.element, defender: t.def.element, cardIndex: comboIndex,
                                       comboHit: sides[s].comboHits + 1, crit: crit, variance: CombatMath.varianceRange.lowerBound + rng.unit() * 0.06)
-        let dmg = max(1, (whole * power / cardMultiplier).rounded())
+        var dmg = max(1, (whole * power / cardMultiplier * scale).rounded())
+        // Specials can't KO: at most down to 1 HP.
+        if kind == .special { dmg = min(dmg, max(0, t.hp - 1)) }
         if kind != .basic, var act = sides[s].current.action, !act.counted {
             act.counted = true
             sides[s].current.action = act

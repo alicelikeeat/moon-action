@@ -45,7 +45,9 @@ extension BattleEngine {
         if a.blastHand, let blast = f.def.deck.first(where: { $0.kind == .blast }) {
             for i in 0..<4 { setHand(side: s, slot: i, card: blast) }
         }
-        // Ultimates have their own button and charges (start 1, +1 per teammate KO); the ability no longer draws one.
+        // Every main ability also draws one ultimate card (on top of the button's charges: up to 4 per fighter).
+        let slot = sides[s].hand.firstIndex { $0 == nil } ?? 0
+        setHand(side: s, slot: slot, card: f.def.ultimate)
         events.append(.mainAbility(side: s))
         events.append(.handChanged(side: s))
         return true
