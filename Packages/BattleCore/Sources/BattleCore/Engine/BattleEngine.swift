@@ -435,7 +435,9 @@ public struct BattleEngine: Sendable {
             } else {
                 target = Tune.zoneGap[zone.farther] ?? gap
             }
-            guard abs(target - gap) > 0.01 else { return false }
+            // Inside a combo route the forward dash is the chase: it counts even when the fighters are still at
+            // striking distance (the card's last hit just landed and the knockback hasn't separated them yet).
+            guard abs(target - gap) > 0.01 || route else { return false }
             let forward = input == .moveForward
             let travel = forward ? Tune.dashTime : Tune.moveTime
             moveGap(to: target, over: travel)

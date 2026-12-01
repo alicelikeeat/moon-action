@@ -157,7 +157,9 @@ public struct AIController: Sendable {
             e.apply(.risingRush, side: side, events: &events)
             return
         }
-        if difficulty == .challenge, e.routeOpen(side), e.time > lastChainCheck, e.rng.chance(0.5),
+        // Start a route right as the card ends (later, the 0.42 s side-step window / drop timer can't be met).
+        let freshEnd = e.sides[side].combo.lastCardEnd.map { e.time - $0 < 0.15 } ?? false
+        if difficulty == .challenge, e.routeOpen(side), freshEnd, e.time > lastChainCheck, e.rng.chance(0.5),
            e.sides[side].ki >= 25, e.apply(.moveForward, side: side, events: &events) {
             routeStart = e.time
             routeStage = 1
