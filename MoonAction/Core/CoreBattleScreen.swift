@@ -1698,7 +1698,7 @@ final class CoreBattleScreen: Screen {
         case .blast: react = .blast
         case .special, .ultimate: react = .launch
         }
-        let dir: Float = blow.map { HitReact.side($0) } ?? 0
+        let blowSide: Float = blow.map { HitReact.side($0) } ?? 0
         let k: Float = 0.85 + 0.35 * min(1, Float(engine.sides[a].comboHits) / 8)
         switch h.stun {
         case .none:
@@ -1706,11 +1706,11 @@ final class CoreBattleScreen: Screen {
             dm.flash()
             armorRipple(dm)
         case .light:
-            dm.react(react == .gut ? .gut : .head, heavy: false, dir: dir, k: 0.8)
+            dm.react(react == .gut ? .gut : .head, heavy: false, dir: blowSide, k: 0.8)
         case .combo:
-            dm.react(react, heavy: false, dir: dir, k: k)
+            dm.react(react, heavy: false, dir: blowSide, k: k)
         case .heavy, .stun, .jolt:
-            dm.react(react, heavy: h.heavy, dir: dir, k: k)
+            dm.react(react, heavy: h.heavy, dir: blowSide, k: k)
         }
         let p = dm.chestWorld + SIMD3(0, 0.1, 0)
         let am = model(a)
