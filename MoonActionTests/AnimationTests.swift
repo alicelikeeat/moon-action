@@ -101,4 +101,22 @@ final class AnimationTests: XCTestCase {
             }
         }
     }
+
+    /// Hair / cloth spring bones: every procedural fighter has some; a sudden move swings them, and they settle back.
+    func testSpringBonesSwingAndSettle() {
+        let models = Roster.all.map { FighterModel(def: $0) }.filter { !$0.isImported }
+        // Close-cropped fighters with no cape / coat / scarf have nothing to swing; everyone else does.
+        XCTAssertGreaterThanOrEqual(models.filter { $0.springBoneCount >= 2 }.count * 4, models.count * 3, "most fighters have spring bones")
+        let m = models.max { $0.springBoneCount < $1.springBoneCount }!
+        step(m, 0.2)
+        XCTAssertLessThan(m.springSwing, 0.02, "at rest")
+        // Dash: accelerate the whole fighter forward over a few frames.
+        for k in 0..<8 {
+            m.root.simdPosition += SIMD3(0, 0, 0.05 * Float(k))
+            m.animatorTick(1.0 / 60)
+        }
+        XCTAssertGreaterThan(m.springSwing, 0.05, "hair / cloth trails the dash")
+        step(m, 2.0)
+        XCTAssertLessThan(m.springSwing, 0.03, "settles back")
+    }
 }

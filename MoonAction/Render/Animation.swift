@@ -345,6 +345,16 @@ final class Animator {
         var out: [Joint: SIMD3<Float>] = [:]
         let sp = cur[.spine] ?? .zero
         out[.chest] = SIMD3(0.22 * sp.x, 0.3 * sp.y, 0.2 * sp.z)
+        // Neck takes a share of the head's turn / nod (the head no longer pivots alone on the shoulders).
+        let hd = cur[.head] ?? .zero
+        out[.neck] = SIMD3(0.3 * hd.x, 0.3 * hd.y, 0.25 * hd.z)
+        // Collarbones: shrug when the arm goes overhead, protract (reach) when it punches straight out.
+        for (sh, el, cl, side) in [(Joint.shoulderL, Joint.elbowL, Joint.clavicleL, Float(1)), (.shoulderR, .elbowR, .clavicleR, -1)] {
+            let s = cur[sh]?.x ?? 0, e = cur[el]?.x ?? 0
+            let raise = min(1, max(0, (-s - 1.9) / 1.2))
+            let reach = min(1, max(0, (-s - 1.1) / 0.5)) * (1 - min(1, max(0, -e / 1.2)))
+            out[cl] = SIMD3(0, -side * 0.22 * reach, side * 0.2 * raise)
+        }
         for (i, (el, wr)) in [(Joint.elbowL, Joint.wristL), (.elbowR, .wristR)].enumerated() {
             let e = cur[el]?.x ?? 0
             let vel = (e - prevElbow[i]) / dt

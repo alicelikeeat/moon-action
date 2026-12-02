@@ -7,6 +7,8 @@ enum Joint: CaseIterable {
     /// Upper body above the spine (twist / arch on top of it), wrists (fist snap) and ankles (feet planted / pointed).
     /// Unauthored they default to 0; the animator adds procedural motion on top (see `Animator.secondary`).
     case chest, wristL, wristR, ankleL, ankleR
+    /// Neck (carries part of the head's turn / nod) and collarbones (shrug on overhead moves, reach on punches).
+    case neck, clavicleL, clavicleR
 }
 
 typealias Pose = [Joint: SIMD3<Float>]
@@ -66,7 +68,7 @@ final class FighterModel {
     // Bone indices
     private enum B {
         static let hips = 0, spine = 1, head = 2, shL = 3, elL = 4, fsL = 5, shR = 6, elR = 7, fsR = 8, hpL = 9, knL = 10, hpR = 11, knR = 12
-        static let chest = 13, wrL = 14, wrR = 15, anL = 16, anR = 17
+        static let chest = 13, wrL = 14, wrR = 15, anL = 16, anR = 17, neck = 18, clL = 19, clR = 20
     }
     // Material slots
     private enum S { static let skin = 0, primary = 1, secondary = 2, accent = 3, hair = 4, white = 5, iris = 6, dark = 7, coat = 8, boots = 9, brow = 10 }
@@ -115,13 +117,17 @@ final class FighterModel {
         let spine = joint(.spine, parent: hips, at: SIMD3(0, 0.07, 0))
         // Chest: a second torso bone 0.3 up the spine, carrying the head and shoulders (twist / arch through the body).
         let chest = joint(.chest, parent: spine, at: SIMD3(0, 0.3, 0))
-        let head = joint(.head, parent: chest, at: SIMD3(0, 0.44, 0.01))
-        let shL = joint(.shoulderL, parent: chest, at: SIMD3(0.27 * b, 0.17, 0))
+        let neck = joint(.neck, parent: chest, at: SIMD3(0, 0.32, 0))
+        let head = joint(.head, parent: neck, at: SIMD3(0, 0.12, 0.01))
+        // Collarbones from the sternum out to each shoulder.
+        let clL = joint(.clavicleL, parent: chest, at: SIMD3(0.1 * b, 0.17, 0))
+        let clR = joint(.clavicleR, parent: chest, at: SIMD3(-0.1 * b, 0.17, 0))
+        let shL = joint(.shoulderL, parent: clL, at: SIMD3(0.17 * b, 0, 0))
         let elL = joint(.elbowL, parent: shL, at: SIMD3(0, -0.3, 0))
         // Wrist 6 cm above the fist centre, the fist hangs off it (snap on punches, cocked on wind-ups).
         let wrL = joint(.wristL, parent: elL, at: SIMD3(0, -0.26, 0.005))
         _ = joint(nil, fistL, parent: wrL, at: SIMD3(0, -0.06, 0.005))
-        let shR = joint(.shoulderR, parent: chest, at: SIMD3(-0.27 * b, 0.17, 0))
+        let shR = joint(.shoulderR, parent: clR, at: SIMD3(-0.17 * b, 0, 0))
         let elR = joint(.elbowR, parent: shR, at: SIMD3(0, -0.3, 0))
         let wrR = joint(.wristR, parent: elR, at: SIMD3(0, -0.26, 0.005))
         _ = joint(nil, fistR, parent: wrR, at: SIMD3(0, -0.06, 0.005))
@@ -132,7 +138,7 @@ final class FighterModel {
         let hpR = joint(.hipR, parent: hips, at: SIMD3(-0.1 * b, -0.05, 0))
         let knR = joint(.kneeR, parent: hpR, at: SIMD3(0, -0.44, 0))
         let anR = joint(.ankleR, parent: knR, at: SIMD3(0, -0.4, 0))
-        bones = [hips, spine, head, shL, elL, fistL, shR, elR, fistR, hpL, knL, hpR, knR, chest, wrL, wrR, anL, anR]
+        bones = [hips, spine, head, shL, elL, fistL, shR, elR, fistR, hpL, knL, hpR, knR, chest, wrL, wrR, anL, anR, neck, clL, clR]
         headTop.simdPosition = SIMD3(0, 0.3, 0)
         head.addChildNode(headTop)
         auraNode.simdPosition = SIMD3(0, 0.95, 0)
@@ -200,6 +206,119 @@ final class FighterModel {
         }
     }
 
+    // MARK: - Spring bones (hair / cloth)
+
+    /// A secondary bone driven by a small physics spring instead of the animation: it keeps its world orientation
+    /// for an instant when its parent turns or moves (inertia), springs back to rest and overshoots a little. Hair
+    /// locks, ponytails, coat tails, capes and scarf ends hang on two-bone chains of these, so they trail behind
+    /// dashes, whip on hits and settle after a spin.
+    private struct Spring {
+        let node: SCNNode
+        let tipLocal: SIMD3<Float>
+        let stiffness: Float, damping: Float, inertia: Float, maxAngle: Float
+        var world = simd_quatf(angle: 0, axis: SIMD3(0, 1, 0))
+        var angVel = SIMD3<Float>(repeating: 0)
+        var lastPos = SIMD3<Float>(repeating: 0)
+        var lastVel = SIMD3<Float>(repeating: 0)
+        var primed = false
+    }
+    private var springs: [Spring] = []
+    private var chains: [String: (Int, Int)] = [:]
+    /// Number of physics (spring) bones on this fighter.
+    var springBoneCount: Int { springs.count }
+    /// Largest current swing of any spring bone away from its rest (radians) — tests.
+    var springSwing: Float {
+        springs.map { s -> Float in
+            var q = s.node.simdOrientation
+            if q.real < 0 { q = simd_quatf(real: -q.real, imag: -q.imag) }
+            return q.angle
+        }.max() ?? 0
+    }
+
+    private enum SpringKind {
+        case hair, long
+        var params: (k: Float, c: Float, inertia: Float, maxAngle: Float) {
+            self == .hair ? (110, 8.5, 0.2, 0.45) : (48, 5.5, 0.25, 1.0)
+        }
+    }
+
+    /// Two-bone spring chain hanging from `parent` at `anchor` (root space) along `dir`, `len` long. One chain per key.
+    private func springChain(_ key: String, parent: Int, anchor: SIMD3<Float>, dir: SIMD3<Float>, len: Float,
+                             kind: SpringKind) -> (Int, Int) {
+        if let c = chains[key] { return c }
+        let pn = bones[parent]
+        let d = simd_normalize(dir)
+        let n1 = SCNNode()
+        n1.simdPosition = pn.simdConvertPosition(anchor, from: root)
+        pn.addChildNode(n1)
+        let n2 = SCNNode()
+        n2.simdPosition = d * len * 0.5
+        n1.addChildNode(n2)
+        bones.append(n1)
+        bones.append(n2)
+        let p = kind.params
+        // The tip half swings further and looser than the root half.
+        springs.append(Spring(node: n1, tipLocal: d, stiffness: p.k, damping: p.c, inertia: p.inertia, maxAngle: p.maxAngle))
+        springs.append(Spring(node: n2, tipLocal: d, stiffness: p.k * 0.8, damping: p.c * 0.85, inertia: p.inertia * 1.3,
+                              maxAngle: p.maxAngle))
+        let c = (bones.count - 2, bones.count - 1)
+        chains[key] = c
+        return c
+    }
+
+    /// Skinning along a strand on a chain: the root blends from the parent bone onto the chain (no gap at the scalp /
+    /// seam), the rest from the chain's root bone to its tip bone.
+    private static func chainBind(_ parent: Int, _ c: (Int, Int)) -> (Float) -> MeshBuilder.Bind {
+        { t in
+            t < 0.3 ? MeshBuilder.Bind(parent, c.0, t / 0.3) : MeshBuilder.Bind(c.0, c.1, simd_smoothstep(0.3, 0.9, t))
+        }
+    }
+
+    /// Advance the spring bones (after the animator has posed the skeleton).
+    func updateSprings(_ dt: Double) {
+        guard !springs.isEmpty, dt > 0 else { return }
+        let h = Float(min(dt, 1.0 / 30))
+        let ident = simd_quatf(angle: 0, axis: SIMD3(0, 1, 0))
+        for i in springs.indices {
+            var s = springs[i]
+            guard let parent = s.node.parent else { continue }
+            let restW = parent.simdWorldOrientation
+            let pos = s.node.simdWorldPosition
+            if !s.primed {
+                s.world = restW
+                s.lastPos = pos
+                s.primed = true
+            }
+            var vel = (pos - s.lastPos) / h
+            if simd_length(vel) > 40 { vel = .zero }              // teleports / placement snaps: no fling
+            var acc = (vel - s.lastVel) / h
+            let al = simd_length(acc)
+            if al > 120 { acc *= 120 / al }
+            s.lastPos = pos
+            s.lastVel = vel
+            // Spring back towards rest + inertia (the tip lags the body's acceleration).
+            var dq = restW * s.world.inverse
+            if dq.real < 0 { dq = simd_quatf(real: -dq.real, imag: -dq.imag) }
+            let ang = dq.angle
+            let e = ang > 1e-5 ? dq.axis * ang : SIMD3<Float>(repeating: 0)
+            let tip = s.world.act(s.tipLocal)
+            let torque = simd_cross(tip, -acc) * s.inertia
+            s.angVel += (e * s.stiffness + torque - s.angVel * s.damping) * h
+            let w = simd_length(s.angVel)
+            if w > 1e-5 { s.world = simd_normalize(simd_quatf(angle: w * h, axis: s.angVel / w) * s.world) }
+            // Limit how far it can swing from rest.
+            var dev = restW.inverse * s.world
+            if dev.real < 0 { dev = simd_quatf(real: -dev.real, imag: -dev.imag) }
+            if dev.angle > s.maxAngle {
+                dev = simd_slerp(ident, dev, s.maxAngle / dev.angle)
+                s.angVel *= 0.5
+            }
+            s.world = restW * dev
+            s.node.simdOrientation = dev
+            springs[i] = s
+        }
+    }
+
     // MARK: - Mesh
 
     private func buildMesh() {
@@ -237,7 +356,7 @@ final class FighterModel {
         // Neck
         mb.loft(path: [spineP + SIMD3(0, 0.55, 0), spineP + SIMD3(0, 0.63, 0.005), headP + SIMD3(0, -0.1, 0.0)],
                 radii: [SIMD2(0.062, 0.058), SIMD2(0.055, 0.052), SIMD2(0.055, 0.05)],
-                binds: [Bd(B.chest), Bd(B.chest, B.head, 0.5), Bd(B.head)], slots: [S.skin], sides: 12)
+                binds: [Bd(B.chest), Bd(B.chest, B.neck, 0.7), Bd(B.neck, B.head, 0.6)], slots: [S.skin], sides: 12)
 
         // ---- Head (anime proportions: wide cranium, narrow V jaw)
         mb.ellipsoid(center: headP, radii: SIMD3(0.152, 0.17, 0.162), bind: Bd(B.head), slot: S.skin, rings: 18, sides: 22) { u in
@@ -300,15 +419,21 @@ final class FighterModel {
         // ---- Outfit pieces
         if L.coat {
             for s in [Float(1), Float(-1)] {
-                mb.strand(hipsP + SIMD3(s * 0.1 * b, 0.06, -0.1), hipsP + SIMD3(s * 0.12 * b, -0.15, -0.14),
+                let a = hipsP + SIMD3(s * 0.1 * b, 0.06, -0.1)
+                let ch = springChain(s > 0 ? "coatL" : "coatR", parent: B.hips, anchor: a, dir: SIMD3(0, -1, -0.15), len: 0.68, kind: .long)
+                mb.strand(a, hipsP + SIMD3(s * 0.12 * b, -0.15, -0.14),
                           hipsP + SIMD3(s * 0.13 * b, -0.38, -0.17), hipsP + SIMD3(s * 0.12 * b, -0.62, -0.2),
-                          width: 0.1, flatten: 0.15, taper: 0.35, bind: Bd(B.hips), slot: S.coat, segments: 6, sides: 8, ref: SIMD3(0, 0, -1))
+                          width: 0.1, flatten: 0.15, taper: 0.35, bind: Bd(B.hips), slot: S.coat, segments: 6, sides: 8, ref: SIMD3(0, 0, -1),
+                          bindAt: Self.chainBind(B.hips, ch))
             }
         }
         if L.cape {
-            mb.strand(spineP + SIMD3(0, 0.5, -0.13), spineP + SIMD3(0, 0.2, -0.2),
+            let a = spineP + SIMD3<Float>(0, 0.5, -0.13)
+            let ch = springChain("cape", parent: B.chest, anchor: a, dir: SIMD3(0, -1, -0.15), len: 1.25, kind: .long)
+            mb.strand(a, spineP + SIMD3(0, 0.2, -0.2),
                       hipsP + SIMD3(0, -0.3, -0.27), hipsP + SIMD3(0, -0.72, -0.32),
-                      width: 0.24, flatten: 0.1, taper: -0.25, bind: Bd(B.chest), slot: S.coat, segments: 8, sides: 10, ref: SIMD3(0, 0, -1))
+                      width: 0.24, flatten: 0.1, taper: -0.25, bind: Bd(B.chest), slot: S.coat, segments: 8, sides: 10, ref: SIMD3(0, 0, -1),
+                      bindAt: Self.chainBind(B.chest, ch))
         }
         if L.scarf {
             var ring: [SIMD3<Float>] = []
@@ -318,9 +443,12 @@ final class FighterModel {
             }
             mb.loft(path: ring, radii: Array(repeating: SIMD2(0.036, 0.03), count: ring.count),
                     binds: Array(repeating: Bd(B.chest), count: ring.count), slots: [S.accent], sides: 8, ref: SIMD3(0, 1, 0))
-            mb.strand(spineP + SIMD3(0.05, 0.54, -0.08), spineP + SIMD3(0.09, 0.42, -0.2),
+            let sa = spineP + SIMD3<Float>(0.05, 0.54, -0.08)
+            let sch = springChain("scarf", parent: B.chest, anchor: sa, dir: SIMD3(0.2, -0.8, -0.55), len: 0.55, kind: .long)
+            mb.strand(sa, spineP + SIMD3(0.09, 0.42, -0.2),
                       spineP + SIMD3(0.12, 0.25, -0.28), spineP + SIMD3(0.16, 0.08, -0.36),
-                      width: 0.05, flatten: 0.3, taper: 0.3, bind: Bd(B.chest), slot: S.accent, segments: 6, sides: 6, ref: SIMD3(0, 0, -1))
+                      width: 0.05, flatten: 0.3, taper: 0.3, bind: Bd(B.chest), slot: S.accent, segments: 6, sides: 6, ref: SIMD3(0, 0, -1),
+                      bindAt: Self.chainBind(B.chest, sch))
         }
         if L.headband {
             var ring: [SIMD3<Float>] = []
@@ -331,9 +459,13 @@ final class FighterModel {
             mb.loft(path: ring, radii: Array(repeating: SIMD2(0.012, 0.025), count: ring.count),
                     binds: Array(repeating: Bd(B.head), count: ring.count), slots: [S.accent], sides: 6, ref: SIMD3(0, 1, 0))
             for s in [Float(1), Float(-1)] {
-                mb.strand(headP + SIMD3(s * 0.03, 0.07, -0.18), headP + SIMD3(s * 0.07, 0.03, -0.26),
+                let ba = headP + SIMD3(s * 0.03, 0.07, -0.18)
+                let bch = springChain(s > 0 ? "bandL" : "bandR", parent: B.head, anchor: ba, dir: SIMD3(s * 0.3, -0.6, -0.7),
+                                      len: 0.3, kind: .long)
+                mb.strand(ba, headP + SIMD3(s * 0.07, 0.03, -0.26),
                           headP + SIMD3(s * 0.1, -0.06, -0.3), headP + SIMD3(s * 0.12, -0.16, -0.32),
-                          width: 0.025, flatten: 0.3, taper: 0.2, bind: Bd(B.head), slot: S.accent, segments: 5, sides: 5, ref: SIMD3(0, 0, -1))
+                          width: 0.025, flatten: 0.3, taper: 0.2, bind: Bd(B.head), slot: S.accent, segments: 5, sides: 5, ref: SIMD3(0, 0, -1),
+                          bindAt: Self.chainBind(B.head, bch))
             }
         }
         // Belt sash
@@ -398,8 +530,13 @@ final class FighterModel {
             let a = simd_normalize(anchor)
             let A = capC + a * capR * 0.93
             let d = simd_normalize(dir)
+            // Locks share a spring chain per region of the head (front / left / right / top / back): the first lock of
+            // a region places its chain, the others follow it.
+            let region = a.z > 0.55 && a.y < 0.75 ? "hairF" : (a.x > 0.42 ? "hairL" : (a.x < -0.42 ? "hairR" : (a.y > 0.8 ? "hairT" : "hairB")))
+            let ch = springChain(region, parent: B.head, anchor: A, dir: d, len: max(0.12, len), kind: len > 0.35 ? .long : .hair)
             mb.strand(A - d * 0.02, A + d * len * 0.33, A + d * len * 0.66 + bend * len * 0.4, A + d * len + bend * len * 0.6,
-                      width: w, flatten: flat, bind: Bd(B.head), slot: S.hair, segments: 7, sides: 6, ref: simd_normalize(A - headP))
+                      width: w, flatten: flat, bind: Bd(B.head), slot: S.hair, segments: 7, sides: 6, ref: simd_normalize(A - headP),
+                      bindAt: Self.chainBind(B.head, ch))
         }
         func bangs(_ n: Int = 5, length: Float = 0.15, sweep: Float = 0) {
             for i in 0..<n {
@@ -427,8 +564,10 @@ final class FighterModel {
             let tie = headP + SIMD3<Float>(0, 0.07, -0.19)
             mb.ellipsoid(center: tie, radii: SIMD3(0.045, 0.045, 0.04), bind: Bd(B.head), slot: S.accent, rings: 6, sides: 10)
             for (dx, w) in [(Float(0), Float(0.08)), (Float(0.035), Float(0.05)), (Float(-0.035), Float(0.05))] {
+                let ch = springChain("pony", parent: B.head, anchor: tie, dir: SIMD3(0, -0.85, -0.5), len: 0.55, kind: .long)
                 mb.strand(tie, tie + SIMD3(dx, 0.03, -0.13), tie + SIMD3(dx * 1.5, -0.2, -0.22), tie + SIMD3(dx, -0.5, -0.16),
-                          width: w, flatten: 0.6, bind: Bd(B.head), slot: S.hair, segments: 8, sides: 6, ref: SIMD3(0, 0, -1))
+                          width: w, flatten: 0.6, bind: Bd(B.head), slot: S.hair, segments: 8, sides: 6, ref: SIMD3(0, 0, -1),
+                          bindAt: Self.chainBind(B.head, ch))
             }
             for s in [Float(1), Float(-1)] { lock(SIMD3(s * 0.9, 0.15, 0.4), SIMD3(s * 0.1, -1, 0.2), 0.22, 0.04) }
         case 4: // swept-back blades
@@ -462,8 +601,10 @@ final class FighterModel {
             for s in [Float(1), Float(-1)] {
                 let tie = headP + SIMD3<Float>(s * 0.15, 0.1, -0.08)
                 mb.ellipsoid(center: tie, radii: SIMD3(0.04, 0.04, 0.04), bind: Bd(B.head), slot: S.accent, rings: 6, sides: 10)
+                let ch = springChain(s > 0 ? "twinL" : "twinR", parent: B.head, anchor: tie, dir: SIMD3(s * 0.15, -1, -0.05), len: 0.65, kind: .long)
                 mb.strand(tie, tie + SIMD3(s * 0.1, 0.02, -0.05), tie + SIMD3(s * 0.15, -0.3, -0.08), tie + SIMD3(s * 0.1, -0.62, -0.04),
-                          width: 0.075, flatten: 0.6, bind: Bd(B.head), slot: S.hair, segments: 8, sides: 6, ref: SIMD3(s, 0, 0))
+                          width: 0.075, flatten: 0.6, bind: Bd(B.head), slot: S.hair, segments: 8, sides: 6, ref: SIMD3(s, 0, 0),
+                          bindAt: Self.chainBind(B.head, ch))
             }
         case 8: // mohawk ridge
             for i in 0..<8 {
@@ -575,13 +716,19 @@ final class FighterModel {
     /// Advance every fighter's animator (called once per frame before imported skeletons sync).
     static func tickAll(_ dt: Double) {
         all.removeAll { $0.m == nil }
-        for w in all { if let m = w.m { m.animator.tick(dt * m.animRate) } }
+        for w in all {
+            if let m = w.m {
+                m.animator.tick(dt * m.animRate)
+                m.updateSprings(dt * m.animRate)
+            }
+        }
     }
 
     func play(_ clip: Clip, speed: Double = 1) { animator.play(clip, speed: speed) }
     /// Advance only this fighter's animation (tests / offscreen renders).
     func animatorTick(_ dt: Double) {
         animator.tick(dt * animRate)
+        updateSprings(dt * animRate)
         // Idle flourishes: after a few seconds standing in guard, play a random one (any move interrupts it).
         guard idleFlourishes && animRate > 0 else { return }
         if animator.idling {

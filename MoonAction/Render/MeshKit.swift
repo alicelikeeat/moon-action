@@ -148,7 +148,7 @@ final class MeshBuilder {
     /// Tapered, slightly flattened strand along a cubic Bézier (anime hair locks, scarf tails…).
     func strand(_ p0: SIMD3<Float>, _ p1: SIMD3<Float>, _ p2: SIMD3<Float>, _ p3: SIMD3<Float>,
                 width: Float, flatten: Float = 0.6, taper: Float = 1, bind: Bind, slot: Int,
-                segments: Int = 7, sides: Int = 6, ref: SIMD3<Float>) {
+                segments: Int = 7, sides: Int = 6, ref: SIMD3<Float>, bindAt: ((Float) -> Bind)? = nil) {
         var path: [SIMD3<Float>] = []
         var radii: [SIMD2<Float>] = []
         for i in 0...segments {
@@ -159,8 +159,9 @@ final class MeshBuilder {
             let r = width * max(0.02, 1 - taper * pow(t, 1.15))
             radii.append(SIMD2(r, r * flatten))
         }
-        loft(path: path, radii: radii, binds: Array(repeating: bind, count: path.count),
-             slots: [slot], sides: sides, ref: ref, capStart: true)
+        // `bindAt(t)` skins each ring by its position along the strand (spring-bone chains for hair / cloth).
+        let binds = bindAt.map { f in (0...segments).map { f(Float($0) / Float(segments)) } } ?? Array(repeating: bind, count: path.count)
+        loft(path: path, radii: radii, binds: binds, slots: [slot], sides: sides, ref: ref, capStart: true)
     }
 
     // MARK: Output

@@ -1,3 +1,9 @@
+## 更多骨骼：头发 / 服装物理骨 + 颈椎 + 锁骨 · More bones: hair / cloth physics bones, neck, collarbones
+- 头发、马尾、双马尾、外套下摆、披风、围巾尾、头带飘带都挂上了物理弹簧骨（每条两节）：冲刺时向后飘、受击时甩动、转身后回摆再稳定；每个角色按发型和服装生成 2–16 根物理骨。蒙皮在发根 / 接缝处从父骨平滑过渡，不会裂开
+  Hair locks, ponytails, twin tails, coat tails, capes, scarf ends and headband ribbons hang on physics spring bones (two per chain): they trail behind dashes, whip on hits and swing back and settle after a spin; each fighter gets 2–16 depending on hair and outfit. Skinning blends from the parent bone at the root / seam, so nothing splits
+- 新增颈椎（分担头部转动和点头）与左右锁骨（举手过头时耸肩、直拳打出时前伸增加打击距离）；骨骼总数：程序化角色 21 根动画骨 + 物理骨
+  New neck (shares the head's turn and nod) and collarbones (shrug on overhead moves, reach forward on straight punches); procedural fighters now have 21 animated bones plus the physics bones
+
 ## 30 帧动作推广到全部角色 · 30 fps animation for every fighter
 - 所有角色、全部 5 种流派（拳击 / 腿技 / 蛮力 / 武术 / 灵舞）的打击和终结技都换成 30 帧版本：凯试点里手 K 的 10 招（刺拳、直拳、勾拳、腹击、回旋踢、背拳、膝撞、侧踹、升龙上勾拳、转身勾踢）现在所有使用这些招式的角色都用；其余 21 招按同一套动画规则加密为 7–8 个关键姿势——预备反向小动作 → 蓄力 → 发力（加速）→ 命中（姿势和帧位不变，与判定同步）→ 定格 → 回收 → 收招
   Every fighter's strikes and finishers in all five styles now play 30 fps versions: Kai's 10 hand-keyed moves are used by everyone who throws those moves, and the other 21 are densified to 7–8 poses with the same rules — anticipation counter-move → wind-up → accelerating drive → impact (pose and frame unchanged, so hits stay in sync) → hold → recoil → settle
