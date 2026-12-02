@@ -1,3 +1,13 @@
+## 30 帧动作推广到全部角色 · 30 fps animation for every fighter
+- 所有角色、全部 5 种流派（拳击 / 腿技 / 蛮力 / 武术 / 灵舞）的打击和终结技都换成 30 帧版本：凯试点里手 K 的 10 招（刺拳、直拳、勾拳、腹击、回旋踢、背拳、膝撞、侧踹、升龙上勾拳、转身勾踢）现在所有使用这些招式的角色都用；其余 21 招按同一套动画规则加密为 7–8 个关键姿势——预备反向小动作 → 蓄力 → 发力（加速）→ 命中（姿势和帧位不变，与判定同步）→ 定格 → 回收 → 收招
+  Every fighter's strikes and finishers in all five styles now play 30 fps versions: Kai's 10 hand-keyed moves are used by everyone who throws those moves, and the other 21 are densified to 7–8 poses with the same rules — anticipation counter-move → wind-up → accelerating drive → impact (pose and frame unchanged, so hits stay in sync) → hold → recoil → settle
+- 15 关节骨骼、样条插值和二级动作（胸椎、手腕甩动、脚踝）本来就对所有角色生效
+  The 15-joint skeleton, spline interpolation and secondary motion (chest, wrist whip, feet) already apply to everyone
+- 分镜：瞬移 / 跳跃类必杀（尼克斯、洛克）改为施放者特写后接一个以目标为中心、缓慢环绕的高位大远景；究极爆气环绕拉远
+  Storyboards: blink / leap specials (Nyx, Rook) go from the caster close-up to one high, wide, slowly orbiting shot centred on the target; the ultimate power-up orbit is pulled back
+- CI 新增全流派动作录像（每个流派一名角色，4 招打击 + 1 招终结）
+  CI records a video of every style (one fighter each: four strikes and a finisher)
+
 ## 动作系统升级（试点：凯）· Animation upgrade (pilot: Kai)
 - 骨骼从 10 个关节升级到 15 个：新增胸椎、左右手腕、左右脚踝（模型蒙皮同步重新绑定，导入模型也映射到手 / 脚骨）
   Skeleton goes from 10 to 15 joints: chest, both wrists and both ankles (procedural skins rebound; imported models map them to their hand / foot bones)

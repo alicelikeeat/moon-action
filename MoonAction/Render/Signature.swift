@@ -118,8 +118,9 @@ enum Signatures {
         let style = FightStyle.of(def)
         var r = RNG(state: hash(key))
         // Fighters with a hand-keyed set (30 fps, 7–8 poses per move) use it instead of the shared style's blows.
-        let strikes = MoveSets.strikes(for: def.id) ?? style.strikes
-        let finishers = MoveSets.finishers(for: def.id) ?? style.finishers
+        // Every fighter plays the 30 fps versions (hand-keyed where they exist, densified otherwise).
+        let strikes = (MoveSets.strikes(for: def.id) ?? style.strikes).map(ThirtyFrame.of)
+        let finishers = (MoveSets.finishers(for: def.id) ?? style.finishers).map(ThirtyFrame.of)
         var pool = strikes
         for i in stride(from: pool.count - 1, to: 0, by: -1) { pool.swapAt(i, r.int(i + 1)) }
         let sig = CardSig(

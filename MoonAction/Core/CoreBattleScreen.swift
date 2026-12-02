@@ -2628,6 +2628,7 @@ final class CoreBattleScreen: Screen {
             ctx.boardSide = s
             ctx.boardTimes = trackTimes
             ctx.boardUltimate = trackUltimate
+            ctx.boardStaged = stagedWide
             ctx.attackerChest = model(s).chestWorld
             ctx.defenderChest = model(1 - s).chestWorld
             ctx.attackerRoot = model(s).root.simdWorldPosition

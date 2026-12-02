@@ -91,8 +91,8 @@ enum Storyboard {
             let k = u(from, to)
             let ang = 1.0 + 1.0 * k                        // side-front round to side-back (never through the target)
             let dir = fw * cos(ang) + sd * sin(ang)
-            let pos = a + dir * 3.6 + SIMD3(0, 0.5, 0)
-            return Shot(index: i, pos: pos, look: ac + SIMD3(0, 0.2, 0), fov: 46, dutch: -6)
+            let pos = a + dir * 4.8 + SIMD3(0, 0.9, 0)
+            return Shot(index: i, pos: pos, look: ac + SIMD3(0, -0.1, 0), fov: 48, dutch: -5)
         }
         func crane(_ i: Int, _ from: Double, _ to: Double) -> Shot {
             let k = u(from, to)
@@ -122,6 +122,20 @@ enum Storyboard {
             if t < finStart { return impact(3, mid1, finStart) }
             if t < last { return finisher(4, finStart, last) }
             return aftermath(5, last, last + tail)
+        }
+        // Staged specials where the caster blinks round / leaps over the target (Nyx, Rook): no shot can sit near
+        // her, so after the power close-up hold one high, wide, slowly orbiting shot centred on the target.
+        if c.boardStaged {
+            func arena(_ i: Int, _ from: Double, _ to: Double) -> Shot {
+                let k = u(from, to)
+                let ang = 0.9 + 0.5 * k
+                let dir = -fw * cos(ang) + sd * sin(ang)
+                let pos = d + dir * 6.2 + SIMD3(0, 3.4, 0)
+                return Shot(index: i, pos: pos, look: d + SIMD3(0, 1.2, 0), fov: 52, dutch: 0)
+            }
+            let powerEnd = min(first - 0.05, start + 0.6)
+            if t < powerEnd { return powerFront(0, start, powerEnd) }
+            return arena(1, powerEnd, last + tail)
         }
         let aimStart = first - 0.28
         let hasAim = aimStart > start + 0.35

@@ -112,6 +112,7 @@ enum Demo {
         case "summon": return SummonScreen()
         case "viewer": return ViewerScreen(focus: "luna")
         case "moves-kai": return ViewerScreen(focus: "kai")
+        case "moves-all": return ViewerScreen(focus: "kai")
         case "creator": return CreatorScreen()
         case "core": return CoreBattleScreen(seed: 7)
         case "hub": return ProgressionScreen()

@@ -81,4 +81,24 @@ final class AnimationTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(b.enemy.current.stunUntil - b.now, HitReact.trip.minStun - 1e-6)
         XCTAssertEqual(b.enemy.current.model.animatorClipName, "trip")
     }
+
+    /// Roll-out: every style's strikes play as 30 fps versions — hand-keyed where one exists, otherwise densified
+    /// with the impact pose and frame untouched (hits stay in sync with the engine).
+    func testThirtyFrameRollout() {
+        XCTAssertEqual(ThirtyFrame.of(Moves.jab).keys.count, Moves.kaiJab.keys.count, "jab uses the hand-keyed version")
+        for style in FightStyle.allCases {
+            for c in style.strikes + style.finishers where ThirtyFrame.handKeyed[c.name] == nil {
+                let d = ThirtyFrame.of(c)
+                XCTAssertEqual(d.impact, c.impact, "\(c.name) impact frame unchanged")
+                XCTAssertGreaterThanOrEqual(d.keys.count, c.keys.count + 2, "\(c.name) densified")
+                let times = d.keys.map(\.t)
+                XCTAssertEqual(times, times.sorted(), "\(c.name) keys in order")
+                if let k = d.keys.first(where: { abs($0.t - d.impact) < 1e-6 }), let o = c.keys.first(where: { abs($0.t - c.impact) < 1e-6 }) {
+                    for (j, v) in o.pose { XCTAssertEqual(k.pose[j] ?? .zero, v, "\(c.name) \(j) impact pose kept") }
+                } else {
+                    XCTFail("\(c.name) impact key missing")
+                }
+            }
+        }
+    }
 }

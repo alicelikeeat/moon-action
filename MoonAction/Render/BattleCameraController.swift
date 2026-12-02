@@ -67,6 +67,8 @@ final class BattleCameraController {
         var boardSide: Int? = nil
         var boardTimes: [Double] = []
         var boardUltimate = false
+        /// Staged special (caster blinks round / leaps over the target): wide shot on the target.
+        var boardStaged = false
         var attackerChest = SIMD3<Float>(repeating: 0)
         /// Where the two models actually stand on screen (render offsets included: lunges, dashes, knockback).
         var attackerRoot: SIMD3<Float>? = nil

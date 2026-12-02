@@ -23,6 +23,8 @@ final class ViewerScreen: Screen {
     private var looping = false
     private var panelHost: UIViewController?
     private var loopStep = 0
+    private var allQueue: [(String, [Clip])] = []
+    private var allStep = 0
     private var nextLoop = 0.0
     private var clock = 0.0
     private var wireframe = false
@@ -55,6 +57,18 @@ final class ViewerScreen: Screen {
             tYaw = 0.5
             looping = true
             refreshToggles()
+        }
+        if Demo.mode == "moves-all" {
+            // CI video: one fighter of each style throwing four strikes and a finisher (30 fps versions).
+            tYaw = 1.1
+            tPitch = 0.12
+            nextLoop = 1.0
+            allQueue = FightStyle.allCases.compactMap { st -> (String, [Clip])? in
+                guard let d = Roster.playable.first(where: { FightStyle.of($0) == st && MoveSets.strikes(for: $0.id) == nil })
+                    ?? Roster.playable.first(where: { FightStyle.of($0) == st }) else { return nil }
+                let full = Signatures.of(cardID: "demo.moves", d)
+                return (d.id, Array(full.strikes.prefix(4)) + [full.finisher])
+            }
         }
         if Demo.mode == "moves-kai" {
             // CI video: Kai's hand-keyed set from a ¾ side angle, once at full speed, then again at 40 %.
@@ -247,6 +261,26 @@ final class ViewerScreen: Screen {
         clock += dt
         timeline.tick(dt)
         if turntable && touches.isEmpty { tYaw += Float(dt) * 0.45 }
+        if Demo.mode == "moves-all", clock >= nextLoop, !allQueue.isEmpty {
+            let (id, clips) = allQueue[0]
+            if model?.def.id != id, let i = ids.firstIndex(of: id) {
+                index = i
+                load()
+                tYaw = 1.1
+                nextLoop = clock + 0.6
+                return
+            }
+            if allStep < clips.count, let m = model {
+                let clip = clips[allStep]
+                m.play(clip)
+                nameLabel.text = "\(FightStyle.of(m.def).name) · \(clip.name)"
+                allStep += 1
+                nextLoop = clock + clip.duration + clip.blendOut + 0.3
+            } else {
+                allQueue.removeFirst()
+                allStep = 0
+            }
+        }
         if Demo.mode == "moves-kai", clock >= nextLoop, let m = model {
             let set = Moves.kaiStrikes + Moves.kaiFinishers
             let slow = loopStep >= set.count
