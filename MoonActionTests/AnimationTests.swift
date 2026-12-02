@@ -1,6 +1,7 @@
 import XCTest
 import simd
 import UIKit
+import SceneKit
 @testable import MoonAction
 
 @MainActor
@@ -118,5 +119,31 @@ final class AnimationTests: XCTestCase {
         XCTAssertGreaterThan(m.springSwing, 0.05, "hair / cloth trails the dash")
         step(m, 2.0)
         XCTAssertLessThan(m.springSwing, 0.03, "settles back")
+    }
+
+    /// Imported rigs: hair / skirt / cape / VRM spring bones are found by name (body bones and bust bones excluded).
+    func testImportedSecondaryBonesDetected() {
+        let root = SCNNode()
+        func bone(_ name: String, _ parent: SCNNode) -> SCNNode {
+            let n = SCNNode()
+            n.name = name
+            parent.addChildNode(n)
+            return n
+        }
+        let hips = bone("mixamorig:Hips", root)
+        let head = bone("mixamorig:Head", hips)
+        let arm = bone("mixamorig:LeftArm", hips)
+        let hair = bone("J_Sec_Hair1_01", head)
+        let hair2 = bone("J_Sec_Hair2_01", hair)
+        _ = bone("J_Sec_Hair_end", hair2)
+        _ = bone("J_Sec_L_Bust1", hips)
+        let skirt = bone("Skirt_Front", hips)
+        let cape = bone("Cape.001", hips)
+        let found = Retargeter.secondaryBones(in: root, excluding: [arm])
+        let names = found.map { $0.node.name ?? "" }
+        XCTAssertEqual(Set(names), Set([hair.name!, hair2.name!, skirt.name!, cape.name!]))
+        XCTAssertEqual(names.firstIndex(of: hair.name!)! < names.firstIndex(of: hair2.name!)!, true, "parents first")
+        XCTAssertTrue(found.first { $0.node === hair }!.hair)
+        XCTAssertFalse(found.first { $0.node === skirt }!.hair)
     }
 }

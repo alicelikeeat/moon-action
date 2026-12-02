@@ -218,6 +218,24 @@ final class Retargeter {
     private(set) var head: SCNNode?
     var isValid: Bool { links.count >= 6 }
     var mappedCount: Int { links.count }
+    /// The imported bones driven by the game skeleton (never turned into physics bones).
+    var mappedNodes: [SCNNode] { links.map(\.bone) }
+
+    /// Secondary bones of an imported rig that should swing with physics: hair, ponytails / braids, skirts, capes,
+    /// coats, ribbons, scarves, tails, and VRM "J_Sec_" spring bones (bust bones excluded). Returned parents-first.
+    static func secondaryBones(in container: SCNNode, excluding mapped: [SCNNode]) -> [(node: SCNNode, hair: Bool)] {
+        let skip = Set(mapped.map { ObjectIdentifier($0) })
+        let hairWords = ["hair", "bang", "fringe", "braid", "pony", "twintail", "ahoge"]
+        let clothWords = ["skirt", "cape", "cloak", "mantle", "coat", "ribbon", "scarf", "cloth", "tail", "sash", "hood", "sec"]
+        var out: [(SCNNode, Bool)] = []
+        container.enumerateHierarchy { n, _ in
+            guard out.count < 64, n.geometry == nil, let name = n.name, !skip.contains(ObjectIdentifier(n)) else { return }
+            let k = normalize(name)
+            if k.contains("bust") || k.contains("breast") || k.hasSuffix("end") { return }
+            if hairWords.contains(where: { k.contains($0) }) { out.append((n, true)) } else if clothWords.contains(where: { k.contains($0) }) { out.append((n, false)) }
+        }
+        return out.map { (node: $0.0, hair: $0.1) }
+    }
 
     private static let names: [String: [String]] = [
         "spine": ["spine1", "spine01", "spine2", "chest", "spine", "upperchest", "ccbasespine01"],

@@ -4,6 +4,8 @@
 - 新增颈椎（分担头部转动和点头）与左右锁骨（举手过头时耸肩、直拳打出时前伸增加打击距离）；骨骼总数：程序化角色 21 根动画骨 + 物理骨
   New neck (shares the head's turn and nod) and collarbones (shrug on overhead moves, reach forward on straight punches); procedural fighters now have 21 animated bones plus the physics bones
 
+- 导入模型同样支持物理骨：自动识别模型自带的头发、马尾 / 辫子、裙摆、披风、外套、飘带、围巾、尾巴以及 VRM 的 J_Sec_ 摇摆骨（不含胸部骨），在身体姿势同步之后用同一套弹簧物理驱动，以模型自身的绑定姿势为静止位置；没有可映射身体骨的模型也会运行物理骨
+  Imported models get physics bones too: their own hair, ponytail / braid, skirt, cape, coat, ribbon, scarf, tail and VRM "J_Sec_" spring bones (bust bones excluded) are found by name and driven by the same springs after the body pose is copied, resting at the model's own bind pose; models without a mappable body still run them
 ## 30 帧动作推广到全部角色 · 30 fps animation for every fighter
 - 所有角色、全部 5 种流派（拳击 / 腿技 / 蛮力 / 武术 / 灵舞）的打击和终结技都换成 30 帧版本：凯试点里手 K 的 10 招（刺拳、直拳、勾拳、腹击、回旋踢、背拳、膝撞、侧踹、升龙上勾拳、转身勾踢）现在所有使用这些招式的角色都用；其余 21 招按同一套动画规则加密为 7–8 个关键姿势——预备反向小动作 → 蓄力 → 发力（加速）→ 命中（姿势和帧位不变，与判定同步）→ 定格 → 回收 → 收招
   Every fighter's strikes and finishers in all five styles now play 30 fps versions: Kai's 10 hand-keyed moves are used by everyone who throws those moves, and the other 21 are densified to 7–8 poses with the same rules — anticipation counter-move → wind-up → accelerating drive → impact (pose and frame unchanged, so hits stay in sync) → hold → recoil → settle

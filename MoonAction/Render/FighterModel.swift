@@ -61,7 +61,12 @@ final class FighterModel {
 
     func syncPose() {
         retarget?.sync(joints: joints, reference: hips)
+        // Imported rigs: physics bones run after the body pose has been copied onto the rig.
+        if isImported { updateSprings(lastSpringDt) }
     }
+
+    /// Animation time advanced this frame (imported rigs step their springs in `syncPose`).
+    private var lastSpringDt: Double = 0
 
     static let hover: Float = 0.28
 
@@ -199,10 +204,22 @@ final class FighterModel {
         }
         let r = Retargeter(container: container)
         importedBones = r.mappedCount
+        // Physics bones on the imported rig: its own hair / skirt / cape / ribbon bones swing like the procedural ones.
+        for (n, hair) in Retargeter.secondaryBones(in: container, excluding: r.mappedNodes) {
+            let p = (hair ? SpringKind.hair : SpringKind.long).params
+            let child = n.childNodes.first { $0.geometry == nil }
+            let tip = child.map { simd_length($0.simdPosition) > 1e-5 ? simd_normalize($0.simdPosition) : SIMD3<Float>(0, -1, 0) }
+                ?? SIMD3<Float>(0, -1, 0)
+            var sp = Spring(node: n, tipLocal: tip, stiffness: p.k, damping: p.c, inertia: p.inertia, maxAngle: p.maxAngle)
+            sp.restLocal = n.simdOrientation
+            springs.append(sp)
+        }
         if r.isValid {
             retarget = r
             FighterModel.live.append(Weak(m: self))
             syncPose()
+        } else if !springs.isEmpty {
+            FighterModel.live.append(Weak(m: self))     // no body mapping, but its physics bones still run
         }
     }
 
@@ -216,6 +233,8 @@ final class FighterModel {
         let node: SCNNode
         let tipLocal: SIMD3<Float>
         let stiffness: Float, damping: Float, inertia: Float, maxAngle: Float
+        /// Rest orientation relative to the parent (identity for procedural chains, the bind pose for imported rigs).
+        var restLocal = simd_quatf(angle: 0, axis: SIMD3(0, 1, 0))
         var world = simd_quatf(angle: 0, axis: SIMD3(0, 1, 0))
         var angVel = SIMD3<Float>(repeating: 0)
         var lastPos = SIMD3<Float>(repeating: 0)
@@ -282,7 +301,7 @@ final class FighterModel {
         for i in springs.indices {
             var s = springs[i]
             guard let parent = s.node.parent else { continue }
-            let restW = parent.simdWorldOrientation
+            let restW = parent.simdWorldOrientation * s.restLocal
             let pos = s.node.simdWorldPosition
             if !s.primed {
                 s.world = restW
@@ -314,7 +333,7 @@ final class FighterModel {
                 s.angVel *= 0.5
             }
             s.world = restW * dev
-            s.node.simdOrientation = dev
+            s.node.simdOrientation = s.restLocal * dev
             springs[i] = s
         }
     }
@@ -719,7 +738,8 @@ final class FighterModel {
         for w in all {
             if let m = w.m {
                 m.animator.tick(dt * m.animRate)
-                m.updateSprings(dt * m.animRate)
+                m.lastSpringDt = dt * m.animRate
+                if !m.isImported { m.updateSprings(dt * m.animRate) }
             }
         }
     }
@@ -728,7 +748,8 @@ final class FighterModel {
     /// Advance only this fighter's animation (tests / offscreen renders).
     func animatorTick(_ dt: Double) {
         animator.tick(dt * animRate)
-        updateSprings(dt * animRate)
+        lastSpringDt = dt * animRate
+        if isImported { syncPose() } else { updateSprings(dt * animRate) }
         // Idle flourishes: after a few seconds standing in guard, play a random one (any move interrupts it).
         guard idleFlourishes && animRate > 0 else { return }
         if animator.idling {
