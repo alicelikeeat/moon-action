@@ -127,9 +127,12 @@ final class CoreBattleScreen: Screen {
     init(player: [String] = ["sera", "kai", "lan"], enemy: [String] = ["nova", "kross", "sephi"],
          difficulty: Difficulty = .standard, seed: UInt64 = UInt64.random(in: 1...UInt64.max)) {
         let p = player.compactMap { FighterRoster.byID($0) }
-        let e = enemy.compactMap { FighterRoster.byID($0) }
-        engine = BattleEngine(player: p.isEmpty ? [FighterRoster.sera] : p, enemy: e.isEmpty ? [FighterRoster.nova] : e,
-                              startZone: .mid, seed: seed)
+        let profile = difficulty.profile()
+        // The AI tier sets the enemy team's order (counter-pick) and stats (level / gear equivalent).
+        let e = profile.ordered(enemy.compactMap { FighterRoster.byID($0) }, against: p.first)
+        let foes = e.isEmpty ? [FighterRoster.nova] : e
+        engine = BattleEngine(player: p.isEmpty ? [FighterRoster.sera] : p, enemy: foes,
+                              startZone: .mid, seed: seed, enemyStats: profile.scaled(foes.map { FinalStats($0.benchmark) }))
         engine.hitstopEnabled = true
         arenaIndex = Int(seed % UInt64(Arena.themes.count))
         self.difficulty = difficulty
@@ -142,8 +145,12 @@ final class CoreBattleScreen: Screen {
     /// Battle from the progression save: levels, stars, Z abilities, leader bonuses and equipment apply.
     init(playerLoadouts: [FighterLoadout], enemyLoadouts: [FighterLoadout], difficulty: Difficulty, seed: UInt64, progression: Bool) {
         let p = playerLoadouts.isEmpty ? [FighterLoadout(def: FighterRoster.sera)] : playerLoadouts
-        let e = enemyLoadouts.isEmpty ? [FighterLoadout(def: FighterRoster.nova)] : enemyLoadouts
-        engine = BattleEngine(player: p, enemy: e, startZone: .mid, seed: seed)
+        var e = enemyLoadouts.isEmpty ? [FighterLoadout(def: FighterRoster.nova)] : enemyLoadouts
+        let profile = difficulty.profile()
+        let order = profile.ordered(e.map(\.def), against: p.first?.def)
+        e = order.compactMap { d in e.first { $0.def.id == d.id } }
+        engine = BattleEngine(player: p.map(\.def), enemy: e.map(\.def), startZone: .mid, seed: seed,
+                              playerStats: TeamBuild.finalStats(team: p), enemyStats: profile.scaled(TeamBuild.finalStats(team: e)))
         engine.hitstopEnabled = true
         arenaIndex = Int(seed % UInt64(Arena.themes.count))
         self.difficulty = difficulty

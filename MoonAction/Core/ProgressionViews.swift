@@ -193,12 +193,7 @@ struct TeamSelectView: View {
                 }
                 .padding(14).card()
 
-                Picker(zh("难度", "Difficulty"), selection: Binding(get: { save.data.difficulty }, set: { save.data.difficulty = $0 })) {
-                    SwiftUI.Text(zh("新手", "Novice")).tag("novice")
-                    SwiftUI.Text(zh("标准", "Standard")).tag("standard")
-                    SwiftUI.Text(zh("挑战", "Challenge")).tag("challenge")
-                }
-                .pickerStyle(.segmented)
+                AITierPicker(selected: Binding(get: { save.data.difficulty }, set: { save.data.difficulty = $0 }))
 
                 Button(action: onBattle) {
                     HStack {
@@ -444,15 +439,14 @@ struct CharacterDetailView: View {
     }
 
     private var kitCard: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            SwiftUI.Text(zh("招式", "Arts")).font(.system(size: 12, weight: .bold)).opacity(0.75)
-            ForEach(def.deck + [def.ultimate], id: \.id) { c in
-                HStack {
-                    Circle().fill(Color(CoreVisuals.kindColor(c.kind))).frame(width: 8, height: 8)
-                    SwiftUI.Text(CoreVisuals.cardName(c)).font(.system(size: 12))
-                    Spacer()
-                    SwiftUI.Text("\(c.cost) Ki").font(.system(size: 11, design: .monospaced)).opacity(0.7)
-                }
+        let loadout = save.data.loadout(def.id) ?? FighterLoadout(def: def)
+        return VStack(alignment: .leading, spacing: 6) {
+            SwiftUI.Text(zh("招式与伤害说明", "Arts & damage")).font(.system(size: 12, weight: .bold)).opacity(0.75)
+            SwiftUI.Text(zh("对同等级、同星级的标准目标（全员平均面板、无装备），作为连击第一张卡、不暴击时的整卡伤害",
+                            "Whole-card damage vs a standard target (roster average at your level / stars, no gear), as the first card of a combo, no crit"))
+                .font(.system(size: 10)).opacity(0.6)
+            ForEach(SkillInfo.skills(of: loadout), id: \.card.id) { b in
+                SkillRow(b: b)
             }
             if let g = def.gauge {
                 SwiftUI.Text(zh("特殊量表：\(g.nameZH)", "Unique gauge: \(g.rawValue)")).font(.system(size: 11)).opacity(0.85).padding(.top, 4)
@@ -461,6 +455,141 @@ struct CharacterDetailView: View {
                 .font(.system(size: 11)).opacity(0.7)
         }
         .padding(14).card()
+    }
+}
+
+/// One skill with its damage breakdown (tap to expand the formula).
+struct SkillRow: View {
+    let b: SkillInfo.Breakdown
+    @State private var open = false
+
+    private func n(_ v: Int) -> String { v.formatted() }
+    private func pct(_ v: Double) -> String { String(format: "%.0f%%", v * 100) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Button { withAnimation(.snappy) { open.toggle() } } label: {
+                HStack(spacing: 6) {
+                    Circle().fill(Color(CoreVisuals.kindColor(b.card.kind))).frame(width: 8, height: 8)
+                    SwiftUI.Text(CoreVisuals.cardName(b.card)).font(.system(size: 12, weight: .semibold))
+                    Spacer()
+                    if b.neutral > 0 {
+                        SwiftUI.Text(n(b.neutral)).font(.system(size: 12, weight: .bold, design: .monospaced))
+                    }
+                    SwiftUI.Text("\(b.card.cost) Ki").font(.system(size: 11, design: .monospaced)).opacity(0.7)
+                    Image(systemName: open ? "chevron.up" : "chevron.down").font(.system(size: 9)).opacity(0.6)
+                }
+            }
+            .buttonStyle(.plain)
+            if open { detail.transition(.opacity) }
+        }
+        .padding(.vertical, 3)
+    }
+
+    @ViewBuilder private var detail: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            if b.multiplier > 0 {
+                let stat = b.attackStat == .strike ? zh("打击攻击", "Strike ATK") : (b.attackStat == .blast ? zh("射击攻击", "Blast ATK")
+                    : zh("打击 / 射击取高", "higher of Strike / Blast"))
+                line(zh("威力", "Power"), String(format: "×%.2f · %d 段（每段 ×%.3f）", b.multiplier, b.hits, b.perHitMultiplier),
+                     en: String(format: "×%.2f · %d hits (×%.3f each)", b.multiplier, b.hits, b.perHitMultiplier))
+                line(zh("使用属性", "Uses"), "\(stat) \(n(Int(b.attack)))")
+                line(zh("基础值", "Raw"), zh("攻击 × 威力 − 防御 \(n(Int(b.targetDefense))) × 0.55 = \(n(Int(b.raw)))",
+                                             "ATK × power − DEF \(n(Int(b.targetDefense))) × 0.55 = \(n(Int(b.raw)))"))
+                if b.damageUp > 0 { line(zh("伤害提升", "Damage up"), "+" + pct(b.damageUp)) }
+                line(zh("整卡伤害", "Whole card"), zh("\(n(b.neutral))（每段约 \(n(b.perHit))，约占目标体力 \(pct(b.hpShare))）",
+                                                    "\(n(b.neutral)) (≈\(n(b.perHit)) per hit, ≈\(pct(b.hpShare)) of the target's HP)"))
+                line(zh("属性克制", "Element"), zh("克制 \(n(b.advantage)) · 被克 \(n(b.disadvantage))", "advantage \(n(b.advantage)) · disadvantage \(n(b.disadvantage))"))
+                line(zh("暴击", "Critical"), zh("\(n(b.critical))（概率 \(pct(SkillInfo.critChance))）", "\(n(b.critical)) (\(pct(SkillInfo.critChance)) chance)"))
+            }
+            ForEach(Array(b.notes.enumerated()), id: \.offset) { _, note in
+                SwiftUI.Text("· " + text(note)).font(.system(size: 10)).opacity(0.75)
+            }
+        }
+        .padding(8)
+        .background(RoundedRectangle(cornerRadius: 10).fill(.white.opacity(0.06)))
+    }
+
+    private func line(_ k: String, _ v: String, en: String? = nil) -> some View {
+        HStack(alignment: .top) {
+            SwiftUI.Text(k).font(.system(size: 10)).opacity(0.6).frame(width: 62, alignment: .leading)
+            SwiftUI.Text(L10n.isZH ? v : (en ?? v)).font(.system(size: 10, design: .monospaced))
+        }
+    }
+
+    private func text(_ n: SkillInfo.Note) -> String {
+        switch n {
+        case .superArmor: return zh("霸体：突进中无视对手的气弹", "Super armor: breaks through blasts during its dash")
+        case .cannotKO: return zh("必杀不能击杀：最多打到剩 1 点体力", "Specials can't KO: they leave at least 1 HP")
+        case .undodgeable: return zh("无法瞬身闪避", "Can't be vanished")
+        case .ultimateCountScaling:
+            return zh("究极次数衰减：3 人存活时第 4 次起、2 人存活时第 7 次起伤害减半；只剩 1 人时不衰减",
+                      "Ultimate count scaling: from the 4th (3 alive) / 7th (2 alive) ultimate, half damage; none with 1 left")
+        case .comboScaling:
+            return zh("连击衰减：第 2–6 张卡 95/85/75/65/50%；第 10/20/30 段起 70/60/30%",
+                      "Combo scaling: cards 2–6 at 95/85/75/65/50 %; from hit 10/20/30 at 70/60/30 %")
+        case .support(let e): return Self.support(e)
+        }
+    }
+
+    static func support(_ e: SupportEffect) -> String {
+        func p(_ v: Double) -> String { String(format: "%.0f%%", v * 100) }
+        switch e {
+        case .kiCharge(let ki, let b): return zh("气力 +\(Int(ki))，下一张打击卡伤害 +\(p(b))", "+\(Int(ki)) Ki; next strike card +\(p(b)) damage")
+        case .shield(let r, let d): return zh("护盾：\(String(format: "%.0f", d)) 秒内伤害 −\(p(r))，击退近身对手", "Shield: −\(p(r)) damage for \(String(format: "%.0f", d)) s, pushes back")
+        case .vanishRefill(let f): return zh("瞬身量表回复 \(p(f))", "Refills \(p(f)) of the vanish gauge")
+        case .teamHeal(let f): return zh("全队回复 \(p(f)) 最大体力", "Heals every teammate \(p(f)) of max HP")
+        case .freezeCounter(let w, let s): return zh("防反：\(String(format: "%.1f", w)) 秒内抵消下一次攻击并冻结对手 \(String(format: "%.1f", s)) 秒",
+                                                     "Counter: negates the next hit within \(String(format: "%.1f", w)) s and freezes the attacker \(String(format: "%.1f", s)) s")
+        case .kiBurst(let ki): return zh("气力 +\(Int(ki))，清除对手增益", "+\(Int(ki)) Ki; removes the opponent's buffs")
+        case .kiCoverNull(let ki, let d): return zh("气力 +\(Int(ki))，\(Int(d)) 秒内对手无法特殊援护", "+\(Int(ki)) Ki; opponent's special covers blocked for \(Int(d)) s")
+        case .gravityBind(let d): return zh("重力场：拉近对手并束缚 \(String(format: "%.1f", d)) 秒（可连击）", "Gravity field: pulls in and binds the opponent \(String(format: "%.1f", d)) s")
+        }
+    }
+}
+
+/// Six AI tiers with their full parameter sheet.
+struct AITierPicker: View {
+    @Binding var selected: String
+
+    var body: some View {
+        let d = Difficulty(rawValue: selected) ?? .standard
+        let p = d.profile()
+        VStack(alignment: .leading, spacing: 8) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(Difficulty.allCases, id: \.self) { t in
+                        Button(L10n.isZH ? t.nameZH : t.nameEN) { selected = t.rawValue; Haptics.select() }
+                            .font(.system(size: 12, weight: .semibold))
+                            .lgButton(prominent: t == d, tint: t == d ? .white : nil)
+                    }
+                }
+            }
+            VStack(alignment: .leading, spacing: 3) {
+                row(zh("瞬身闪避率", "Vanish chance"), String(format: "%.0f%%", p.vanishChance * 100))
+                row(zh("反应时间", "Reaction"), String(format: "%.0f ms", p.reaction * 1000))
+                row(zh("思考间隔", "Think interval"), String(format: "%.2f–%.2f s", p.think.lowerBound, p.think.upperBound))
+                row(zh("命中后追击率", "Chain chance"), String(format: "%.0f%%", p.chainChance * 100))
+                row(zh("拼招目标值", "Clash target"), "\(p.clashTarget) / 999")
+                row(zh("属性倍率", "Stat multiplier"), d == .tower ? zh("×1.2，每层 +10%", "×1.2, +10 % per floor") : String(format: "×%.1f", p.statMultiplier))
+                row(zh("等效装备", "Gear equivalent"), L10n.isZH ? p.gearZH : p.gearEN)
+                ForEach(p.behaviours, id: \.self) { b in
+                    SwiftUI.Text("· " + (L10n.isZH ? b.nameZH : b.nameEN)).font(.system(size: 10)).opacity(0.8)
+                }
+                SwiftUI.Text(zh("AI 不作弊：看不到你的手牌，和玩家用同样的操作。", "The AI never cheats: it can't see your hand and uses the same inputs you do."))
+                    .font(.system(size: 9)).opacity(0.5).padding(.top, 2)
+            }
+            .padding(10)
+            .background(RoundedRectangle(cornerRadius: 12).fill(.white.opacity(0.06)))
+        }
+    }
+
+    private func row(_ k: String, _ v: String) -> some View {
+        HStack {
+            SwiftUI.Text(k).font(.system(size: 11)).opacity(0.7)
+            Spacer()
+            SwiftUI.Text(v).font(.system(size: 11, weight: .semibold, design: .monospaced))
+        }
     }
 }
 
