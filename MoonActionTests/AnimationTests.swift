@@ -146,4 +146,35 @@ final class AnimationTests: XCTestCase {
         XCTAssertTrue(found.first { $0.node === hair }!.hair)
         XCTAssertFalse(found.first { $0.node === skirt }!.hair)
     }
+
+    /// Imported hands curl into a fist: fingers bend towards the palm (the side the thumb sits on), the rest pose is
+    /// restored at 0.
+    func testImportedFingersCurlIntoPalm() {
+        let root = SCNNode()
+        func bone(_ name: String, _ parent: SCNNode, _ p: SIMD3<Float>) -> SCNNode {
+            let n = SCNNode()
+            n.name = name
+            n.simdPosition = p
+            parent.addChildNode(n)
+            return n
+        }
+        let hand = bone("mixamorig:RightHand", root, .zero)
+        let mid1 = bone("mixamorig:RightHandMiddle1", hand, SIMD3(0, 0.1, 0))
+        let mid2 = bone("mixamorig:RightHandMiddle2", mid1, SIMD3(0, 0.04, 0))
+        _ = bone("mixamorig:RightHandMiddle3", mid2, SIMD3(0, 0.03, 0))
+        let idx1 = bone("mixamorig:RightHandIndex1", hand, SIMD3(0.025, 0.1, 0))
+        _ = bone("mixamorig:RightHandIndex2", idx1, SIMD3(0, 0.04, 0))
+        _ = bone("mixamorig:RightHandPinky1", hand, SIMD3(-0.03, 0.09, 0))
+        _ = bone("mixamorig:RightHandThumb1", hand, SIMD3(0.03, 0.03, 0.03))     // palm faces +z
+        let rig = Retargeter.fingerRig(hand: hand, in: root)
+        XCTAssertGreaterThanOrEqual(rig.count, 5)
+        let tip = mid2.childNodes[0]
+        let before = tip.simdConvertPosition(.zero, to: root)
+        for f in rig { f.node.simdOrientation = simd_quatf(angle: f.fist, axis: f.axis) * f.rest }
+        let after = tip.simdConvertPosition(.zero, to: root)
+        XCTAssertGreaterThan(after.z, before.z + 0.03, "fingertip curls towards the palm")
+        XCTAssertLessThan(after.y, before.y, "and down from straight")
+        for f in rig { f.node.simdOrientation = f.rest }
+        XCTAssertEqual(simd_distance(tip.simdConvertPosition(.zero, to: root), before), 0, accuracy: 1e-5)
+    }
 }

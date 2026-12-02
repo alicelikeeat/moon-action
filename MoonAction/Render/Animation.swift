@@ -333,6 +333,7 @@ final class Animator {
 
     private var lastDt: Float = 1.0 / 60
     private var prevElbow: [Float] = [0, 0]
+    private var elbowVel: [Float] = [0, 0]
     private var wrist: [SIMD2<Float>] = [.zero, .zero]      // (angle, velocity) spring per wrist
     private var ankle: [Float] = [0, 0]
 
@@ -357,15 +358,23 @@ final class Animator {
         }
         for (i, (el, wr)) in [(Joint.elbowL, Joint.wristL), (.elbowR, .wristR)].enumerated() {
             let e = cur[el]?.x ?? 0
-            let vel = (e - prevElbow[i]) / dt
+            let raw = (e - prevElbow[i]) / dt
             prevElbow[i] = e
-            let target = max(-0.45, min(0.45, -0.012 * vel))
-            // Under-damped spring (ω 34, ζ 0.45): lags, then snaps a little past straight.
+            // Filtered elbow speed with a dead zone: breathing, blends and frame-time noise never reach the wrist —
+            // only a real strike / retraction (several rad/s) whips it.
+            elbowVel[i] += (raw - elbowVel[i]) * min(1, dt * 18)
+            let v = elbowVel[i]
+            let target = abs(v) < 5 ? 0 : max(-0.4, min(0.4, -0.01 * (v - (v > 0 ? 5 : -5))))
+            // Under-damped spring (ω 30, ζ 0.6), sub-stepped at ≥ 240 Hz so it stays stable at 30 fps.
             var w = wrist[i]
-            let omega: Float = 34, zeta: Float = 0.45
-            w.y += (omega * omega * (target - w.x) - 2 * zeta * omega * w.y) * dt
-            w.x += w.y * dt
-            w.x = max(-0.6, min(0.6, w.x))
+            let omega: Float = 30, zeta: Float = 0.6
+            let n = max(1, Int((dt * 240).rounded(.up)))
+            let h = dt / Float(n)
+            for _ in 0..<n {
+                w.y += (omega * omega * (target - w.x) - 2 * zeta * omega * w.y) * h
+                w.x += w.y * h
+            }
+            w.x = max(-0.5, min(0.5, w.x))
             wrist[i] = w
             out[wr] = SIMD3(w.x, 0, 0)
         }

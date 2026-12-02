@@ -61,8 +61,25 @@ final class FighterModel {
 
     func syncPose() {
         retarget?.sync(joints: joints, reference: hips)
+        // Imported hands: fists while fighting, open for palms / energy moves / victory poses.
+        if let r = retarget {
+            let target = FighterModel.handOpen(animator?.playing) ? 0.15 : 0.92
+            let k = Float(min(1, lastSpringDt * 14))
+            fist += (Float(target) - fist) * (lastSpringDt > 0 ? k : 1)
+            r.curlFingers(left: fist, right: fist)
+        }
         // Imported rigs: physics bones run after the body pose has been copied onto the rig.
         if isImported { updateSprings(lastSpringDt) }
+    }
+
+    /// Current fist amount of an imported rig's hands (0 open … 1 fist).
+    private var fist: Float = 0.92
+
+    /// Moves done with an open hand: palm strikes, energy shots / beams / charges, power-ups, victory poses.
+    static func handOpen(_ clip: String?) -> Bool {
+        guard let c = clip?.lowercased() else { return false }
+        return ["palm", "shot", "beam", "fire", "charge", "power", "victory", "summon", "taunt", "wave", "flick", "twirl"]
+            .contains { c.contains($0) }
     }
 
     /// Animation time advanced this frame (imported rigs step their springs in `syncPose`).

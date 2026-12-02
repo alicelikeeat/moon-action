@@ -218,6 +218,78 @@ final class Retargeter {
     private(set) var head: SCNNode?
     var isValid: Bool { links.count >= 6 }
     var mappedCount: Int { links.count }
+    // MARK: Fingers (fists)
+
+    /// One finger bone: its rest orientation and the curl axis in its parent's space (curling moves the finger
+    /// towards the palm), with how far it bends at a full fist.
+    struct FingerBone {
+        let node: SCNNode
+        let rest: simd_quatf
+        let axis: SIMD3<Float>
+        let fist: Float
+    }
+    /// Finger bones of the left / right hand (empty when the rig has no fingers).
+    private(set) var fingers: [[FingerBone]] = [[], []]
+
+    /// Find a hand's finger chains (thumb / index / middle / ring / pinky by name, below the hand bone) and work out,
+    /// from the bind pose, which way each one curls into the palm.
+    static func fingerRig(hand: SCNNode, in container: SCNNode) -> [FingerBone] {
+        let kinds = ["thumb", "index", "middle", "ring", "pinky", "little"]
+        func kind(_ n: SCNNode) -> String? {
+            guard let name = n.name else { return nil }
+            let k = normalize(name)
+            return kinds.first { k.contains($0) }.map { $0 == "little" ? "pinky" : $0 }
+        }
+        // Chains: every finger bone with its depth below the first bone of that finger.
+        var chains: [String: [SCNNode]] = [:]
+        hand.enumerateHierarchy { n, _ in
+            guard n !== hand, n.geometry == nil, let k = kind(n) else { return }
+            chains[k, default: []].append(n)
+        }
+        func pos(_ n: SCNNode) -> SIMD3<Float> { n.simdConvertPosition(.zero, to: container) }
+        guard let mid = (chains["middle"] ?? chains["index"])?.first else { return [] }
+        let h = pos(hand)
+        let m = simd_normalize(pos(mid) - h)
+        // Across the knuckles (pinky side → index side), then the palm normal; the thumb sits on the palm side.
+        let a = (chains["index"]?.first).map(pos) ?? pos(mid)
+        let b = (chains["pinky"]?.first ?? chains["ring"]?.first).map(pos) ?? h
+        var lateral = a - b
+        if simd_length(lateral) < 1e-5 { lateral = simd_cross(m, SIMD3(0, 1, 0)) }
+        var palm = simd_normalize(simd_cross(simd_normalize(lateral), m))
+        if let t = chains["thumb"]?.first {
+            let tv = pos(t) - h
+            let off = tv - simd_dot(tv, m) * m
+            if simd_dot(off, palm) < 0 { palm = -palm }
+        }
+        var out: [FingerBone] = []
+        for (k, chain) in chains {
+            let thumb = k == "thumb"
+            for (depth, n) in chain.enumerated() {
+                guard let parent = n.parent else { continue }
+                let next = n.childNodes.first { $0.geometry == nil }
+                var d = next.map { pos($0) - pos(n) } ?? (pos(n) - pos(parent))
+                if simd_length(d) < 1e-6 { d = m }
+                var axisC = simd_cross(simd_normalize(d), palm)
+                if simd_length(axisC) < 1e-5 { continue }
+                axisC = simd_normalize(axisC)
+                let parentOri = orientation(of: parent, in: container)
+                let axisP = simd_normalize(parentOri.inverse.act(axisC))
+                let bend: [Float] = thumb ? [0.35, 0.55, 0.6] : [1.25, 1.45, 1.15]
+                out.append(FingerBone(node: n, rest: n.simdOrientation, axis: axisP, fist: bend[min(depth, 2)]))
+            }
+        }
+        return out
+    }
+
+    /// Curl both hands: 0 = the model's own (open) rest pose, 1 = a full fist.
+    func curlFingers(left: Float, right: Float) {
+        for (i, k) in [left, right].enumerated() {
+            for f in fingers[i] {
+                f.node.simdOrientation = simd_quatf(angle: f.fist * k, axis: f.axis) * f.rest
+            }
+        }
+    }
+
     /// The imported bones driven by the game skeleton (never turned into physics bones).
     var mappedNodes: [SCNNode] { links.map(\.bone) }
 
@@ -299,6 +371,7 @@ final class Retargeter {
         }
         handR = find("handR")
         handL = find("handL")
+        fingers = [handL, handR].map { hand in hand.map { Retargeter.fingerRig(hand: $0, in: container) } ?? [] }
         head = find("head")
     }
 

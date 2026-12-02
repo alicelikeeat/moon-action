@@ -1,3 +1,9 @@
+## 手部修正：不再抖动 + 导入模型握拳 · Hands: no more shaking, imported models make fists
+- 修复手腕抖动：手腕甩动的弹簧原来每帧只算一次，在 30 帧（性能档降帧时）下数值不稳定会来回震荡；现在以 ≥240 Hz 分步计算、阻尼加大，并对肘部速度做平滑和死区处理——呼吸、过渡和帧时间波动不再传到手腕，只有真正出拳 / 收拳才会甩腕
+  Fixed the shaking wrists: the wrist-whip spring was stepped once per frame and went unstable at 30 fps (when the performance governor lowers the frame rate); it now runs sub-stepped at ≥ 240 Hz with more damping, and the elbow speed driving it is smoothed with a dead zone, so breathing, blends and frame-time noise never reach the wrist — only a real punch or retraction whips it
+- 导入模型的手指会握拳：自动识别拇指 / 食指 / 中指 / 无名指 / 小指骨骼，根据绑定姿势算出每节手指朝掌心弯曲的方向；战斗中握拳，掌击、气功波、蓄力、胜利姿势时张开，平滑过渡。程序化角色本来就是拳头造型
+  Imported models make fists: thumb / index / middle / ring / pinky bones are found automatically and each joint's curl direction into the palm is worked out from the bind pose; hands close while fighting and open for palm strikes, energy shots / beams, charging and victory poses, blending smoothly. Procedural fighters already have fist-shaped hands
+
 ## 更多骨骼：头发 / 服装物理骨 + 颈椎 + 锁骨 · More bones: hair / cloth physics bones, neck, collarbones
 - 头发、马尾、双马尾、外套下摆、披风、围巾尾、头带飘带都挂上了物理弹簧骨（每条两节）：冲刺时向后飘、受击时甩动、转身后回摆再稳定；每个角色按发型和服装生成 2–16 根物理骨。蒙皮在发根 / 接缝处从父骨平滑过渡，不会裂开
   Hair locks, ponytails, twin tails, coat tails, capes, scarf ends and headband ribbons hang on physics spring bones (two per chain): they trail behind dashes, whip on hits and swing back and settle after a spin; each fighter gets 2–16 depending on hair and outfit. Skinning blends from the parent bone at the root / seam, so nothing splits
